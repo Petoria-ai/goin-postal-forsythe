@@ -80,7 +80,7 @@ import PrintArt from '../components/PrintArt.astro';
     {!noindex && alternates && alternates.length > 1 && alternates.map((a) => <link rel="alternate" hreflang={a.lang} href={canonicalUrl(a.path)} />)}
     {!noindex && alternates && alternates.length > 1 && <link rel="alternate" hreflang="x-default" href={canonicalUrl(alternates.find((a) => a.lang === 'en')?.path ?? path)} />}
     <meta name="theme-color" content="#0f1d3a" />
-    <!-- Tab icon: Cash, the Goin' Postal mascot (head and GP cap), from Peter's cash_mascot.pdf, Nov 28 2026. -->
+    <!-- Tab icon: Cash, the Goin' Postal mascot, the whole drawing as Peter supplied it (cash_mascot.pdf, Nov 28 2026). -->
     <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48" />
     <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32" />
     <link rel="icon" href="/images/icon-192.png" type="image/png" sizes="192x192" />
