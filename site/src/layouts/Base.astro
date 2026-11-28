@@ -163,7 +163,18 @@ import PrintArt from '../components/PrintArt.astro';
           </div>
           <!-- Printing is the catalog bar below (Nov 25 2026); Hours and Contact are one link; Account is the "Hi" button;
                About PeterShip is in the footer. -->
-          <a href="/mailbox" aria-current={cur('/mailbox')} data-i18n="nav.mailboxes">Mailboxes</a>
+          <!-- Mailboxes menu (Peter, Nov 28 2026): physical and virtual side by side, same behavior as Tracking. -->
+          <div class="nav-drop" id="mbDrop">
+            <a href="/mailboxes" aria-current={cur('/mailboxes') ?? cur('/mailbox')} data-i18n="nav.mailboxes">Mailboxes</a>
+            <button type="button" class="nav-caret" aria-expanded="false" aria-controls="mbMenu" aria-label="Mailboxes menu">▾</button>
+            <div class="nav-menu" id="mbMenu">
+              <a href="/mailbox" data-i18n="nav.mb.physical">Rent a physical mailbox</a>
+              <a href="/mailboxes/virtual" data-i18n="nav.mb.virtual">Virtual mailbox</a>
+              <a href="/mailboxes/business-address" data-i18n="nav.mb.business">Business mailing address</a>
+              <div class="nav-sep" role="separator"></div>
+              <a href="/mailboxes" data-i18n="nav.mb.compare">Compare physical and virtual</a>
+            </div>
+          </div>
           <a href="/#services" data-i18n="nav.services">Services</a>
           <a href="/contact" aria-current={cur('/contact')} data-i18n="nav.contacthours">Contact & Hours</a>
         </nav>

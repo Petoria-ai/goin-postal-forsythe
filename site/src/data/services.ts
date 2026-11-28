@@ -593,6 +593,7 @@ export const SERVICES: ServiceEntry[] = [
     ],
     related: ['/mailboxes', '/mailboxes/virtual', '/mailboxes/mail-forwarding', '/guides/private-mailbox-vs-po-box'],
     cta: [{ label: 'Reserve a mailbox online', href: '/mailbox', track: 'mailbox_reserve_start' }, { label: 'Call about a mailbox', href: 'tel', track: 'mailbox_inquiry' }],
+    crossSell: 'virtual',
     status: 'published', updated: UPDATED,
     keywords: ['personal mailbox rental Monroe LA', 'package receiving Monroe', 'private mailbox Monroe'],
   },
@@ -625,6 +626,7 @@ export const SERVICES: ServiceEntry[] = [
     related: ['/mailboxes', '/mailboxes/physical', '/mailboxes/mail-forwarding', '/guides/physical-vs-virtual-mailbox'],
     // The sign-up button appears once profiles.anytimeMailbox (src/data/store.ts) holds the store's Anytime Mailbox page.
     cta: [{ label: 'Sign up online', href: 'anytimeMailbox', track: 'virtual_mailbox_signup' }, { label: 'Ask about virtual mailboxes', href: 'tel', track: 'virtual_mailbox_inquiry' }],
+    crossSell: 'physical',
     status: 'published', updated: UPDATED,
     keywords: ['virtual mailbox Monroe LA', 'virtual business address Monroe'],
   },

@@ -1,0 +1,43 @@
+---
+// "The other kind of mailbox" box (Peter, Nov 28 2026): on the physical mailbox pages it asks "Ever heard
+// of a virtual mailbox?"; on the virtual page it asks "Live near Monroe? Prefer a key?". Eye-catching on
+// purpose, but below the page's own content and reservation form, so it never pulls attention from them.
+// Every word is an i18n key (strings.ts, mbx.*); the price comes from mailboxes.json, so it cannot go stale.
+import mailboxes from '../../data/mailboxes.json';
+interface Props { to: 'virtual' | 'physical' }
+const { to } = Astro.props;
+const small = mailboxes.sizes.find((s) => s.id === 'small');
+---
+<aside class={`mbx-cross mbx-to-${to}`} aria-labelledby={`mbx-${to}-h`}>
+  <div class="mbx-icon" aria-hidden="true">
+    {to === 'virtual' ? (
+      <svg viewBox="0 0 48 48" width="56" height="56"><rect x="12" y="4" width="24" height="40" rx="4" fill="none" stroke="currentColor" stroke-width="3"/><rect x="16" y="14" width="16" height="11" rx="1.5" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M16 15l8 6 8-6" fill="none" stroke="currentColor" stroke-width="2.5"/><circle cx="24" cy="38" r="2" fill="currentColor"/></svg>
+    ) : (
+      <svg viewBox="0 0 48 48" width="56" height="56"><circle cx="16" cy="24" r="9" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="16" cy="24" r="3" fill="currentColor"/><path d="M25 24h18M37 24v7M42 24v5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
+    )}
+  </div>
+  <div class="mbx-body">
+    {to === 'virtual' ? (
+      <>
+        <p class="mbx-kicker" data-i18n="mbx.v.kicker">Ever heard of a virtual mailbox?</p>
+        <h2 id="mbx-virtual-h" data-i18n="mbx.v.h">Not in Monroe every week? Get your mail on your phone.</h2>
+        <p data-i18n="mbx.v.b">The same street address, but you see every letter online the day it arrives, and ask us to open and scan it, forward it or shred it from anywhere.</p>
+        <p class="btnrow">
+          <a class="btn" href="/mailboxes/virtual" data-track="mailbox_cross_sell" data-track-to="virtual" data-i18n="mbx.v.cta">See virtual mailboxes</a>
+          <a class="btn kraft" href="/mailboxes" data-track="mailbox_cross_sell" data-track-to="compare" data-i18n="mbx.compare">Compare the two</a>
+        </p>
+      </>
+    ) : (
+      <>
+        <p class="mbx-kicker" data-i18n="mbx.p.kicker">Live or work near Monroe?</p>
+        <h2 id="mbx-physical-h" data-i18n="mbx.p.h">Prefer a key and a box of your own?</h2>
+        <p data-i18n="mbx.p.b">A physical mailbox is your own box on our wall, with packages held for you at the counter and pickup seven days a week.</p>
+        {small && <p class="mbx-price"><span data-i18n="shop.from">From</span> <strong>${small.price6}</strong> <span data-i18n="mbx.p.term">for 6 months</span></p>}
+        <p class="btnrow">
+          <a class="btn" href="/mailbox" data-track="mailbox_cross_sell" data-track-to="physical" data-i18n="mbx.p.cta">See physical mailboxes</a>
+          <a class="btn kraft" href="/mailboxes" data-track="mailbox_cross_sell" data-track-to="compare" data-i18n="mbx.compare">Compare the two</a>
+        </p>
+      </>
+    )}
+  </div>
+</aside>

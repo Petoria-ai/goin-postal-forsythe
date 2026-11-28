@@ -6,6 +6,7 @@
 import type { GetStaticPaths } from 'astro';
 import Base from '../../layouts/Base.astro';
 import ContentSections from '../../components/seo/ContentSections.astro';
+import MailboxCrossSell from '../../components/seo/MailboxCrossSell.astro';
 import Faq from '../../components/seo/Faq.astro';
 import VisitUs from '../../components/seo/VisitUs.astro';
 import Related from '../../components/seo/Related.astro';
@@ -72,7 +73,9 @@ const jsonLd = [
       </section>
     )}
 
-    <ContentSections sections={sections} tokens={tk} />
+    <ContentSections sections={sections.slice(0, 1)} tokens={tk} />
+    {svc.crossSell && <MailboxCrossSell to={svc.crossSell} />}
+    <ContentSections sections={sections.slice(1)} tokens={tk} />
 
     {svc.pricing && (
       <section class="content-section">

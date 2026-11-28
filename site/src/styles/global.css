@@ -1439,3 +1439,15 @@ nav.crumbs a { padding: 0; color: var(--blue); }
 nav.foot-cols a { padding: 4px 0; color: #fff; display: inline-block; }
 html:root[data-contrast="high"] nav.foot-cols a { color: #fff; }
 nav.crumbs, nav.foot-cols { padding: 0; }
+/* "The other kind of mailbox" box (MailboxCrossSell.astro, Nov 28 2026) */
+.mbx-cross { display: grid; grid-template-columns: auto 1fr; gap: 18px; align-items: start; margin: 32px 0; padding: 22px 24px; border-radius: 14px;
+  background: linear-gradient(135deg, #fff8ec 0%, #ffffff 60%); border: 2px solid var(--kraft); box-shadow: 0 6px 18px rgba(15, 29, 58, .12); max-width: 46rem; }
+.mbx-cross .mbx-icon { width: 76px; height: 76px; border-radius: 50%; display: grid; place-items: center; background: var(--navy); color: #fff; }
+.mbx-to-physical .mbx-icon { background: var(--kraft); color: var(--navy); }
+.mbx-cross .mbx-kicker { margin: 0 0 4px; font-size: .8rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--kraft-d); }
+.mbx-cross h2 { margin: 0 0 8px; font-size: 1.35rem; line-height: 1.25; color: var(--navy); }
+.mbx-cross p { margin: 0 0 10px; }
+.mbx-cross .mbx-price strong { font-size: 1.2rem; }
+.mbx-cross .btnrow { margin: 6px 0 0; }
+@media (max-width: 560px) { .mbx-cross { grid-template-columns: 1fr; padding: 18px; } .mbx-cross .mbx-icon { width: 60px; height: 60px; } }
+html:root[data-contrast="high"] .mbx-cross { background: #fff; border-color: #000; box-shadow: none; }

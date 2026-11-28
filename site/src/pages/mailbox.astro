@@ -1,6 +1,7 @@
 ---
 export const prerender = false;
 import Base from '../layouts/Base.astro';
+import MailboxCrossSell from '../components/seo/MailboxCrossSell.astro';
 import { store } from '../data/store';
 import { env } from '../lib/env';
 import { readSession } from '../lib/session';
@@ -83,6 +84,7 @@ const money = (n: number) => `$${n.toFixed(0)}`;
       <p><span data-i18n="mb.signin">Sign in or create a free account to reserve a mailbox.</span> <a class="btn small" href="/account?next=%2Fmailbox%23reserve" data-i18n="acct.signin">Sign in</a></p>
     )}
   </section>
+  <MailboxCrossSell to="virtual" />
 
   <script define:vars={{ prices: Object.fromEntries(SIZES.map((s) => [s.id, { 6: s.price6, 12: s.price12 }])) }}>
     const form = document.getElementById('mbForm');

@@ -44,6 +44,7 @@ export interface ServiceEntry {
   faqs: FaqItem[];
   related: string[];         // site paths of related pages
   cta?: { label: string; href: string; track?: string }[];
+  crossSell?: 'virtual' | 'physical'; // the "other kind of mailbox" box, shown after the first section
   status: Status;
   updated: string;           // YYYY-MM-DD of the last real content change
   keywords?: string[];       // internal: the searches the page is written for (never output as a meta tag)
