@@ -1468,10 +1468,12 @@ html:root[data-contrast="high"] .mbx-cross { background: #fff; border-color: #00
 /* ---- Home page, new layout (Peter approved the mockup, Nov 28 2026). Classes start h2- ("home 2"). ---- */
 /* Full-width bands without horizontal scrolling: the colour is painted past the column and clipped to the screen. */
 .h2-hero, .h2-strip { box-shadow: 0 0 0 100vmax var(--band); clip-path: inset(0 -100vmax); }
-.h2-hero { --band: #fff; background: var(--band); display: flex; flex-wrap: wrap; align-items: center; gap: 32px 40px; padding: 40px 0 48px; }
+.h2-hero { --band: #fff; background: var(--band); display: flex; flex-wrap: wrap; align-items: center; gap: 32px 40px; padding: 48px 0 56px; }
 .h2-hero-text { flex: 999 1 520px; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
 .h2-hero h1 { margin: 0; font-size: clamp(2.1rem, 5vw, 3.3rem); line-height: 1.06; font-weight: 900; }
-.h2-hero .open-status { color: #1a7f3c; margin: 0; }
+.h2-hero .open-status { margin: 0; }
+.h2-hero .open-status.is-open { color: #1a7f3c; }
+.h2-hero .open-status.is-closed { color: var(--red); }
 .h2-lead { margin: 0; font-size: 1.1rem; line-height: 1.55; color: var(--muted); max-width: 38rem; }
 .h2-track { display: flex; gap: 8px; max-width: 36rem; padding: 6px; border-radius: 999px; background: var(--soft-blue); }
 .h2-track input { flex: 1 1 auto; min-width: 0; min-height: 48px; border: 0; border-radius: 999px; padding: 0 20px; background: #fff; font: inherit; font-size: 1rem; }
@@ -1485,8 +1487,9 @@ main a.h2-door-red, .h2-door-red { background: var(--red); color: #fff; }
 main a.h2-door-navy, .h2-door-navy { background: var(--navy); color: #fff; }
 main a.h2-door-outline, .h2-door-outline { background: #fff; color: var(--navy); border: 2px solid var(--navy); }
 .h2-door-outline span { color: var(--muted); }
-.h2-cash { flex: 1 1 300px; display: flex; justify-content: center; }
-.h2-cash img { width: min(340px, 80%); height: auto; padding: 18px; border-radius: 50%; background: var(--soft-red); aspect-ratio: 1 / 1; object-fit: contain; }
+.h2-cash { flex: 1 1 340px; display: flex; justify-content: center; padding: 34px 0; }
+.h2-cash-ring { position: relative; width: min(330px, 94%); aspect-ratio: 1 / 1; border-radius: 50%; background: var(--soft-red); display: flex; align-items: center; justify-content: center; }
+.h2-cash-ring img { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -54%); height: 120%; width: auto; max-width: none; filter: drop-shadow(0 10px 14px rgba(80, 60, 20, .18)); }
 .h2-strip { --band: var(--navy); background: var(--band); color: #fff; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; padding: 16px 0; text-align: center; font-family: var(--fw-display); font-weight: 800; }
 .h2-strip p { margin: 0; }
 .h2-section { padding: 48px 0 8px; }
