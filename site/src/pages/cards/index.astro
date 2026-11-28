@@ -3,6 +3,7 @@ import Base from '../../layouts/Base.astro';
 import { store } from '../../data/store';
 import { renderCard, makeTemplate, PALETTES, CARD_OPTIONS, SAMPLE } from '../../lib/cards';
 import { BUSINESS_TYPES, fromPrice } from '../../lib/cardShop';
+import { productLd } from '../../lib/seo';
 
 // The business card shop (Peter, Nov 14 2026): what an online print shop's card page offers (papers, finishes,
 // corners, designs by type of business, upload your own), in the store's own look and words. Every picture is
@@ -13,6 +14,8 @@ const card = (b: (typeof BUSINESS_TYPES)[number], side: 'front' | 'back' = 'fron
 const by = (id: string) => BUSINESS_TYPES.find((b) => b.id === id)!;
 const money = (n: number) => `$${n.toFixed(2)}`;
 const base = fromPrice();
+// Search data for this product (SEO): the price Google sees is the "From" price shown on this page.
+const productJsonLd = [productLd({ path: '/cards', name: 'Custom business cards', description: 'Business cards printed in Monroe, Louisiana. Pick a design or upload your own, choose your paper and finish, pay online and pick them up in the store.', sku: 'BC-STD', images: ['/images/products/business-cards.png'], brand: store.name, category: 'Business cards', offers: [{ price: base.total, name: `${base.qty} cards`, availability: 'MadeToOrder' }], pickupOnly: true })];
 const hero = [by('realestate'), by('restaurant'), by('lawn')];
 const opt = (code: string) => CARD_OPTIONS.find((o) => o.code === code)!;
 const papers = [
@@ -26,7 +29,7 @@ const finishes = [
   { code: 'softtouch', k: 'soft', title: 'Soft touch', points: ['Velvety, silky feel', 'Rich, deep colors', 'Gets noticed when handed over'], b: by('restaurant') },
 ];
 ---
-<Base title={`Business cards · ${store.name}`} description="Business cards printed at Goin' Postal Forsythe in Monroe, Louisiana. Pick a design or upload your own, choose your paper and finish, pay online and pick them up in the store.">
+<Base title={`Business cards · ${store.name}`} description="Business cards printed at Goin' Postal Forsythe in Monroe, Louisiana. Pick a design or upload your own, choose your paper and finish, pay online and pick them up in the store." ogType="product" jsonLd={productJsonLd}>
   <section class="shop-hero">
     <div class="shop-hero-text">
       <p class="ps-kicker"><a href="/printing" data-i18n="nav.printing">Printing</a> › <span data-i18n="nav.print.cards">Business Cards</span></p>
