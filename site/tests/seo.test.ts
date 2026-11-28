@@ -149,7 +149,10 @@ describe('URLs, titles and indexing', () => {
     for (const g of GUIDES.filter((x) => x.status === 'draft')) expect(routes.some((r) => r.path === `/guides/${g.slug}`)).toBe(false);
     expect(routes.find((r) => r.path === '/vi/gui-hang-di-viet-nam')).toBeUndefined(); // unreviewed translation
     expect(routes.find((r) => r.path === '/shipping/vietnam')?.alternates).toBeUndefined();
-    expect(routes.find((r) => r.path === '/cards')?.indexable).toBe(false);
+    expect(routes.find((r) => r.path === '/cards')?.indexable).toBe(true);        // Peter's business card shop page
+    expect(routes.find((r) => r.path === '/cards/design')?.indexable).toBe(false); // the editor
+    expect(routes.find((r) => r.path === '/mailbox')?.indexable).toBe(false);      // reservation step; /mailboxes/physical is the landing page
+    for (const p of ['/printing', '/printing/banners', '/printing/t-shirts', '/printing/promo']) expect(routes.find((r) => r.path === p)?.indexable, p).toBe(true);
   });
   it('every published service has FAQs, related links and the hours/location block', () => {
     for (const s of SERVICES.filter((x) => x.status === 'published')) {
@@ -157,6 +160,21 @@ describe('URLs, titles and indexing', () => {
       expect(s.related.length, s.name).toBeGreaterThan(0);
     }
     expect(STATIC_PAGES.map((p) => p.path)).toEqual(expect.arrayContaining(['/', '/about', '/contact']));
+  });
+  it('a redirect never hides a real page (Cloudflare applies them before the page)', async () => {
+    const { existsSync } = await import('node:fs');
+    const pageFile = (p: string) => ['.astro', '/index.astro', '.ts'].some((ext) => existsSync(new URL(`../src/pages${p}${ext}`, import.meta.url)));
+    const paths = new Set(allRoutes().map((r) => r.path));
+    for (const from of Object.keys(LEGACY_REDIRECTS)) {
+      expect(paths.has(from), `${from} is a route`).toBe(false);
+      expect(pageFile(from), `${from} is a page file`).toBe(false);
+    }
+  });
+  it('physical mailbox prices come from mailboxes.json', async () => {
+    const mb = (await import('../src/data/mailboxes.json')).default;
+    const phys = SERVICES.find((s) => s.slug === 'physical')!;
+    expect(phys.offers?.map((o) => o.price)).toEqual(mb.sizes.flatMap((x: any) => [x.price6, x.price12]));
+    expect(phys.offers?.map((o) => o.price)).toEqual([90, 180, 120, 240, 180, 360]);
   });
   it('legacy redirects point at live pages and never at themselves', () => {
     const live = new Set(idx.map((r) => r.path));
@@ -184,7 +202,9 @@ describe('crawl files', () => {
     expect(xml).toContain(`<loc>${SITE}/</loc>`);
     expect(xml).toContain(`<loc>${SITE}/shipping/ups</loc>`);
     expect(xml).not.toContain('/counter');
-    expect(xml).not.toContain(`${SITE}/cards<`);
+    expect(xml).toContain(`<loc>${SITE}/cards</loc>`);
+    expect(xml).not.toContain(`${SITE}/cards/design<`);
+    expect(xml).not.toContain(`${SITE}/mailbox<`);
     expect(sitemapIndex(idx, SITE)).toContain(`${SITE}/sitemap-services.xml`);
   });
   it('llms.txt states the facts and lists only public pages', () => {

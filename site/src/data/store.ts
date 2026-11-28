@@ -36,6 +36,7 @@ export interface StoreProfiles {
 export interface StoreFacts {
   id: string;                 // short slug, used in logs and the Z-report: forsythe, west-carroll
   name: string;               // the public business name, exactly as on the Google Business Profile
+  headerLabel?: string;       // the words beside the logo in the header (Peter, Nov 15 2026); the store name's last part when blank
   legalName?: string;         // the company that runs the store
   address: string;            // one line, for labels and running text
   street: string; suite?: string; city: string; region: string; postalCode: string; country: string;
@@ -88,6 +89,7 @@ const weeklyHours: DayHours[] = [
 export const defaults: StoreFacts = {
   id: 'forsythe',
   name: "Goin' Postal Monroe",
+  headerLabel: "1800 Forsythe Ave, Suite 2, Monroe, LA 71201", // Peter, Nov 15 2026
   legalName: 'Holsom Postal LLC', // the registered spelling, confirmed by Peter on Nov 28 2026
   address: '1800 Forsythe Ave, Suite 2, Monroe, LA 71201',
   street: '1800 Forsythe Ave',
@@ -127,8 +129,8 @@ export const defaults: StoreFacts = {
     { key: 'ship', name: 'Shipping', blurb: 'UPS, FedEx, USPS and DHL under one roof. We compare rates so you pay the least.', link: '/shipping' },
     { key: 'pack', name: 'Packing', blurb: 'Bring it in loose. We box, cushion and label it so it arrives in one piece.', link: '/shipping/packing' },
     { key: 'returns', name: 'Returns drop-off', blurb: 'Amazon, UPS, FedEx and USPS returns. We print the label from your phone, box it, and scan it in so you have proof.', link: '/shipping/returns' },
-    { key: 'mailbox', name: 'Mailbox rental', blurb: 'A real street address and package acceptance from every carrier. Sign up at the counter with two IDs.', link: '/mailboxes' },
-    { key: 'print', name: 'Printing and copies', blurb: 'Flyers, banners and everyday copies, often same day. Design your own business cards online.', link: '/business-services/printing' },
+    { key: 'mailbox', name: 'Mailbox rental', blurb: 'A real street address and package acceptance from every carrier. Reserve online, finish at the counter with two IDs.', link: '/mailbox' },
+    { key: 'print', name: 'Printing and copies', blurb: 'Flyers, banners and everyday copies, often same day. Design your own business cards online.', link: '/cards' },
     { key: 'notary', name: 'Notary', blurb: 'Notary on call. Phone ahead and we will have one here when you arrive.', link: '/business-services/notary' },
     { key: 'shred', name: 'Shredding', blurb: 'Drop off a bag or a box. Secure, by the pound.', link: '/business-services/shredding' },
   ],

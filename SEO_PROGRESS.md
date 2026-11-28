@@ -16,10 +16,26 @@ to do. Update it at the end of every milestone.
 |---|---|---|
 | Priority 1: essentials before launch | ✅ Done and validated, Nov 28 2026 | "SEO milestone 1" on branch `seo/priority-1` |
 | Priority 1 revisions: owner decisions applied | ✅ Done and validated, Nov 28 2026 | "SEO milestone 1b" on branch `seo/priority-1` |
+| Merged with Peter's v1.94.0 and v1.95.0 (from wbp318 `main`) | ✅ Done and validated, Nov 28 2026 | merge commit on `seo/priority-1` |
 | Priority 2: growth and visibility | ⏸ Waiting for owner go-ahead (part of the code is already written, see below) | n/a |
 | Priority 3: future scalability | ⏸ Waiting for owner go-ahead (part of the code is already written, see below) | n/a |
 
 Nothing has been deployed. The work is on branch `seo/priority-1`, not on `main`.
+
+## Repository setup (read this first)
+
+- **`Petoria-ai/goin-postal-forsythe` is Peter's main repository.** All work goes there, and only there. `wbp318/goin-postal-forsythe` is William's original. It is read only, as the source of newer releases; never push to it.
+- Peter's own feature work (v1.94.0 and v1.95.0: mailbox reservations and renewals, documents, mail log, card shop, printing pages, Theme B) reached `wbp318/main` before `Petoria-ai/main`. On Nov 28 2026 that work was **merged into `seo/priority-1`**. Merging the branch into `Petoria-ai/main` brings `main` up to v1.95.0 and adds the SEO work in one step.
+- Before starting new work, check whether `wbp318/main` has moved again (`git fetch https://github.com/wbp318/goin-postal-forsythe main`). If it has, merge it into the working branch first.
+
+### How the SEO layer fits Peter's v1.95 pages
+- **His pages keep their own markup, wording, header (Theme B, carrier badges, menus) and breadcrumb trail.** They are registered in `STATIC_PAGES` (`src/lib/routes.ts`) only to get a search title and description, a canonical and a sitemap entry. `showCrumbs: false` stops a second visual trail; the BreadcrumbList JSON-LD is still added.
+- **`/cards`** (his business card shop) is the indexable business card page, with Product JSON-LD that uses the "From" price shown on it (`fromPrice()` in `lib/cardShop.ts`). `/cards/design` (the editor) and `/cards/review` are noindexed. The catalog product has `path: '/cards'`. `/shop` and `/shop/business-cards` 301 to `/printing` and `/cards`; there is no separate shop hub, because **`/printing` is the hub**.
+- **`/printing`, `/printing/banners`, `/printing/t-shirts` and `/printing/promo`** are indexed. `/business-services/printing` is now "Copies and document printing" and links to `/printing` for custom products, so the two do not compete.
+- **`/mailbox`** (reserve a box online, then finish at the counter) is noindexed. `/mailboxes/physical` is the search landing page, with a "Reserve a mailbox online" button to it. Physical mailbox prices are read from his `src/data/mailboxes.json`, the same file the reservation page and the counter use.
+- **Redirects must never name a real page.** Cloudflare applies `_redirects` before the page, so the first versions of `/mailbox` → `/mailboxes` and `/printing` → `/business-services/printing` would have hidden his pages; both were removed. A test now fails if a redirect source is a route or a page file.
+- The SEO audit reads which pages are server-rendered (`prerender = false`) from `src/pages`, because the home page, `/mailbox` and `/cards/design` are now server-rendered. Server-rendered pages were checked by loading them in a headless browser (`astro preview`).
+- **Online shipping:** v1.94 added an `online_labels` switch in `site_settings` (/counter/settings). When it is off, the Ship page quotes but the order is paid at the counter. The SEO switch `onlineShipping` in `store.ts` is separate: it only decides whether search and marketing pages promote `/ship`. It is false, per Peter.
 
 ## How the SEO system works (architecture in one screen)
 

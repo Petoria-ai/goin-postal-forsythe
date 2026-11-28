@@ -16,8 +16,18 @@ import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
 const ROOT = new URL('../dist/client/', import.meta.url).pathname;
-// Server-rendered routes (prerender = false) that exist but have no file in dist/client.
-const SERVER_ROUTES = [/^\/ship$/, /^\/track$/, /^\/account$/, /^\/counter(\/.*)?$/, /^\/api\/.+/, /^\/ship\/done$/, /^\/cards\/done$/, /^\/return\/.+/, /^\/indexnow\.txt$/, /^\/labels\/.+/];
+// Server-rendered routes (pages with `prerender = false`) exist but have no file in dist/client. They are
+// read from src/pages so the list never goes stale: src/pages/cards/design.astro -> /cards/design,
+// [code] -> one segment, [...path] -> anything.
+const PAGES = new URL('../src/pages/', import.meta.url).pathname;
+const walkSrc = (d) => readdirSync(d).flatMap((n) => { const p = join(d, n); return statSync(p).isDirectory() ? walkSrc(p) : [p]; });
+const SERVER_ROUTES = walkSrc(PAGES)
+  .filter((f) => /\.(astro|ts)$/.test(f) && /export const prerender = false/.test(readFileSync(f, 'utf8')))
+  .map((f) => {
+    let r = '/' + relative(PAGES, f).replace(/\\/g, '/').replace(/\.(astro|ts)$/, '').replace(/(^|\/)index$/, '');
+    r = r.replace(/[.]/g, '\\.').replace(/\[\.\.\.[^\]]+\]/g, '.*').replace(/\[[^\]]+\]/g, '[^/]+');
+    return new RegExp(`^${r === '/' ? '/' : r.replace(/\/$/, '')}$`);
+  });
 const PRIVATE = [/^\/counter/, /^\/api\//, /^\/account/, /^\/ship\/done/, /^\/cards\/done/, /^\/return\//];
 
 const errors = [];

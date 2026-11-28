@@ -1,7 +1,7 @@
 {
   "name": "site",
   "type": "module",
-  "version": "1.93.1",
+  "version": "1.95.0",
   "engines": {
     "node": ">=22.23.4"
   },
@@ -19,7 +19,9 @@
     "seo:check": "PUBLIC_SITE_URL=https://www.example.com astro build && node scripts/seo-audit.mjs"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.8.0",
     "@astrojs/cloudflare": "^14.4.2",
+    "@fontsource-variable/nunito": "^5.3.0",
     "astro": "^7.4.2",
     "jsqr": "^1.4.0",
     "qrcode": "^1.5.4",

@@ -20,6 +20,8 @@ export const MIN_PRODUCTS_TO_INDEX = 2;
 export interface Category { slug: string; name: string; h1: string; title: string; description: string; intro: string; status: Status; seo?: SeoOverrides }
 export interface Variant { sku: string; name: string; price: number; availability: 'InStock' | 'OutOfStock' | 'PreOrder' | 'MadeToOrder' }
 export interface Product {
+  /** Set when the product already has its own page elsewhere (Peter's /cards); otherwise it is built at /shop/<slug>. */
+  path?: string;
   slug: string; category: string; name: string; h1: string; title: string; description: string; intro: string;
   sku: string; images: ImageRef[]; variants: Variant[];
   options: { group: string; choices: { name: string; price: number }[] }[];
@@ -51,6 +53,7 @@ const cardOptionGroups = (['stock', 'finish', 'corners', 'speed'] as const).map(
 
 export const PRODUCTS: Product[] = [
   {
+    path: '/cards', // Peter's business card shop page (v1.95)
     slug: 'business-cards', category: 'business-cards', name: 'Standard business cards',
     h1: 'Custom business cards, designed online',
     title: 'Custom Business Cards: Design Online, Pick Up in Monroe, LA',
@@ -70,7 +73,7 @@ export const PRODUCTS: Product[] = [
       { name: 'Delivery', value: 'Pick up at the store' },
     ],
     fulfillment: 'pickup',
-    designUrl: '/cards',
+    designUrl: '/cards/design',
     returnPolicy: null, // TODO owners: publish a returns/reprint policy for custom printing, then link it here
     faqs: [
       { q: 'How long do business cards take?', a: 'Standard orders are ready in 3 business days. Rush orders are ready the next business day for an extra charge.' },
@@ -78,13 +81,13 @@ export const PRODUCTS: Product[] = [
       { q: 'Do you ship business cards?', a: 'Cards are picked up at the store in Monroe. We contact you when they are ready.' },
       { q: 'What size are the cards?', a: 'Standard U.S. business card size, 3.5 by 2 inches, printed front and back.' },
     ],
-    related: ['/business-services/printing', '/mailboxes/business-address', '/guides/how-to-get-a-business-mailing-address'],
+    related: ['/printing', '/business-services/printing', '/mailboxes/business-address'],
     status: 'published', updated: '2026-11-28',
     googleProductCategory: '', // TODO: pick the Merchant Center category when the feed is set up; left blank rather than guessed
   },
 ];
 
-export const productPath = (p: Pick<Product, 'slug'>) => `/shop/${p.slug}`;
+export const productPath = (p: Pick<Product, 'slug' | 'path'>) => p.path ?? `/shop/${p.slug}`;
 export const categoryPath = (c: Pick<Category, 'slug'>) => `/shop/category/${c.slug}`;
 export const publishedProducts = (all = PRODUCTS) => all.filter((p) => p.status === 'published');
 export const productsIn = (cat: string, all = PRODUCTS) => publishedProducts(all).filter((p) => p.category === cat);

@@ -119,6 +119,9 @@ const mem = {
   pickups: [] as PickupRow[],
   photos: [] as PhotoRow[],
   customerAddresses: [] as CustomerAddress[],
+  tracked: [] as TrackedRow[],
+  consents: [] as ConsentRow[],
+  logins: new Map<string, LoginRow>(),
   returnLinks: [] as ReturnLink[],
   products: [] as ProductRow[],
   stockMoves: [] as StockMove[],
@@ -143,6 +146,18 @@ const mem = {
   heartbeats: new Map<string, AgentHeartbeat>(),
   apiKeys: [] as ApiKeyRow[],
   x402: [] as X402PaymentRow[],
+  settings: new Map<string, SettingRow>(),
+  counters: new Map<string, { n: number; expires_at: number }>(),
+  savedDesigns: [] as SavedDesignRow[],
+  mbReservations: [] as MailboxReservation[],
+  mailboxes: [] as MailboxRow[],
+  mbRenewals: [] as MailboxRenewal[],
+  mbDocs: [] as MailboxDocRow[],
+  mbItems: [] as MailboxItem[],
+  mbSettings: new Map<string, MailboxSettings>(),
+  mbCharges: [] as MailboxCharge[],
+  mbForwards: [] as MailboxForward[],
+  mbPhotos: [] as MailboxPhoto[],
   seoRedirects: [] as SeoRedirectRow[],
   specialHours: [] as SpecialHoursRow[],
   aiLog: [] as AiVisibilityRow[],
@@ -152,7 +167,7 @@ const mem = {
 
 // ---- Export (T10) --------------------------------------------------------------------------------
 /** Every table in the schema, in schema order. The allow-list for the export; nothing else can be named. */
-export const EXPORT_TABLES = ['customers', 'shipments', 'tracking_events', 'dropoffs', 'qr_scans', 'retail_rules', 'staff', 'print_queue', 'shipment_contacts', 'notifications', 'quotes', 'addons', 'order_addons', 'audit_log', 'invoices', 'invoice_lines', 'day_closes', 'accounts', 'account_statements', 'shipment_billing', 'notes', 'print_failures', 'api_keys', 'x402_payments', 'return_requests', 'claims', 'pickups', 'shipment_photos', 'customer_addresses', 'return_links', 'benchmark_log', 'products', 'stock_moves', 'fulfillment_orders', 'fulfillment_fees', 'seo_redirects', 'special_hours', 'ai_visibility_log', 'indexnow_log'] as const;
+export const EXPORT_TABLES = ['customers', 'shipments', 'tracking_events', 'dropoffs', 'qr_scans', 'retail_rules', 'staff', 'print_queue', 'shipment_contacts', 'notifications', 'quotes', 'addons', 'order_addons', 'audit_log', 'invoices', 'invoice_lines', 'day_closes', 'accounts', 'account_statements', 'shipment_billing', 'notes', 'print_failures', 'api_keys', 'x402_payments', 'return_requests', 'claims', 'pickups', 'shipment_photos', 'customer_addresses', 'customer_tracked', 'marketing_consents', 'customer_logins', 'return_links', 'benchmark_log', 'products', 'stock_moves', 'fulfillment_orders', 'fulfillment_fees', 'site_settings', 'saved_designs', 'mailbox_reservations', 'mailboxes', 'counters', 'mailbox_renewals', 'mailbox_documents', 'mailbox_items', 'mailbox_settings', 'mailbox_charges', 'mailbox_forwards', 'mailbox_photos', 'seo_redirects', 'special_hours', 'ai_visibility_log', 'indexnow_log'] as const;
 export type ExportTable = typeof EXPORT_TABLES[number];
 const memTable = (name: ExportTable): unknown[] => {
   switch (name) {
@@ -184,12 +199,27 @@ const memTable = (name: ExportTable): unknown[] => {
     case 'pickups': return mem.pickups;
     case 'shipment_photos': return mem.photos;
     case 'customer_addresses': return mem.customerAddresses;
+    case 'customer_tracked': return mem.tracked;
+    case 'marketing_consents': return mem.consents;
+    case 'customer_logins': return [...mem.logins.values()];
     case 'return_links': return mem.returnLinks;
     case 'benchmark_log': return mem.benchmarks;
     case 'products': return mem.products;
     case 'stock_moves': return mem.stockMoves;
     case 'fulfillment_orders': return mem.fulfillmentOrders;
     case 'fulfillment_fees': return mem.fees;
+    case 'site_settings': return [...mem.settings.values()];
+    case 'saved_designs': return mem.savedDesigns;
+    case 'mailbox_reservations': return mem.mbReservations;
+    case 'mailboxes': return mem.mailboxes;
+    case 'counters': return [...mem.counters.entries()].map(([k, v]) => ({ k, ...v }));
+    case 'mailbox_renewals': return mem.mbRenewals;
+    case 'mailbox_documents': return mem.mbDocs;
+    case 'mailbox_items': return mem.mbItems;
+    case 'mailbox_settings': return [...mem.mbSettings.values()];
+    case 'mailbox_charges': return mem.mbCharges;
+    case 'mailbox_forwards': return mem.mbForwards;
+    case 'mailbox_photos': return mem.mbPhotos;
     case 'seo_redirects': return mem.seoRedirects;
     case 'special_hours': return mem.specialHours;
     case 'ai_visibility_log': return mem.aiLog;
@@ -201,7 +231,7 @@ const memTable = (name: ExportTable): unknown[] => {
 export async function exportTable(env: Env, name: ExportTable): Promise<Record<string, unknown>[]> {
   if (!(EXPORT_TABLES as readonly string[]).includes(name)) throw new Error(`No such table: ${name}`);
   const rows = env.DB ? (await env.DB.prepare(`SELECT * FROM ${name}`).all<Record<string, unknown>>()).results : (memTable(name) as Record<string, unknown>[]).map((r) => ({ ...r }));
-  for (const r of rows) for (const k of ['pin_hash', 'key_hash', 'webhook_secret']) if (k in r) r[k] = '';
+  for (const r of rows) for (const k of ['pin_hash', 'key_hash', 'webhook_secret', 'pw_hash', 'pw_salt']) if (k in r) r[k] = '';
   return rows;
 }
 /** Row counts for every table, for the export page. */
@@ -667,6 +697,373 @@ export async function listAudit(env: Env, o: { staff_id?: number; limit?: number
   return mem.audit.filter((a) => !o.staff_id || a.staff_id === o.staff_id).slice(0, limit);
 }
 
+// ---- physical mailboxes (Peter, Nov 15 2026) ------------------------------------------------------------
+// Reservations made online and boxes assigned to website accounts. Prices, ranges and reminder rules are in
+// lib/mailbox.ts; the counter's register stays the full record of IDs and the 1583.
+export interface MailboxReservation { id: number; code: string; customer_id: string; size: string; term: number; status: 'waiting' | 'done' | 'cancelled'; created_at: string; updated_at: string }
+export interface MailboxRow { id: number; box_no: number; customer_id: string; size: string; term: number; start_date: string; paid_through: string; status: 'active' | 'closed'; reminders: string; created_at: string; updated_at: string; closed_at: string | null }
+const mbCode = () => 'MR-' + Array.from(crypto.getRandomValues(new Uint8Array(5)), (x) => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[x % 32]).join('');
+
+/** A customer's reservation: a new one replaces their earlier one that is still waiting. */
+export async function reserveMailbox(env: Env, r: { customer_id: string; size: string; term: number }): Promise<MailboxReservation> {
+  const t = now();
+  const old = await waitingReservation(env, r.customer_id);
+  if (old) await setReservationStatus(env, old.id, 'cancelled');
+  const row = { code: mbCode(), customer_id: r.customer_id, size: r.size, term: r.term, status: 'waiting' as const, created_at: t, updated_at: t };
+  if (env.DB) { const x = await env.DB.prepare('INSERT INTO mailbox_reservations (code, customer_id, size, term, status, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7) RETURNING id').bind(row.code, row.customer_id, row.size, row.term, row.status, t, t).first<{ id: number }>(); return { id: x!.id, ...row }; }
+  const full = { id: mem.seq++, ...row }; mem.mbReservations.push(full); return full;
+}
+export async function waitingReservation(env: Env, customerId: string): Promise<MailboxReservation | null> {
+  if (env.DB) return (await env.DB.prepare("SELECT * FROM mailbox_reservations WHERE customer_id = ?1 AND status = 'waiting' ORDER BY id DESC LIMIT 1").bind(customerId).first<MailboxReservation>()) ?? null;
+  return [...mem.mbReservations].reverse().find((r) => r.customer_id === customerId && r.status === 'waiting') ?? null;
+}
+export async function listWaitingReservations(env: Env): Promise<MailboxReservation[]> {
+  if (env.DB) return (await env.DB.prepare("SELECT * FROM mailbox_reservations WHERE status = 'waiting' ORDER BY id").all<MailboxReservation>()).results;
+  return mem.mbReservations.filter((r) => r.status === 'waiting');
+}
+export async function getReservation(env: Env, code: string): Promise<MailboxReservation | null> {
+  if (env.DB) return (await env.DB.prepare('SELECT * FROM mailbox_reservations WHERE code = ?1').bind(code).first<MailboxReservation>()) ?? null;
+  return mem.mbReservations.find((r) => r.code === code) ?? null;
+}
+export async function setReservationStatus(env: Env, id: number, status: MailboxReservation['status']) {
+  const t = now();
+  if (env.DB) { await env.DB.prepare('UPDATE mailbox_reservations SET status = ?1, updated_at = ?2 WHERE id = ?3').bind(status, t, id).run(); return; }
+  const r = mem.mbReservations.find((x) => x.id === id); if (r) Object.assign(r, { status, updated_at: t });
+}
+
+/** The box with this number that is in use, if any. */
+export async function activeBox(env: Env, boxNo: number): Promise<MailboxRow | null> {
+  if (env.DB) return (await env.DB.prepare("SELECT * FROM mailboxes WHERE box_no = ?1 AND status = 'active' LIMIT 1").bind(boxNo).first<MailboxRow>()) ?? null;
+  return mem.mailboxes.find((b) => b.box_no === boxNo && b.status === 'active') ?? null;
+}
+export async function assignMailbox(env: Env, b: { box_no: number; customer_id: string; size: string; term: number; start_date: string; paid_through: string }): Promise<MailboxRow> {
+  if (await activeBox(env, b.box_no)) throw new Error(`Box #${b.box_no} is already in use`);
+  const t = now();
+  const row = { ...b, status: 'active' as const, reminders: '[]', created_at: t, updated_at: t, closed_at: null };
+  if (env.DB) {
+    try {
+      const x = await env.DB.prepare('INSERT INTO mailboxes (box_no, customer_id, size, term, start_date, paid_through, status, reminders, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10) RETURNING id').bind(b.box_no, b.customer_id, b.size, b.term, b.start_date, b.paid_through, 'active', '[]', t, t).first<{ id: number }>();
+      return { id: x!.id, ...row };
+    } catch (e: any) {
+      // The unique index on active box numbers: another assignment of this box got in first.
+      if (/UNIQUE/i.test(String(e?.message ?? e))) throw new Error(`Box #${b.box_no} is already in use`);
+      throw e;
+    }
+  }
+  const full = { id: mem.seq++, ...row }; mem.mailboxes.push(full); return full;
+}
+export async function getMailbox(env: Env, id: number): Promise<MailboxRow | null> {
+  if (env.DB) return (await env.DB.prepare('SELECT * FROM mailboxes WHERE id = ?1').bind(id).first<MailboxRow>()) ?? null;
+  return mem.mailboxes.find((b) => b.id === id) ?? null;
+}
+export async function listActiveMailboxes(env: Env): Promise<MailboxRow[]> {
+  if (env.DB) return (await env.DB.prepare("SELECT * FROM mailboxes WHERE status = 'active' ORDER BY box_no").all<MailboxRow>()).results;
+  return mem.mailboxes.filter((b) => b.status === 'active').sort((a, b) => a.box_no - b.box_no);
+}
+export async function mailboxesFor(env: Env, customerId: string): Promise<MailboxRow[]> {
+  if (env.DB) return (await env.DB.prepare("SELECT * FROM mailboxes WHERE customer_id = ?1 AND status = 'active' ORDER BY box_no").bind(customerId).all<MailboxRow>()).results;
+  return mem.mailboxes.filter((b) => b.customer_id === customerId && b.status === 'active');
+}
+export async function updateMailbox(env: Env, id: number, patch: Partial<Pick<MailboxRow, 'term' | 'paid_through' | 'status' | 'reminders' | 'closed_at'>>) {
+  const t = now();
+  const b = await getMailbox(env, id); if (!b) return;
+  const next = { ...b, ...patch, updated_at: t };
+  if (env.DB) { await env.DB.prepare('UPDATE mailboxes SET term = ?1, paid_through = ?2, status = ?3, reminders = ?4, closed_at = ?5, updated_at = ?6 WHERE id = ?7').bind(next.term, next.paid_through, next.status, next.reminders, next.closed_at, t, id).run(); return; }
+  Object.assign(mem.mailboxes.find((x) => x.id === id)!, next);
+}
+
+/** Every box, open or closed, for the staff Expired list and search (Peter, Nov 16 2026). Newest first. */
+export async function listAllMailboxes(env: Env): Promise<MailboxRow[]> {
+  if (env.DB) return (await env.DB.prepare('SELECT * FROM mailboxes ORDER BY id DESC').all<MailboxRow>()).results;
+  return [...mem.mailboxes].sort((a, b) => b.id - a.id);
+}
+
+/** A mailbox holder's document (Peter, Nov 16 2026): the label only; the encrypted file is in lib/mailboxDocs.ts. */
+export interface MailboxDocRow { id: string; customer_id: string; kind: string; name: string; content_type: string; bytes: number; note: string | null; by_name: string; at: string }
+export async function addMailboxDoc(env: Env, row: Omit<MailboxDocRow, 'at'>): Promise<MailboxDocRow> {
+  const full = { ...row, at: now() };
+  if (env.DB) await env.DB.prepare('INSERT INTO mailbox_documents (id, customer_id, kind, name, content_type, bytes, note, by_name, at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)').bind(full.id, full.customer_id, full.kind, full.name, full.content_type, full.bytes, full.note, full.by_name, full.at).run();
+  else mem.mbDocs.push(full);
+  return full;
+}
+/** A customer's documents, newest first. */
+export async function listMailboxDocs(env: Env, customerId: string): Promise<MailboxDocRow[]> {
+  if (env.DB) return (await env.DB.prepare('SELECT * FROM mailbox_documents WHERE customer_id = ?1 ORDER BY at DESC').bind(customerId).all<MailboxDocRow>()).results;
+  return mem.mbDocs.filter((d) => d.customer_id === customerId).sort((a, b) => b.at.localeCompare(a.at));
+}
+export async function getMailboxDoc(env: Env, id: string): Promise<MailboxDocRow | null> {
+  if (env.DB) return (await env.DB.prepare('SELECT * FROM mailbox_documents WHERE id = ?1').bind(id).first<MailboxDocRow>()) ?? null;
+  return mem.mbDocs.find((d) => d.id === id) ?? null;
+}
+export async function deleteMailboxDoc(env: Env, id: string): Promise<boolean> {
+  if (env.DB) return ((await env.DB.prepare('DELETE FROM mailbox_documents WHERE id = ?1').bind(id).run()).meta.changes ?? 0) > 0;
+  const n = mem.mbDocs.length; mem.mbDocs = mem.mbDocs.filter((d) => d.id !== id); return mem.mbDocs.length < n;
+}
+/** How many documents each customer has, for the staff lists. */
+export async function countMailboxDocs(env: Env): Promise<Map<string, number>> {
+  const rows = env.DB ? (await env.DB.prepare('SELECT customer_id, COUNT(*) AS n FROM mailbox_documents GROUP BY customer_id').all<{ customer_id: string; n: number }>()).results
+    : Object.entries(mem.mbDocs.reduce<Record<string, number>>((a, d) => ((a[d.customer_id] = (a[d.customer_id] ?? 0) + 1), a), {})).map(([customer_id, n]) => ({ customer_id, n }));
+  return new Map(rows.map((r) => [r.customer_id, Number(r.n)]));
+}
+
+// ---- the mail log, card on file, charges and forwarding (Peter, Nov 16 2026) -----------------------------
+export interface MailboxItem { id: number; mailbox_id: number; customer_id: string; box_no: number; kind: 'letter' | 'package'; note: string | null; status: 'in' | 'picked_up' | 'forwarded' | 'returned'; over: number; by_name: string; arrived_at: string; out_at: string | null }
+export async function addMailboxItem(env: Env, r: Omit<MailboxItem, 'id' | 'status' | 'arrived_at' | 'out_at'>): Promise<MailboxItem> {
+  const row = { ...r, status: 'in' as const, arrived_at: now(), out_at: null };
+  if (env.DB) { const x = await env.DB.prepare('INSERT INTO mailbox_items (mailbox_id, customer_id, box_no, kind, note, status, over, by_name, arrived_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9) RETURNING id').bind(r.mailbox_id, r.customer_id, r.box_no, r.kind, r.note, 'in', r.over, r.by_name, row.arrived_at).first<{ id: number }>(); return { id: x!.id, ...row }; }
+  const full = { id: mem.seq++, ...row }; mem.mbItems.push(full); return full;
+}
+/** A box's pieces, newest first: only those still in the box, or the most recent ones of any status. */
+export async function listMailboxItems(env: Env, mailboxId: number, inOnly: boolean, limit = 200): Promise<MailboxItem[]> {
+  if (env.DB) return (await env.DB.prepare(`SELECT * FROM mailbox_items WHERE mailbox_id = ?1 ${inOnly ? "AND status = 'in'" : ''} ORDER BY id DESC LIMIT ?2`).bind(mailboxId, limit).all<MailboxItem>()).results;
+  return mem.mbItems.filter((x) => x.mailbox_id === mailboxId && (!inOnly || x.status === 'in')).sort((a, b) => b.id - a.id).slice(0, limit);
+}
+/** Pieces in each box right now, by kind. */
+export async function countItemsIn(env: Env): Promise<Map<number, { letters: number; packages: number; last: string | null; first_pkg: string | null; first_letter: string | null }>> {
+  const rows = env.DB ? (await env.DB.prepare("SELECT mailbox_id, kind, COUNT(*) AS n, MAX(arrived_at) AS last, MIN(arrived_at) AS first FROM mailbox_items WHERE status = 'in' GROUP BY mailbox_id, kind").all<{ mailbox_id: number; kind: string; n: number; last: string; first: string }>()).results
+    : Object.values(mem.mbItems.filter((x) => x.status === 'in').reduce<Record<string, { mailbox_id: number; kind: string; n: number; last: string; first: string }>>((a, x) => {
+      const k = `${x.mailbox_id}:${x.kind}`; const r = (a[k] ??= { mailbox_id: x.mailbox_id, kind: x.kind, n: 0, last: x.arrived_at, first: x.arrived_at }); r.n++; if (x.arrived_at > r.last) r.last = x.arrived_at; if (x.arrived_at < r.first) r.first = x.arrived_at; return a;
+    }, {}));
+  const out = new Map<number, { letters: number; packages: number; last: string | null; first_pkg: string | null; first_letter: string | null }>();
+  for (const r of rows) {
+    const c = out.get(r.mailbox_id) ?? { letters: 0, packages: 0, last: null, first_pkg: null, first_letter: null };
+    if (r.kind === 'package') { c.packages += Number(r.n); c.first_pkg = r.first; } else { c.letters += Number(r.n); c.first_letter = r.first; }
+    if (!c.last || r.last > c.last) c.last = r.last;
+    out.set(r.mailbox_id, c);
+  }
+  return out;
+}
+/** Every piece still in any box, oldest first (for the daily package fees and reminders). */
+export async function listItemsIn(env: Env): Promise<MailboxItem[]> {
+  if (env.DB) return (await env.DB.prepare("SELECT * FROM mailbox_items WHERE status = 'in' ORDER BY arrived_at, id").all<MailboxItem>()).results;
+  return mem.mbItems.filter((x) => x.status === 'in').sort((a, b) => a.arrived_at.localeCompare(b.arrived_at) || a.id - b.id);
+}
+/** A photo of a piece (Peter, Nov 16 2026); the JPEG itself is in lib/mailboxPhotos.ts. */
+export interface MailboxPhoto { id: string; item_id: number; mailbox_id: number; customer_id: string; bytes: number; by_name: string; at: string }
+export async function addMailboxPhoto(env: Env, r: Omit<MailboxPhoto, 'at'>): Promise<MailboxPhoto> {
+  const row = { ...r, at: now() };
+  if (env.DB) await env.DB.prepare('INSERT INTO mailbox_photos (id, item_id, mailbox_id, customer_id, bytes, by_name, at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)').bind(row.id, row.item_id, row.mailbox_id, row.customer_id, row.bytes, row.by_name, row.at).run();
+  else mem.mbPhotos.push(row);
+  return row;
+}
+export async function getMailboxPhoto(env: Env, id: string): Promise<MailboxPhoto | null> {
+  if (env.DB) return (await env.DB.prepare('SELECT * FROM mailbox_photos WHERE id = ?1').bind(id).first<MailboxPhoto>()) ?? null;
+  return mem.mbPhotos.find((p) => p.id === id) ?? null;
+}
+/** Photos for a box's pieces, keyed by piece id. */
+export async function photosForBox(env: Env, mailboxId: number): Promise<Map<number, string>> {
+  const rows = env.DB ? (await env.DB.prepare('SELECT id, item_id FROM mailbox_photos WHERE mailbox_id = ?1').bind(mailboxId).all<{ id: string; item_id: number }>()).results : mem.mbPhotos.filter((p) => p.mailbox_id === mailboxId);
+  return new Map(rows.map((r) => [r.item_id, r.id]));
+}
+export async function deleteMailboxPhotosForItem(env: Env, itemId: number): Promise<string[]> {
+  const ids = env.DB ? (await env.DB.prepare('SELECT id FROM mailbox_photos WHERE item_id = ?1').bind(itemId).all<{ id: string }>()).results.map((r) => r.id) : mem.mbPhotos.filter((p) => p.item_id === itemId).map((p) => p.id);
+  if (env.DB) await env.DB.prepare('DELETE FROM mailbox_photos WHERE item_id = ?1').bind(itemId).run();
+  else mem.mbPhotos = mem.mbPhotos.filter((p) => p.item_id !== itemId);
+  return ids;
+}
+/** Moves a piece (and its photo) to another box, when staff logged it in the wrong one. */
+export async function moveMailboxItem(env: Env, itemId: number, to: { mailbox_id: number; customer_id: string; box_no: number }) {
+  if (env.DB) {
+    await env.DB.prepare('UPDATE mailbox_items SET mailbox_id = ?1, customer_id = ?2, box_no = ?3, over = 0 WHERE id = ?4').bind(to.mailbox_id, to.customer_id, to.box_no, itemId).run();
+    await env.DB.prepare('UPDATE mailbox_photos SET mailbox_id = ?1, customer_id = ?2 WHERE item_id = ?3').bind(to.mailbox_id, to.customer_id, itemId).run();
+    return;
+  }
+  const it = mem.mbItems.find((x) => x.id === itemId); if (it) Object.assign(it, { mailbox_id: to.mailbox_id, customer_id: to.customer_id, box_no: to.box_no, over: 0 });
+  for (const p of mem.mbPhotos) if (p.item_id === itemId) Object.assign(p, { mailbox_id: to.mailbox_id, customer_id: to.customer_id });
+}
+export async function getMailboxItem(env: Env, id: number): Promise<MailboxItem | null> {
+  if (env.DB) return (await env.DB.prepare('SELECT * FROM mailbox_items WHERE id = ?1').bind(id).first<MailboxItem>()) ?? null;
+  return mem.mbItems.find((x) => x.id === id) ?? null;
+}
+export async function deleteMailboxItem(env: Env, id: number) {
+  if (env.DB) { await env.DB.prepare('DELETE FROM mailbox_items WHERE id = ?1').bind(id).run(); return; }
+  mem.mbItems = mem.mbItems.filter((x) => x.id !== id);
+}
+/** Marks every piece still in a box as gone (picked up, forwarded or returned). Returns how many. */
+export async function clearMailboxItems(env: Env, mailboxId: number, status: 'picked_up' | 'forwarded' | 'returned', kind?: 'letter' | 'package'): Promise<number> {
+  const t = now();
+  if (env.DB) return (await env.DB.prepare(`UPDATE mailbox_items SET status = ?1, out_at = ?2 WHERE mailbox_id = ?3 AND status = 'in'${kind ? ' AND kind = ?4' : ''}`).bind(...[status, t, mailboxId, ...(kind ? [kind] : [])]).run()).meta.changes ?? 0;
+  let n = 0; for (const x of mem.mbItems) if (x.mailbox_id === mailboxId && x.status === 'in' && (!kind || x.kind === kind)) { x.status = status; x.out_at = t; n++; } return n;
+}
+
+export interface MailboxSettings { customer_id: string; stripe_customer_id: string | null; payment_method_id: string | null; card_brand: string | null; card_last4: string | null; card_exp: string | null; card_added_by: string | null; card_added_at: string | null; autorenew: number; notify_sms: number; notify_email: number; updated_at: string }
+const DEFAULT_SETTINGS = (customer_id: string): MailboxSettings => ({ customer_id, stripe_customer_id: null, payment_method_id: null, card_brand: null, card_last4: null, card_exp: null, card_added_by: null, card_added_at: null, autorenew: 0, notify_sms: 1, notify_email: 1, updated_at: now() });
+export async function getMailboxSettings(env: Env, customerId: string): Promise<MailboxSettings> {
+  const row = env.DB ? await env.DB.prepare('SELECT * FROM mailbox_settings WHERE customer_id = ?1').bind(customerId).first<MailboxSettings>() : mem.mbSettings.get(customerId);
+  return row ? { ...row } : DEFAULT_SETTINGS(customerId);
+}
+export async function saveMailboxSettings(env: Env, customerId: string, patch: Partial<Omit<MailboxSettings, 'customer_id' | 'updated_at'>>): Promise<MailboxSettings> {
+  const next = { ...(await getMailboxSettings(env, customerId)), ...patch, updated_at: now() };
+  if (env.DB) await env.DB.prepare(`INSERT INTO mailbox_settings (customer_id, stripe_customer_id, payment_method_id, card_brand, card_last4, card_exp, card_added_by, card_added_at, autorenew, notify_sms, notify_email, updated_at)
+    VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)
+    ON CONFLICT(customer_id) DO UPDATE SET stripe_customer_id = ?2, payment_method_id = ?3, card_brand = ?4, card_last4 = ?5, card_exp = ?6, card_added_by = ?7, card_added_at = ?8, autorenew = ?9, notify_sms = ?10, notify_email = ?11, updated_at = ?12`)
+    .bind(customerId, next.stripe_customer_id, next.payment_method_id, next.card_brand, next.card_last4, next.card_exp, next.card_added_by, next.card_added_at, next.autorenew, next.notify_sms, next.notify_email, next.updated_at).run();
+  else mem.mbSettings.set(customerId, next);
+  return next;
+}
+
+export interface MailboxCharge { id: number; customer_id: string; mailbox_id: number; kind: 'overage' | 'renewal' | 'package' | 'storage'; amount: number; description: string; status: 'unbilled' | 'paid' | 'failed' | 'paid_counter' | 'waived'; payment_ref: string | null; created_at: string; paid_at: string | null }
+export async function addMailboxCharge(env: Env, r: Pick<MailboxCharge, 'customer_id' | 'mailbox_id' | 'kind' | 'amount' | 'description'> & Partial<Pick<MailboxCharge, 'status' | 'payment_ref' | 'paid_at'>>): Promise<MailboxCharge> {
+  const row = { status: 'unbilled' as const, payment_ref: null, paid_at: null, ...r, created_at: now() };
+  if (env.DB) { const x = await env.DB.prepare('INSERT INTO mailbox_charges (customer_id, mailbox_id, kind, amount, description, status, payment_ref, created_at, paid_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9) RETURNING id').bind(row.customer_id, row.mailbox_id, row.kind, row.amount, row.description, row.status, row.payment_ref, row.created_at, row.paid_at).first<{ id: number }>(); return { id: x!.id, ...row }; }
+  const full = { id: mem.seq++, ...row }; mem.mbCharges.push(full); return full;
+}
+export async function listMailboxCharges(env: Env, filter: { customer_id?: string; status?: string }): Promise<MailboxCharge[]> {
+  if (env.DB) {
+    const where: string[] = []; const args: unknown[] = [];
+    if (filter.customer_id) { args.push(filter.customer_id); where.push(`customer_id = ?${args.length}`); }
+    if (filter.status) { args.push(filter.status); where.push(`status = ?${args.length}`); }
+    return (await env.DB.prepare(`SELECT * FROM mailbox_charges ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY id DESC`).bind(...args).all<MailboxCharge>()).results;
+  }
+  return mem.mbCharges.filter((c) => (!filter.customer_id || c.customer_id === filter.customer_id) && (!filter.status || c.status === filter.status)).sort((a, b) => b.id - a.id);
+}
+/** Settles charges: only rows still unbilled (or failed) change, so a charge is never settled twice. */
+export async function settleMailboxCharges(env: Env, ids: number[], status: MailboxCharge['status'], ref: string | null) {
+  const t = now();
+  for (const id of ids) {
+    if (env.DB) await env.DB.prepare("UPDATE mailbox_charges SET status = ?1, payment_ref = ?2, paid_at = ?3 WHERE id = ?4 AND status IN ('unbilled', 'failed')").bind(status, ref, status === 'failed' ? null : t, id).run();
+    else { const c = mem.mbCharges.find((x) => x.id === id && (x.status === 'unbilled' || x.status === 'failed')); if (c) Object.assign(c, { status, payment_ref: ref, paid_at: status === 'failed' ? null : t }); }
+  }
+}
+
+export interface MailboxForward { id: number; customer_id: string; mailbox_id: number; address: string; note: string | null; status: 'open' | 'done' | 'cancelled'; created_at: string; done_at: string | null; done_by: string | null }
+export async function addMailboxForward(env: Env, r: Pick<MailboxForward, 'customer_id' | 'mailbox_id' | 'address' | 'note'>): Promise<MailboxForward> {
+  const row = { ...r, status: 'open' as const, created_at: now(), done_at: null, done_by: null };
+  if (env.DB) { const x = await env.DB.prepare('INSERT INTO mailbox_forwards (customer_id, mailbox_id, address, note, status, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6) RETURNING id').bind(r.customer_id, r.mailbox_id, r.address, r.note, 'open', row.created_at).first<{ id: number }>(); return { id: x!.id, ...row }; }
+  const full = { id: mem.seq++, ...row }; mem.mbForwards.push(full); return full;
+}
+export async function listMailboxForwards(env: Env, filter: { customer_id?: string; status?: string }): Promise<MailboxForward[]> {
+  if (env.DB) {
+    const where: string[] = []; const args: unknown[] = [];
+    if (filter.customer_id) { args.push(filter.customer_id); where.push(`customer_id = ?${args.length}`); }
+    if (filter.status) { args.push(filter.status); where.push(`status = ?${args.length}`); }
+    return (await env.DB.prepare(`SELECT * FROM mailbox_forwards ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY id DESC`).bind(...args).all<MailboxForward>()).results;
+  }
+  return mem.mbForwards.filter((f) => (!filter.customer_id || f.customer_id === filter.customer_id) && (!filter.status || f.status === filter.status)).sort((a, b) => b.id - a.id);
+}
+export async function setMailboxForward(env: Env, id: number, status: 'done' | 'cancelled', by: string) {
+  const t = now();
+  if (env.DB) { await env.DB.prepare("UPDATE mailbox_forwards SET status = ?1, done_at = ?2, done_by = ?3 WHERE id = ?4 AND status = 'open'").bind(status, t, by, id).run(); return; }
+  const f = mem.mbForwards.find((x) => x.id === id && x.status === 'open'); if (f) Object.assign(f, { status, done_at: t, done_by: by });
+}
+/** Online renewals a holder paid, for their billing history. */
+export async function paidRenewalsFor(env: Env, customerId: string): Promise<MailboxRenewal[]> {
+  if (env.DB) return (await env.DB.prepare("SELECT * FROM mailbox_renewals WHERE customer_id = ?1 AND status = 'paid' ORDER BY id DESC").bind(customerId).all<MailboxRenewal>()).results;
+  return mem.mbRenewals.filter((r) => r.customer_id === customerId && r.status === 'paid').sort((a, b) => b.id - a.id);
+}
+
+/** Online renewals by the holder (Peter, Nov 17 2026): created before Stripe Checkout, paid once. */
+export interface MailboxRenewal { id: number; code: string; mailbox_id: number; customer_id: string; term: number; amount: number; status: 'pending' | 'paid'; stripe_session_id: string | null; paid_through: string | null; created_at: string; paid_at: string | null }
+export async function createRenewal(env: Env, r: { mailbox_id: number; customer_id: string; term: number; amount: number }): Promise<MailboxRenewal> {
+  const t = now();
+  const row = { code: 'MRN-' + mbCode().slice(3), ...r, status: 'pending' as const, stripe_session_id: null, paid_through: null, created_at: t, paid_at: null };
+  if (env.DB) { const x = await env.DB.prepare('INSERT INTO mailbox_renewals (code, mailbox_id, customer_id, term, amount, status, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7) RETURNING id').bind(row.code, r.mailbox_id, r.customer_id, r.term, r.amount, 'pending', t).first<{ id: number }>(); return { id: x!.id, ...row }; }
+  const full = { id: mem.seq++, ...row }; mem.mbRenewals.push(full); return full;
+}
+export async function getRenewal(env: Env, code: string): Promise<MailboxRenewal | null> {
+  if (env.DB) return (await env.DB.prepare('SELECT * FROM mailbox_renewals WHERE code = ?1').bind(code).first<MailboxRenewal>()) ?? null;
+  return mem.mbRenewals.find((r) => r.code === code) ?? null;
+}
+/** Marks a renewal paid. True only for the call that moved it from pending, so a box is never extended twice. */
+export async function claimRenewal(env: Env, code: string, sessionId: string | null): Promise<boolean> {
+  const t = now();
+  if (env.DB) { const x = await env.DB.prepare("UPDATE mailbox_renewals SET status = 'paid', stripe_session_id = ?1, paid_at = ?2 WHERE code = ?3 AND status = 'pending'").bind(sessionId, t, code).run(); return (x.meta?.changes ?? 0) > 0; }
+  const r = mem.mbRenewals.find((x) => x.code === code && x.status === 'pending');
+  if (!r) return false;
+  Object.assign(r, { status: 'paid', stripe_session_id: sessionId, paid_at: t }); return true;
+}
+export async function setRenewalPaidThrough(env: Env, code: string, paidThrough: string) {
+  if (env.DB) { await env.DB.prepare('UPDATE mailbox_renewals SET paid_through = ?1 WHERE code = ?2').bind(paidThrough, code).run(); return; }
+  const r = mem.mbRenewals.find((x) => x.code === code); if (r) r.paid_through = paidThrough;
+}
+
+// ---- saved designs (Peter, Nov 15 2026) ---------------------------------------------------------------
+// A customer's designs on their account, to edit or reorder: business cards now, and t-shirts, banners, yard signs
+// and promo items when those are ordered online. Every read and write is scoped to the customer, so one customer
+// can never open, change or delete another's design.
+export type SavedProduct = 'card' | 't-shirt' | 'banner' | 'yard-sign' | 'promo';
+export const SAVED_PRODUCTS: SavedProduct[] = ['card', 't-shirt', 'banner', 'yard-sign', 'promo'];
+export interface SavedDesignRow { id: number; customer_id: string; product: SavedProduct; name: string; design_json: string; last_quantity: number | null; last_options_json: string | null; last_order_id: string | null; last_ordered_at: string | null; created_at: string; updated_at: string }
+export const SAVED_DESIGNS_MAX = 30; // per product
+export async function listSavedDesigns(env: Env, customerId: string, product?: SavedProduct): Promise<SavedDesignRow[]> {
+  if (env.DB) {
+    const q = product ? env.DB.prepare('SELECT * FROM saved_designs WHERE customer_id = ?1 AND product = ?2 ORDER BY updated_at DESC, id DESC').bind(customerId, product)
+      : env.DB.prepare('SELECT * FROM saved_designs WHERE customer_id = ?1 ORDER BY updated_at DESC, id DESC').bind(customerId);
+    return (await q.all<SavedDesignRow>()).results;
+  }
+  return mem.savedDesigns.filter((c) => c.customer_id === customerId && (!product || c.product === product)).sort((a, b) => b.updated_at.localeCompare(a.updated_at) || b.id - a.id);
+}
+export async function getSavedDesign(env: Env, customerId: string, id: number): Promise<SavedDesignRow | null> {
+  if (env.DB) return (await env.DB.prepare('SELECT * FROM saved_designs WHERE id = ?1 AND customer_id = ?2').bind(id, customerId).first<SavedDesignRow>()) ?? null;
+  return mem.savedDesigns.find((c) => c.id === id && c.customer_id === customerId) ?? null;
+}
+/** Save a design: updates the customer's design `id` of the same product when given, otherwise adds a new one. */
+export async function saveSavedDesign(env: Env, c: { customer_id: string; product: SavedProduct; id?: number | null; name: string; design_json: string }): Promise<SavedDesignRow> {
+  if (!SAVED_PRODUCTS.includes(c.product)) throw new Error('Unknown product');
+  const t = now();
+  const found = c.id ? await getSavedDesign(env, c.customer_id, c.id) : null;
+  const existing = found && found.product === c.product ? found : null;
+  if (existing) {
+    if (env.DB) await env.DB.prepare('UPDATE saved_designs SET name = ?1, design_json = ?2, updated_at = ?3 WHERE id = ?4 AND customer_id = ?5').bind(c.name, c.design_json, t, existing.id, c.customer_id).run();
+    else Object.assign(existing, { name: c.name, design_json: c.design_json, updated_at: t });
+    return { ...existing, name: c.name, design_json: c.design_json, updated_at: t };
+  }
+  if ((await listSavedDesigns(env, c.customer_id, c.product)).length >= SAVED_DESIGNS_MAX) throw new Error(`You can keep up to ${SAVED_DESIGNS_MAX} of these. Delete one on your account page first.`);
+  const row = { customer_id: c.customer_id, product: c.product, name: c.name, design_json: c.design_json, last_quantity: null, last_options_json: null, last_order_id: null, last_ordered_at: null, created_at: t, updated_at: t };
+  if (env.DB) { const r = await env.DB.prepare('INSERT INTO saved_designs (customer_id, product, name, design_json, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6) RETURNING id').bind(row.customer_id, row.product, row.name, row.design_json, t, t).first<{ id: number }>(); return { id: r!.id, ...row }; }
+  const full = { id: mem.seq++, ...row }; mem.savedDesigns.push(full); return full;
+}
+/** Remember what was picked when this design was ordered, for Reorder. */
+export async function markSavedDesignOrdered(env: Env, customerId: string, id: number, o: { order_id: string; quantity: number; options_json: string }) {
+  const t = now();
+  if (env.DB) { await env.DB.prepare('UPDATE saved_designs SET last_quantity = ?1, last_options_json = ?2, last_order_id = ?3, last_ordered_at = ?4, updated_at = ?4 WHERE id = ?5 AND customer_id = ?6').bind(o.quantity, o.options_json, o.order_id, t, id, customerId).run(); return; }
+  const c = mem.savedDesigns.find((x) => x.id === id && x.customer_id === customerId);
+  if (c) Object.assign(c, { last_quantity: o.quantity, last_options_json: o.options_json, last_order_id: o.order_id, last_ordered_at: t, updated_at: t });
+}
+export async function deleteSavedDesign(env: Env, customerId: string, id: number): Promise<boolean> {
+  if (env.DB) return ((await env.DB.prepare('DELETE FROM saved_designs WHERE id = ?1 AND customer_id = ?2').bind(id, customerId).run()).meta.changes ?? 0) > 0;
+  const n = mem.savedDesigns.length; mem.savedDesigns = mem.savedDesigns.filter((c) => !(c.id === id && c.customer_id === customerId)); return mem.savedDesigns.length < n;
+}
+
+// ---- site switches (Peter, Nov 14 2026) ---------------------------------------------------------
+// Owner switches from /counter/settings, one row per key. A key with no row has never been set.
+export interface SettingRow { key: string; value: string; updated_at: string; updated_by: string }
+export async function getSetting(env: Env, key: string): Promise<SettingRow | null> {
+  if (env.DB) return (await env.DB.prepare('SELECT * FROM site_settings WHERE key = ?1').bind(key).first<SettingRow>()) ?? null;
+  return mem.settings.get(key) ?? null;
+}
+export async function setSetting(env: Env, key: string, value: string, by: string): Promise<SettingRow> {
+  const row: SettingRow = { key, value, updated_at: now(), updated_by: by };
+  if (env.DB) await env.DB.prepare('INSERT INTO site_settings (key, value, updated_at, updated_by) VALUES (?1, ?2, ?3, ?4) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at, updated_by = excluded.updated_by').bind(row.key, row.value, row.updated_at, row.updated_by).run();
+  else mem.settings.set(key, row);
+  return row;
+}
+
+// ---- counters for limits (Nov 15 2026) ----------------------------------------------------------
+// bumpCounter counts one more and returns the count, in one atomic step, so requests sent at the same moment
+// are all counted. The window (ttlSec) starts with the first count, and the count starts again after it.
+export async function bumpCounter(env: Env, key: string, ttlSec: number, at = Date.now()): Promise<number> {
+  const exp = at + ttlSec * 1000;
+  if (env.DB) {
+    const r = await env.DB.prepare('INSERT INTO counters (k, n, expires_at) VALUES (?1, 1, ?2) ON CONFLICT(k) DO UPDATE SET n = CASE WHEN counters.expires_at <= ?3 THEN 1 ELSE counters.n + 1 END, expires_at = CASE WHEN counters.expires_at <= ?3 THEN excluded.expires_at ELSE counters.expires_at END RETURNING n').bind(key, exp, at).first<{ n: number }>();
+    if (Math.random() < 0.02) await env.DB.prepare('DELETE FROM counters WHERE expires_at <= ?1').bind(at).run();
+    return r?.n ?? 1;
+  }
+  const cur = mem.counters.get(key);
+  const next = cur && cur.expires_at > at ? { n: cur.n + 1, expires_at: cur.expires_at } : { n: 1, expires_at: exp };
+  mem.counters.set(key, next);
+  return next.n;
+}
+export async function readCounter(env: Env, key: string, at = Date.now()): Promise<number> {
+  if (env.DB) return (await env.DB.prepare('SELECT n FROM counters WHERE k = ?1 AND expires_at > ?2').bind(key, at).first<{ n: number }>())?.n ?? 0;
+  const cur = mem.counters.get(key);
+  return cur && cur.expires_at > at ? cur.n : 0;
+}
+export async function clearCounter(env: Env, key: string): Promise<void> {
+  if (env.DB) await env.DB.prepare('DELETE FROM counters WHERE k = ?1').bind(key).run();
+  else mem.counters.delete(key);
+}
+
 // ---- add-ons and insurance ----------------------------------------------------------------------
 // The catalog the owners edit at /counter/rules (boxes, packing, services) and the insurance terms,
 // kept as rows of one table; lib/addons.ts prices against it. Until the first save the table is empty
@@ -828,15 +1225,39 @@ export async function findCustomer(env: Env, email: string | null, phone: string
   return [...mem.customers.values()].find((c) => (email && c.email === email) || (phone && c.phone === phone)) ?? null;
 }
 
-/** Create or refresh the customer for an order. Returns the id, or null when there is nothing to match on. */
-export async function upsertCustomer(env: Env, c: { name: string; email?: string | null; phone?: string | null; sms?: boolean }): Promise<string | null> {
+/** Create or refresh the customer for an order. Returns the id, or null when there is nothing to match on.
+ *  An email is how a customer signs in, so details typed on the website never add one to a customer found by phone,
+ *  never add a phone, and never rename anyone. Staff typing in a walk-up (trusted) may join the email to the same
+ *  person's phone-only record, add a phone to a customer found by email, and correct a name, but never join an
+ *  email to a business account's record: that changes only on purpose, from the account. A phone already on
+ *  another customer is never copied to a second one. */
+export async function upsertCustomer(env: Env, c: { name: string; email?: string | null; phone?: string | null; sms?: boolean }, opts: { trusted?: boolean } = {}): Promise<string | null> {
   const email = normEmail(c.email), phone = normalizePhone(c.phone);
   if (!email && !phone) return null;
   const t = now();
-  const existing = await findCustomer(env, email, phone);
+  const trusted = !!opts.trusted;
+  let existing = email ? await findCustomer(env, email, null) : await findCustomer(env, null, phone);
+  if (!existing && trusted && email && phone) {
+    const byPhone = await findCustomer(env, null, phone);
+    const business = byPhone && (env.DB
+      ? await env.DB.prepare('SELECT id FROM accounts WHERE customer_id = ?1 AND active = 1').bind(byPhone.id).first()
+      : mem.accounts.some((a) => a.customer_id === byPhone.id && a.active));
+    if (byPhone && !byPhone.email && !business) existing = byPhone;
+  }
+  const phoneFree = !!phone && !(await findCustomer(env, null, phone));
+  const placeholder = (n: string | null | undefined) => !n || n === 'Customer';
+  const rowPhone = existing ? (existing.phone ?? (trusted && phoneFree ? phone : null)) : (phoneFree ? phone : null);
   const row: CustomerRow = existing
-    ? { ...existing, name: c.name.trim() || existing.name, email: existing.email ?? email, phone: existing.phone ?? phone, consent_sms: existing.consent_sms || (c.sms && phone ? 1 : 0), consent_email: existing.consent_email || (email ? 1 : 0), last_seen_at: t }
-    : { id: newCustomerId(), name: c.name.trim() || 'Customer', email, phone, consent_sms: c.sms && phone ? 1 : 0, consent_email: email ? 1 : 0, signup_code: null, created_at: t, last_seen_at: t };
+    ? {
+        ...existing,
+        email: existing.email ?? email,
+        name: trusted || placeholder(existing.name) ? (c.name.trim() || existing.name) : existing.name,
+        phone: rowPhone,
+        consent_sms: existing.consent_sms || (c.sms && phone && rowPhone === phone ? 1 : 0),
+        consent_email: existing.consent_email || (email ? 1 : 0),
+        last_seen_at: t,
+      }
+    : { id: newCustomerId(), name: c.name.trim() || 'Customer', email, phone: rowPhone, consent_sms: c.sms && rowPhone ? 1 : 0, consent_email: email ? 1 : 0, signup_code: null, created_at: t, last_seen_at: t };
   if (env.DB) {
     await env.DB.prepare('INSERT OR REPLACE INTO customers (id, name, email, phone, consent_sms, consent_email, signup_code, created_at, last_seen_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)')
       .bind(row.id, row.name, row.email, row.phone, row.consent_sms, row.consent_email, row.signup_code, row.created_at, row.last_seen_at).run();
@@ -874,13 +1295,16 @@ export async function searchCustomers(env: Env, q: string, limit = 50): Promise<
 }
 
 /** Every quote that belongs to this customer, newest first, with the shipment's tracking status when a label was bought. */
-export async function customerQuotes(env: Env, c: CustomerRow): Promise<(QuoteRow & { shipment_status: string | null; tracking_number: string | null })[]> {
+/** A customer's orders, by email and phone. The customer's own account page passes byPhone false: a phone number
+ *  on an account isn't proven, so there only the signed-in email counts. */
+export async function customerQuotes(env: Env, c: CustomerRow, opts: { byPhone?: boolean } = {}): Promise<(QuoteRow & { shipment_status: string | null; tracking_number: string | null })[]> {
+  const phone = opts.byPhone === false ? null : c.phone;
   if (env.DB) {
     return (await env.DB.prepare(
       `SELECT q.*, s.status AS shipment_status, s.tracking_number FROM quotes q LEFT JOIN shipments s ON s.id = q.id
-       WHERE (?1 IS NOT NULL AND LOWER(q.email) = ?1) OR (?2 IS NOT NULL AND q.phone = ?2) ORDER BY q.created_at DESC LIMIT 200`).bind(c.email, c.phone).all<QuoteRow & { shipment_status: string | null; tracking_number: string | null }>()).results;
+       WHERE (?1 IS NOT NULL AND LOWER(q.email) = ?1) OR (?2 IS NOT NULL AND q.phone = ?2) ORDER BY q.created_at DESC LIMIT 200`).bind(c.email, phone).all<QuoteRow & { shipment_status: string | null; tracking_number: string | null }>()).results;
   }
-  return [...mem.quotes.values()].filter((q) => (c.email && (q.email ?? '').toLowerCase() === c.email) || (c.phone && q.phone === c.phone))
+  return [...mem.quotes.values()].filter((q) => (c.email && (q.email ?? '').toLowerCase() === c.email) || (phone && q.phone === phone))
     .sort((a, b) => b.created_at.localeCompare(a.created_at))
     .map((q) => ({ ...q, shipment_status: mem.shipments.get(q.id)?.status ?? null, tracking_number: mem.shipments.get(q.id)?.tracking_number ?? null }));
 }
@@ -943,7 +1367,7 @@ export async function upsertQuote(env: Env, order: Order) {
   } else {
     mem.quotes.set(row.id, row);
   }
-  await upsertCustomer(env, { name: row.customer_name ?? '', email: row.email, phone: row.phone, sms: order.sms });
+  await upsertCustomer(env, { name: row.customer_name ?? '', email: row.email, phone: row.phone, sms: order.sms }, { trusted: !!order.staff_entry });
   return row;
 }
 
@@ -1267,6 +1691,19 @@ export async function setReturnLinkActive(env: Env, accountId: number, id: numbe
 }
 
 // ---- customer accounts online (to-do T20) ---------------------------------------------------------
+/** The customer, other than `id`, who has this phone number already, if any. */
+export async function phoneHolder(env: Env, phone: string, id: string): Promise<CustomerRow | null> {
+  const p = normalizePhone(phone);
+  if (!p) return null;
+  if (env.DB) return (await env.DB.prepare('SELECT * FROM customers WHERE phone = ?1 AND id != ?2 LIMIT 1').bind(p, id).first<CustomerRow>()) ?? null;
+  return [...mem.customers.values()].find((c) => c.phone === p && c.id !== id) ?? null;
+}
+/** A business account holder's email, set by a manager from the account (audited by the caller). */
+export async function setCustomerEmail(env: Env, id: string, email: string | null) {
+  const e = normEmail(email);
+  if (env.DB) { await env.DB.prepare('UPDATE customers SET email = ?2 WHERE id = ?1').bind(id, e).run(); return; }
+  const c = mem.customers.get(id); if (c) c.email = e;
+}
 export async function setCustomerName(env: Env, id: string, name: string, phone: string | null) {
   if (env.DB) { await env.DB.prepare('UPDATE customers SET name = ?2, phone = COALESCE(?3, phone) WHERE id = ?1').bind(id, name, phone).run(); return; }
   const c = mem.customers.get(id); if (c) { c.name = name; if (phone) c.phone = phone; }
@@ -1286,6 +1723,83 @@ export async function getCustomerAddress(env: Env, customerId: string, id: numbe
 export async function deleteCustomerAddress(env: Env, customerId: string, id: number): Promise<boolean> {
   if (env.DB) return ((await env.DB.prepare('DELETE FROM customer_addresses WHERE id = ?1 AND customer_id = ?2').bind(id, customerId).run()).meta.changes ?? 0) > 0;
   const n = mem.customerAddresses.length; mem.customerAddresses = mem.customerAddresses.filter((a) => !(a.id === id && a.customer_id === customerId)); return mem.customerAddresses.length < n;
+}
+
+// ---- recently tracked (Peter, Nov 14 2026) ------------------------------------------------------------
+export interface TrackedRow { id: number; customer_id: string; query: string; carrier: string | null; label: string | null; tracked_at: string }
+/** Remember a lookup for a signed-in customer; tracking the same thing again moves it to the top. */
+export async function recordTracked(env: Env, t: { customer_id: string; query: string; carrier?: string | null; label?: string | null }): Promise<void> {
+  const query = t.query.trim().toUpperCase().slice(0, 40), at = now();
+  if (!query) return;
+  if (env.DB) {
+    await env.DB.prepare(`INSERT INTO customer_tracked (customer_id, query, carrier, label, tracked_at) VALUES (?1, ?2, ?3, ?4, ?5)
+      ON CONFLICT (customer_id, query) DO UPDATE SET carrier = COALESCE(excluded.carrier, carrier), label = COALESCE(excluded.label, label), tracked_at = excluded.tracked_at`)
+      .bind(t.customer_id, query, t.carrier ?? null, t.label ?? null, at).run();
+    return;
+  }
+  const hit = mem.tracked.find((r) => r.customer_id === t.customer_id && r.query === query);
+  if (hit) { hit.tracked_at = at; hit.carrier = t.carrier ?? hit.carrier; hit.label = t.label ?? hit.label; return; }
+  mem.tracked.push({ id: mem.seq++, customer_id: t.customer_id, query, carrier: t.carrier ?? null, label: t.label ?? null, tracked_at: at });
+}
+export async function listTracked(env: Env, customerId: string, limit = 10): Promise<TrackedRow[]> {
+  if (env.DB) return (await env.DB.prepare(`SELECT * FROM customer_tracked WHERE customer_id = ?1 ORDER BY tracked_at DESC LIMIT ${Math.min(50, limit)}`).bind(customerId).all<TrackedRow>()).results;
+  return mem.tracked.filter((r) => r.customer_id === customerId).sort((a, b) => b.tracked_at.localeCompare(a.tracked_at)).slice(0, limit);
+}
+export async function removeTracked(env: Env, customerId: string, query: string): Promise<void> {
+  const q = query.trim().toUpperCase();
+  if (env.DB) { await env.DB.prepare('DELETE FROM customer_tracked WHERE customer_id = ?1 AND query = ?2').bind(customerId, q).run(); return; }
+  mem.tracked = mem.tracked.filter((r) => !(r.customer_id === customerId && r.query === q));
+}
+
+// ---- passwords and email confirmation (Peter, Nov 14 2026) ---------------------------------------------
+export interface LoginRow { customer_id: string; pw_hash: string | null; pw_salt: string | null; pw_iter: number | null; email_verified_at: string | null; updated_at: string }
+export async function getLogin(env: Env, customerId: string): Promise<LoginRow | null> {
+  if (env.DB) return (await env.DB.prepare('SELECT * FROM customer_logins WHERE customer_id = ?1').bind(customerId).first<LoginRow>()) ?? null;
+  return mem.logins.get(customerId) ?? null;
+}
+/** Set or replace a customer's password hash. Callers must have proven the email first (a link) or be signed in. */
+export async function setPasswordHash(env: Env, customerId: string, h: { hash: string; salt: string; iter: number }): Promise<void> {
+  const t = now();
+  if (env.DB) {
+    await env.DB.prepare(`INSERT INTO customer_logins (customer_id, pw_hash, pw_salt, pw_iter, updated_at) VALUES (?1, ?2, ?3, ?4, ?5)
+      ON CONFLICT (customer_id) DO UPDATE SET pw_hash = excluded.pw_hash, pw_salt = excluded.pw_salt, pw_iter = excluded.pw_iter, updated_at = excluded.updated_at`).bind(customerId, h.hash, h.salt, h.iter, t).run();
+    return;
+  }
+  const r = mem.logins.get(customerId);
+  mem.logins.set(customerId, { customer_id: customerId, pw_hash: h.hash, pw_salt: h.salt, pw_iter: h.iter, email_verified_at: r?.email_verified_at ?? null, updated_at: t });
+}
+/** The customer just proved the email is theirs. */
+export async function markEmailVerified(env: Env, customerId: string): Promise<void> {
+  const t = now();
+  if (env.DB) {
+    await env.DB.prepare(`INSERT INTO customer_logins (customer_id, email_verified_at, updated_at) VALUES (?1, ?2, ?2)
+      ON CONFLICT (customer_id) DO UPDATE SET email_verified_at = excluded.email_verified_at, updated_at = excluded.updated_at`).bind(customerId, t).run();
+    return;
+  }
+  const r = mem.logins.get(customerId);
+  mem.logins.set(customerId, { customer_id: customerId, pw_hash: r?.pw_hash ?? null, pw_salt: r?.pw_salt ?? null, pw_iter: r?.pw_iter ?? null, email_verified_at: t, updated_at: t });
+}
+
+// ---- marketing consent (Peter, Nov 14 2026) -----------------------------------------------------------
+// Separate from customers.consent_email / consent_sms, which mean receipts and tracking messages.
+export interface ConsentRow { id: number; customer_id: string; channel: 'email' | 'sms'; granted: number; contact: string | null; wording: string; source: string; at: string }
+/** Log a yes or a no, with the wording the customer saw. Nothing is ever inferred or pre-ticked. */
+export async function recordConsent(env: Env, c: { customer_id: string; channel: 'email' | 'sms'; granted: boolean; contact: string | null; wording: string; source: string }): Promise<void> {
+  const row = { customer_id: c.customer_id, channel: c.channel, granted: c.granted ? 1 : 0, contact: c.contact, wording: c.wording, source: c.source, at: now() };
+  if (env.DB) {
+    await env.DB.prepare('INSERT INTO marketing_consents (customer_id, channel, granted, contact, wording, source, at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)')
+      .bind(row.customer_id, row.channel, row.granted, row.contact, row.wording, row.source, row.at).run();
+    return;
+  }
+  mem.consents.push({ id: mem.seq++, ...row });
+}
+/** A customer's current marketing choices: the newest row per channel. Never asked means no. */
+export async function marketingConsent(env: Env, customerId: string): Promise<{ email: boolean; sms: boolean }> {
+  const rows: ConsentRow[] = env.DB
+    ? (await env.DB.prepare('SELECT * FROM marketing_consents WHERE customer_id = ?1 ORDER BY at DESC, id DESC').bind(customerId).all<ConsentRow>()).results
+    : mem.consents.filter((r) => r.customer_id === customerId).sort((a, b) => b.at.localeCompare(a.at) || b.id - a.id);
+  const latest = (ch: string) => rows.find((r) => r.channel === ch);
+  return { email: latest('email')?.granted === 1, sms: latest('sms')?.granted === 1 };
 }
 
 // ---- intake photos (to-do T17): the rows; the bytes are in lib/photos.ts -----------------------------

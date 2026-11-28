@@ -15,6 +15,14 @@
 // /shipping/packing; personal mailbox + package receiving -> /mailboxes/physical; business address +
 // small business mailbox -> /mailboxes/business-address; printing + copying -> /business-services/printing.
 import type { ServiceEntry } from './content-types';
+import mailboxes from './mailboxes.json';
+
+// Physical mailbox prices come from Peter's mailboxes.json (the same file the reservation page and the
+// counter use), so the website can never quote a different price.
+type Size = { name: string; price6: number; price12: number };
+const sizeOf = (id: string): Size => { const x = mailboxes.sizes.find((z) => z.id === id); if (!x) throw new Error(`mailboxes.json has no ${id} size`); return x; };
+const MB: Record<'small' | 'medium' | 'large', Size> = { small: sizeOf('small'), medium: sizeOf('medium'), large: sizeOf('large') };
+const usd = (n: number) => `$${n}`;
 
 const UPDATED = '2026-11-28';
 
@@ -522,9 +530,9 @@ export const SERVICES: ServiceEntry[] = [
           ['Address', 'Street address with your box number', 'Street address with your mailbox number'],
           ['Getting your mail', 'Pick up in person during store hours', 'See your mail online; ask for scans, forwarding or shredding'],
           ['Packages', 'Accepted from every carrier, held for you', 'Accepted and logged; forward or pick up'],
-          ['Price', 'From $90 for 6 months (small box)', 'Set by the plan you choose in Anytime Mailbox'],
+          ['Price', `From ${usd(MB.small.price6)} for 6 months (small box)`, 'Set by the plan you choose in Anytime Mailbox'],
           ['Best for', 'People who live or work nearby', 'Travelers, remote workers and businesses outside Monroe'],
-          ['Sign-up', 'At the counter with two IDs and USPS Form 1583', 'Online through Anytime Mailbox, with USPS Form 1583'],
+          ['Sign-up', 'Reserve online, then finish at the counter with two IDs and USPS Form 1583', 'Online through Anytime Mailbox, with USPS Form 1583'],
         ],
       } },
       { h: 'Which one is right for you?', body: [
@@ -545,8 +553,8 @@ export const SERVICES: ServiceEntry[] = [
     category: 'mailboxes', slug: 'physical', name: 'Physical mailbox rental',
     h1: 'Private physical mailbox rental in Monroe, LA',
     title: 'Private Mailbox Rental in Monroe, LA: Street Address & Packages',
-    description: 'Private mailboxes at {street}, Monroe from $90 for 6 months: a real street address, packages from every carrier, pickup 7 days a week.',
-    intro: 'A private mailbox at {name} gives you a real street address, {street} #your box number, Monroe, LA. We accept your letters and packages from USPS, UPS, FedEx and DHL and keep them safe until you pick them up, seven days a week.',
+    description: `Private mailboxes at {street}, Monroe from ${usd(MB.small.price6)} for 6 months: a real street address, packages from every carrier. Reserve online.`,
+    intro: 'A private mailbox at {name} gives you a real street address, {street} #your box number, Monroe, LA. We accept your letters and packages from USPS, UPS, FedEx and DHL and keep them safe until you pick them up, seven days a week. [Reserve your box online](/mailbox), then finish at the counter.',
     sections: [
       { h: 'What you get', list: [
         'A street address, not a PO Box, that you can use for personal mail and online orders.',
@@ -554,37 +562,37 @@ export const SERVICES: ServiceEntry[] = [
         'Pickup during store hours, including weekday evenings until {weekdayClose} and weekends.',
         'Small, medium and large box sizes.',
         'Six-month or yearly terms.',
+        'A text or email reminder before it is time to renew.',
+        'Your box and its renewal date on your online account.',
       ] },
       { h: 'Box sizes and prices', table: {
         caption: 'Paid in advance for the term. Sign up at the counter.',
         head: ['Box size', '6 months', '12 months'],
-        rows: [['Small', '$90', '$180'], ['Medium', '$120', '$240'], ['Large', '$180', '$360']],
+        rows: (['small', 'medium', 'large'] as const).map((k) => [MB[k].name, usd(MB[k].price6), usd(MB[k].price12)]),
       } },
       { h: 'How to sign up', list: [
-        'Come to the counter with two current forms of ID. One must have your photo; one must show your address.',
-        'Sign USPS Form 1583, which authorizes us to receive mail for you. We witness it at the counter.',
-        'Pay for the first term and get your box and key.',
+        '**Reserve online.** [Pick a size and term](/mailbox) with a free account, or just come in.',
+        '**Bring two IDs to the counter.** A photo ID (driver\'s license, state ID, passport or military ID) and a second ID that shows your current address (a lease, a utility bill or vehicle registration).',
+        '**Sign USPS Form 1583** at the counter. It authorizes us to receive mail for you; we have blank forms.',
+        '**Pay for the term** and get your box and key.',
       ] },
       { h: 'Your address format', body: [
         'Mail to your box is addressed to your name, then {street} #box number, then Monroe, LA 71201. USPS rules require the box number with "#" or "PMB".',
       ] },
     ],
-    pricing: 'Small boxes are $90 for 6 months or $180 for a year; medium $120 or $240; large $180 or $360. Not sure which size you need? Tell us how much mail and how many packages you get and we will suggest one.',
-    offers: [
-      { name: 'Small mailbox, 6 months', price: 90 }, { name: 'Small mailbox, 12 months', price: 180 },
-      { name: 'Medium mailbox, 6 months', price: 120 }, { name: 'Medium mailbox, 12 months', price: 240 },
-      { name: 'Large mailbox, 6 months', price: 180 }, { name: 'Large mailbox, 12 months', price: 360 },
-    ],
+    pricing: `Small boxes are ${usd(MB.small.price6)} for 6 months or ${usd(MB.small.price12)} for a year; medium ${usd(MB.medium.price6)} or ${usd(MB.medium.price12)}; large ${usd(MB.large.price6)} or ${usd(MB.large.price12)}. You pay at the counter when you pick up your key. Not sure which size you need? Tell us how much mail and how many packages you get and we will suggest one.`,
+    offers: (['small', 'medium', 'large'] as const).flatMap((k) => [{ name: `${MB[k].name} mailbox, 6 months`, price: MB[k].price6 }, { name: `${MB[k].name} mailbox, 12 months`, price: MB[k].price12 }]),
     restrictions: ['USPS requires two forms of ID and a signed Form 1583 before we can accept mail for you.'],
     faqs: [
       { q: 'Can I receive Amazon and UPS packages at my mailbox?', a: 'Yes. Packages from every carrier are accepted and held for you.' },
-      { q: 'How much does a mailbox cost?', a: 'A small box is $90 for 6 months or $180 for a year. Medium is $120 or $240, and large is $180 or $360.' },
+      { q: 'How much does a mailbox cost?', a: `A small box is ${usd(MB.small.price6)} for 6 months or ${usd(MB.small.price12)} for a year. Medium is ${usd(MB.medium.price6)} or ${usd(MB.medium.price12)}, and large is ${usd(MB.large.price6)} or ${usd(MB.large.price12)}.` },
+      { q: 'Can I rent a mailbox online?', a: 'You can reserve one online with a free account, choosing the size and term. Then bring your two IDs to the counter to sign USPS Form 1583, pay and get your key.' },
       { q: 'How long are the rental terms?', a: 'Six months or a year.' },
       { q: 'Can someone else pick up my mail?', a: 'Anyone who will receive mail at the box must be listed on the Form 1583. Ask at the counter about adding people.' },
       { q: 'Is my mailbox address a real street address?', a: 'Yes. Your address is our street address with your box number, which works where a PO Box is not accepted.' },
     ],
     related: ['/mailboxes', '/mailboxes/virtual', '/mailboxes/mail-forwarding', '/guides/private-mailbox-vs-po-box'],
-    cta: [{ label: 'Call about a mailbox', href: 'tel', track: 'mailbox_inquiry' }],
+    cta: [{ label: 'Reserve a mailbox online', href: '/mailbox', track: 'mailbox_reserve_start' }, { label: 'Call about a mailbox', href: 'tel', track: 'mailbox_inquiry' }],
     status: 'published', updated: UPDATED,
     keywords: ['personal mailbox rental Monroe LA', 'package receiving Monroe', 'private mailbox Monroe'],
   },
@@ -645,7 +653,7 @@ export const SERVICES: ServiceEntry[] = [
       { q: 'How do I get a business mailing address in Monroe?', a: 'Rent a physical or virtual mailbox at {name}. You need two IDs and a USPS Form 1583 that names the business.' },
       { q: 'Can several people at my business receive mail at one box?', a: 'Each person and the business must be listed on the Form 1583. Ask at the counter.' },
     ],
-    related: ['/mailboxes/physical', '/mailboxes/virtual', '/guides/how-to-get-a-business-mailing-address', '/shop/business-cards'],
+    related: ['/mailboxes/physical', '/mailboxes/virtual', '/guides/how-to-get-a-business-mailing-address', '/cards'],
     status: 'published', updated: UPDATED,
     keywords: ['business mailing address Monroe LA', 'small business mailbox Monroe'],
   },
@@ -681,17 +689,17 @@ export const SERVICES: ServiceEntry[] = [
     h1: 'Business services in Monroe, LA',
     title: 'Business Services in Monroe, LA: Notary, Printing, Fax & More',
     description: 'Notary, fingerprinting, printing and copies, faxing, scanning and shredding at {street}, Monroe. One stop, open 7 days a week.',
-    intro: 'Besides shipping and mailboxes, {name} handles the office errands that pile up: [notary](/business-services/notary), [fingerprinting](/business-services/fingerprinting), [printing and copies](/business-services/printing), [faxing](/business-services/fax), [scanning](/business-services/scanning) and [document shredding](/business-services/shredding), all at one counter on Forsythe Ave.',
+    intro: 'Besides shipping and mailboxes, {name} handles the office errands that pile up: [notary](/business-services/notary), [fingerprinting](/business-services/fingerprinting), [copies and printing](/business-services/printing), [faxing](/business-services/fax), [scanning](/business-services/scanning) and [document shredding](/business-services/shredding), all at one counter on Forsythe Ave.',
     sections: [
-      { h: 'Business products', body: [
-        'Design and order [business cards online](/shop/business-cards) and pick them up here.',
+      { h: 'Custom printing', body: [
+        'Order [business cards](/cards) online, or ask about [banners, t-shirts and promo items](/printing). Picked up here.',
       ] },
     ],
     faqs: [
       { q: 'Do you offer notary services?', a: 'Yes. Our notary is on call: phone ahead at {phone} and we will have one here when you arrive.' },
       { q: 'Can I print documents from my phone?', a: 'Yes. Send them to us or bring them on a USB drive or phone and we will print them.' },
     ],
-    related: ['/business-services/notary', '/business-services/printing', '/business-services/shredding', '/shop/business-cards'],
+    related: ['/business-services/notary', '/business-services/printing', '/printing', '/cards'],
     status: 'published', updated: UPDATED,
   },
   {
@@ -792,13 +800,14 @@ export const SERVICES: ServiceEntry[] = [
     keywords: ['fax services Monroe LA', 'send a fax Monroe'],
   },
   {
-    category: 'business-services', slug: 'printing', name: 'Printing and copies',
-    h1: 'Printing and copying services in Monroe, LA',
-    title: 'Printing & Copies in Monroe, LA: Documents, Flyers & Banners',
-    description: 'Document printing and copies, flyers and banners in Monroe, often the same day. Print from your phone, email or USB. Order business cards online.',
-    intro: '{name} prints and copies documents, flyers and banners, often the same day. Bring the file on your phone or a USB drive, or send it ahead, and we print it. For business cards, [design and order online](/shop/business-cards).',
+    category: 'business-services', slug: 'printing', name: 'Copies and document printing',
+    h1: 'Copies and document printing in Monroe, LA',
+    title: 'Copies & Document Printing in Monroe, LA',
+    description: 'Copies and document printing in Monroe, often while you wait. Print from your phone, email or USB at {street}. Open 7 days a week.',
+    intro: '{name} prints and copies documents, forms and flyers, often while you wait. Bring the file on your phone or a USB drive, or send it ahead, and we print it. For business cards, banners, t-shirts and promo items, see [custom printing](/printing).',
     sections: [
-      { h: 'What we print', list: ['Black-and-white and color documents', 'Copies of forms, manuals and handouts', 'Flyers and posters', 'Banners', '[Business cards](/shop/business-cards), designed online and picked up here'] },
+      { h: 'What we print', list: ['Black-and-white and color documents', 'Copies of forms, manuals and handouts', 'Flyers and posters'] },
+      { h: 'Custom printing for your business', body: ['[Business cards](/cards), [banners and yard signs](/printing/banners), [custom t-shirts](/printing/t-shirts) and [pens and promo items](/printing/promo) are on our [printing page](/printing).'] },
       { h: 'Sending your file', body: [
         'PDF is the safest format: it prints exactly as you see it. Phone photos of documents print too; we can help straighten and clean them up. Call {phone} to ask how to send a file ahead.',
       ] },
@@ -806,11 +815,11 @@ export const SERVICES: ServiceEntry[] = [
     pricing: 'Priced per page or per piece, depending on size, color and paper. Ask at the counter.',
     faqs: [
       { q: 'Can I print from my phone?', a: 'Yes. Bring it on your phone, email it, or bring a USB drive.' },
-      { q: 'Do you print banners?', a: 'Yes. Ask at the counter about sizes and timing.' },
+      { q: 'Do you print banners?', a: 'Yes. See banners and yard signs on our printing page, or ask at the counter about sizes and timing.' },
       { q: 'How fast can I get copies?', a: 'Everyday printing and copies are often done the same day. Larger jobs depend on size; ask when you order.' },
     ],
-    related: ['/shop/business-cards', '/business-services/scanning', '/business-services/fax', '/business-services'],
-    cta: [{ label: 'Design business cards', href: '/shop/business-cards', track: 'cards_cta' }],
+    related: ['/printing', '/cards', '/business-services/scanning', '/business-services/fax'],
+    cta: [{ label: 'See custom printing', href: '/printing', track: 'printing_cta' }],
     status: 'published', updated: UPDATED,
     keywords: ['printing services Monroe LA', 'copies Monroe', 'document printing Monroe'],
   },

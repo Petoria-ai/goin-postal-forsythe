@@ -93,10 +93,10 @@ export const GUIDES: GuideEntry[] = [
         'A mailbox address is a mailing address. Some registrations, such as a registered agent or a business license that needs a physical office, have their own rules. Check what each filing requires.',
       ] },
       { h: 'In Monroe', body: [
-        '{name} offers [business mailing addresses](/mailboxes/business-address) at {street}. Print your new address on [business cards](/shop/business-cards) while you are here.',
+        '{name} offers [business mailing addresses](/mailboxes/business-address) at {street}. Print your new address on [business cards](/cards) while you are here.',
       ] },
     ],
-    related: ['/mailboxes/business-address', '/mailboxes/virtual', '/mailboxes/physical', '/shop/business-cards'],
+    related: ['/mailboxes/business-address', '/mailboxes/virtual', '/mailboxes/physical', '/cards'],
   },
   {
     slug: 'compare-ups-fedex-usps-dhl', category: 'shipping', status: 'published', published: D, updated: D,
@@ -264,8 +264,8 @@ export const GUIDES: GuideEntry[] = [
   { slug: 'how-to-ship-heavy-items', category: 'shipping', status: 'draft', published: D, updated: D, title: 'How to ship heavy items', description: 'TODO', summary: 'TODO', sections: [], related: ['/shipping/heavy-oversized'] },
   { slug: 'how-to-ship-freight-and-pallets', category: 'shipping', status: 'draft', published: D, updated: D, title: 'How to ship freight and pallets', description: 'TODO', summary: 'TODO: needs the store\'s freight partners and process.', sections: [], related: ['/shipping/freight'] },
   { slug: 'how-to-rent-a-private-mailbox', category: 'mailboxes', status: 'draft', published: D, updated: D, title: 'How to rent a private mailbox', description: 'TODO', summary: 'TODO: publish once mailbox prices are confirmed.', sections: [], related: ['/mailboxes/physical'] },
-  { slug: 'how-to-design-business-cards', category: 'printing', status: 'draft', published: D, updated: D, title: 'How to design professional business cards', description: 'TODO', summary: 'TODO', sections: [], related: ['/shop/business-cards'] },
-  { slug: 'how-to-order-custom-business-merchandise', category: 'printing', status: 'draft', published: D, updated: D, title: 'How to order custom business merchandise', description: 'TODO', summary: 'TODO: after apparel and promotional products launch.', sections: [], related: ['/shop'] },
+  { slug: 'how-to-design-business-cards', category: 'printing', status: 'draft', published: D, updated: D, title: 'How to design professional business cards', description: 'TODO', summary: 'TODO', sections: [], related: ['/cards'] },
+  { slug: 'how-to-order-custom-business-merchandise', category: 'printing', status: 'draft', published: D, updated: D, title: 'How to order custom business merchandise', description: 'TODO', summary: 'TODO: after apparel and promotional products launch.', sections: [], related: ['/printing'] },
 ];
 
 export const publishedGuides = (all = GUIDES) => all.filter((g) => g.status === 'published');

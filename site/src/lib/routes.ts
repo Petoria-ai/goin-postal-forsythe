@@ -5,7 +5,7 @@
 import { store as defaultStore, type StoreFacts } from '../data/store';
 import { SERVICES, CATEGORY_NAMES } from '../data/services';
 import { GUIDES } from '../data/guides';
-import { PRODUCTS, CATEGORIES, productPath, categoryPath, liveCategories, categoryIndexable, lowPrice, publishedProducts } from '../data/catalog';
+import { PRODUCTS, CATEGORIES, productPath, lowPrice } from '../data/catalog';
 import { pathOf, guidePath, forMode, isOnlineShippingPath, type SeoOverrides, type Status } from '../data/content-types';
 import { canonicalPath, pageTitle, isPrivatePath, type Crumb } from './seo';
 import { storeTokens, plainText, linksIn } from './richtext';
@@ -29,6 +29,7 @@ export interface RouteMeta {
   links: string[];        // internal links in the content, for the broken-link check
   images: { src: string; alt: string }[];
   crumbs: Crumb[];
+  showCrumbs?: boolean;   // false: the page draws its own trail (Peter's pages); the BreadcrumbList JSON-LD is still added
   section?: string;
 }
 
@@ -39,7 +40,7 @@ export const previewDrafts = (): boolean => {
 const built = (status: Status) => status === 'published' || previewDrafts();
 
 /** The plain pages, by hand. Their .astro files read their title and description from here. */
-export const STATIC_PAGES: { path: string; title: string; h1: string; description: string; indexable: boolean; lastmod: string; section?: string; ogImage?: string }[] = [
+export const STATIC_PAGES: { path: string; title: string; h1: string; description: string; indexable: boolean; lastmod: string; section?: string; ogImage?: string; trail?: Crumb[]; showCrumbs?: boolean }[] = [
   { path: '/', title: '{name}: Shipping, Mailboxes & Printing in Monroe, LA', h1: 'Ship it, pack it, print it', description: 'UPS, FedEx, USPS and DHL shipping, packing, mailboxes, notary and printing at {street}, Monroe, LA. Open 7 days, weekdays until {weekdayClose}.', indexable: true, lastmod: '2026-11-28' },
   { path: '/about', title: 'About {name}', h1: 'About {name}', description: 'Independently owned shipping and business service center at {street}, Monroe, LA, serving Monroe, West Monroe and Northeast Louisiana.', indexable: true, lastmod: '2026-11-28' },
   { path: '/contact', title: 'Contact Us & Directions', h1: 'Contact {name}', description: 'Call {phone}, get directions to {street}, Monroe, or ask for a shipping quote. Open 7 days a week, weekdays until {weekdayClose}.', indexable: true, lastmod: '2026-11-28' },
@@ -49,8 +50,18 @@ export const STATIC_PAGES: { path: string; title: string; h1: string; descriptio
   { path: '/developers', title: 'Shipping API for Developers', h1: 'API for developers', description: 'The PeterShip public API: rates, labels, tracking, batches and pickups for business accounts, with an OpenAPI description.', indexable: true, lastmod: '2026-11-28' },
   { path: '/guides', title: 'Shipping, Mailbox & Business Guides', h1: 'Guides', description: 'Plain answers about shipping, packing, mailboxes, returns and business services from the counter at {name} in Monroe, LA.', indexable: true, lastmod: '2026-11-28' },
   { path: '/privacy', title: 'Website Privacy & Cookies', h1: 'Website privacy and cookies', description: 'How the {name} website uses cookies and analytics, what is never collected, and how to change your choice.', indexable: true, lastmod: '2026-11-28' },
-  // The card designer is an editor, not a landing page: the indexable page is /shop/business-cards.
-  { path: '/cards', title: 'Business Card Designer', h1: 'Design your business cards', description: 'Design your own business cards in the browser, pay online and pick them up in Monroe.', indexable: false, lastmod: '2026-11-28' },
+  // Peter's pages (v1.94-v1.95). Their own markup and wording stay as they are; these entries only give them
+  // their search title and description, sitemap entry and breadcrumbs data. They draw their own trail.
+  { path: '/printing', title: 'Custom Printing in Monroe, LA: Cards, Banners & T-Shirts', h1: 'Printing', description: 'Business cards, banners, yard signs, custom t-shirts, pens and promo items, printed for you and picked up at {name} on Forsythe Ave in Monroe.', indexable: true, lastmod: '2026-11-28', showCrumbs: false },
+  { path: '/printing/banners', title: 'Banners & Yard Signs in Monroe, LA', h1: 'Banners & Yard Signs', description: 'Vinyl banners and yard signs in the size you need, printed with your design and ready to hang or stake. Order from {name} in Monroe, LA.', indexable: true, lastmod: '2026-11-28', trail: [{ name: 'Printing', path: '/printing' }], showCrumbs: false },
+  { path: '/printing/t-shirts', title: 'Custom T-Shirts in Monroe, LA', h1: 'Custom T-Shirts', description: 'Custom t-shirts with your logo or design for your business, team, church or family, from a dozen shirts up. From {name} in Monroe, LA.', indexable: true, lastmod: '2026-11-28', trail: [{ name: 'Printing', path: '/printing' }], showCrumbs: false },
+  { path: '/printing/promo', title: 'Custom Pens & Promo Items in Monroe, LA', h1: 'Pens & Promo Items', description: 'Pens and other giveaways printed with your business name and logo, so customers remember you. Order from {name} in Monroe, LA.', indexable: true, lastmod: '2026-11-28', trail: [{ name: 'Printing', path: '/printing' }], showCrumbs: false },
+  // The editor and the order review are steps of a purchase, not landing pages: /cards is the indexable one.
+  { path: '/cards/design', title: 'Business Card Designer', h1: 'Design your business cards', description: 'Design your own business cards in the browser, pay online and pick them up at {name} in Monroe.', indexable: false, lastmod: '2026-11-28', showCrumbs: false },
+  { path: '/cards/review', title: 'Review Your Business Card Order', h1: 'Review your order', description: 'Check your business cards and the total, then pay on Stripe\'s secure page.', indexable: false, lastmod: '2026-11-28', showCrumbs: false },
+  // Reserving a box is the step after the search landing page /mailboxes/physical, which links here. Kept out of
+  // search so the two do not compete; it shows each signed-in customer their own box, too.
+  { path: '/mailbox', title: 'Reserve a Mailbox', h1: 'Rent a mailbox', description: 'Reserve a private mailbox at {name} online, then finish at the counter with two IDs and USPS Form 1583.', indexable: false, lastmod: '2026-11-28', trail: [{ name: 'Mailboxes', path: '/mailboxes' }], showCrumbs: false },
 ];
 
 export interface RouteOpts { store?: StoreFacts }
@@ -79,7 +90,7 @@ export function allRoutes(opts: RouteOpts = {}): RouteMeta[] {
 
   for (const p of STATIC_PAGES) {
     const rawTitle = fill(p.title);
-    out.push({ path: p.path, kind: p.path === '/guides' ? 'guide-index' : 'page', rawTitle, title: pageTitle(rawTitle, brand), description: fill(p.description), h1: fill(p.h1), indexable: p.indexable, status: 'published', lastmod: p.lastmod, lang: 'en', links: [], images: [], crumbs: p.path === '/' ? [] : crumbsFor(p.path, [{ name: fill(p.h1), path: p.path }]), section: p.section, ogImage: p.ogImage });
+    out.push({ path: p.path, kind: p.path === '/guides' ? 'guide-index' : 'page', rawTitle, title: pageTitle(rawTitle, brand), description: fill(p.description), h1: fill(p.h1), indexable: p.indexable, status: 'published', lastmod: p.lastmod, lang: 'en', links: [], images: [], crumbs: p.path === '/' ? [] : crumbsFor(p.path, [...(p.trail ?? []), { name: fill(p.h1), path: p.path }]), showCrumbs: p.showCrumbs, section: p.section, ogImage: p.ogImage });
   }
 
   for (const sv of SERVICES) {
@@ -115,22 +126,16 @@ export function allRoutes(opts: RouteOpts = {}): RouteMeta[] {
     out.push(applySeo({ path, kind: 'guide', rawTitle, title: pageTitle(rawTitle, brand), description: fill(g.description), h1: fill(g.title), indexable: g.status === 'published', status: g.status, lastmod: g.updated, lang: 'en', links: [...linksIn(text), ...g.related], images: g.image ? [g.image] : [], crumbs: crumbsFor(path, [{ name: 'Guides', path: '/guides' }, { name: fill(g.title), path }]), section: 'Guides' }, g.seo, brand, fill));
   }
 
-  // Shop: the hub, live categories, published products (drafts too when previewing).
+  // Products. /printing (Peter's page) is the shop hub, so no /shop hub or category pages are generated;
+  // a product with its own page (path) is registered at that path.
   const prods = PRODUCTS.filter((p) => built(p.status));
-  if (prods.length) {
-    out.push({ path: '/shop', kind: 'shop', rawTitle: 'Shop Custom Printing', title: pageTitle('Shop Custom Printing', brand), description: fill('Order custom printing online from {name}: business cards today, more products on the way. Pick up in Monroe, LA.'), h1: 'Shop', indexable: publishedProducts().length > 0, status: 'published', lastmod: prods.map((p) => p.updated).sort().pop(), lang: 'en', links: prods.map(productPath), images: [], crumbs: crumbsFor('/shop', [{ name: 'Shop', path: '/shop' }]) });
-  }
-  for (const c of liveCategories(CATEGORIES, prods)) {
-    const path = categoryPath(c);
-    out.push(applySeo({ path, kind: 'category', rawTitle: fill(c.title), title: pageTitle(fill(c.title), brand), description: fill(c.description), h1: fill(c.h1), indexable: categoryIndexable(c, prods.filter((p) => p.status === 'published')), status: c.status, lastmod: prods.filter((p) => p.category === c.slug).map((p) => p.updated).sort().pop(), lang: 'en', links: prods.filter((p) => p.category === c.slug).map(productPath), images: [], crumbs: crumbsFor(path, [{ name: 'Shop', path: '/shop' }, { name: c.name, path }]) }, c.seo, brand, fill));
-  }
   for (const p of prods) {
     const path = productPath(p);
     const ptk = { ...tk, low: `$${lowPrice(p).toFixed(2)}`, quantities: p.variants.map((v) => v.name.replace(/ cards$/, '')).join(', ').replace(/, ([^,]*)$/, ' or $1') };
     const pf = (t: string) => plainText(t, ptk);
     const cat = CATEGORIES.find((c) => c.slug === p.category);
     const rawTitle = pf(p.title);
-    out.push(applySeo({ path, kind: 'product', rawTitle, title: pageTitle(rawTitle, brand), description: pf(p.description), h1: pf(p.h1), indexable: p.status === 'published', status: p.status, lastmod: p.updated, lang: 'en', links: [...p.related, ...(p.designUrl ? [p.designUrl] : [])], images: p.images, crumbs: crumbsFor(path, [{ name: 'Shop', path: '/shop' }, ...(cat ? [{ name: cat.name, path: categoryPath(cat) }] : []), { name: p.name, path }]), ogImage: p.images[0]?.src, ogImageAlt: p.images[0]?.alt, section: cat?.name }, p.seo, brand, pf));
+    out.push(applySeo({ path, kind: 'product', rawTitle, title: pageTitle(rawTitle, brand), description: pf(p.description), h1: pf(p.h1), indexable: p.status === 'published', status: p.status, lastmod: p.updated, lang: 'en', links: [...p.related, ...(p.designUrl ? [p.designUrl] : [])], images: p.images, crumbs: crumbsFor(path, [{ name: 'Printing', path: '/printing' }, { name: cat?.name ?? p.name, path }]), showCrumbs: !p.path, ogImage: p.images[0]?.src, ogImageAlt: p.images[0]?.alt, section: cat?.name }, p.seo, brand, pf));
   }
 
   for (const r of out) {

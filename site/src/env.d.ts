@@ -15,12 +15,16 @@ interface Env {
   STORE_ID?: string;          // short slug of this deployment's store: forsythe, west-carroll
   STORE_JSON?: string;        // this store's facts (site/stores/<slug>.json) for a second store; blank keeps the Forsythe defaults
   COUNTER_PIN?: string;
+  ANTHROPIC_API_KEY?: string; // "Design with AI" on business cards (Peter, Nov 15 2026); blank means demo mode, no AI and no cost
+  AI_DAILY_LIMIT?: string;    // designs a customer may ask the AI for per day (default 10)
+  AI_SITE_DAILY_LIMIT?: string; // AI designs for the whole site per day (default 200), a ceiling on the bill
   SESSION_SECRET?: string;    // signs customer login cookies (T20); any long random string. Without it the dev server uses a fixed one
   OWNER_PIN?: string;         // optional second PIN that alone may save price rules; blank means COUNTER_PIN may
   PRINTER_KEY?: string;       // shared secret the counter printer agent sends to /api/print
   RECEIPT_FORMAT?: string;    // "escpos" when the shop has a till-roll receipt printer; blank prints receipts as 4x6 ZPL on the Zebra
   // Customer updates. Blank means log instead of send.
   RESEND_API_KEY?: string; MAIL_FROM?: string; STAFF_EMAIL?: string;
+  DOCS_KEY?: string;          // locks mailbox holders' ID and 1583 files (lib/mailboxDocs.ts): a long random secret, set once and never changed (changing it makes stored files unreadable)
   TWILIO_ACCOUNT_SID?: string; TWILIO_AUTH_TOKEN?: string; TWILIO_FROM?: string;
   STRIPE_SECRET_KEY?: string;
   // x402, software paying per request (monetization/x402). Live when X402_PAY_TO is set; mock when X402_MOCK=1; off otherwise.

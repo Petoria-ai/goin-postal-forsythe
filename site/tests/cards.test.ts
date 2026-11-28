@@ -1,6 +1,6 @@
 // Card order pricing: quantity tiers plus the upsells, always from the server's table.
 import { describe, it, expect } from 'vitest';
-import { priceCards, priceCardOptions, chosenOptions, CARD_OPTIONS, OPTION_GROUPS, PRICES, sanitizeDesign, routeCard } from '../src/lib/cards';
+import { priceCards, priceCardOptions, chosenOptions, CARD_OPTIONS, OPTION_GROUPS, PRICES, sanitizeDesign, routeCard, renderCard } from '../src/lib/cards';
 
 describe('card options', () => {
   it('every group has exactly one free default', () => {
@@ -14,7 +14,12 @@ describe('card options', () => {
     const r = priceCardOptions({ stock: 'linen', finish: 'gloss', corners: 'nope', speed: 'rush', bogus: 'thick' });
     expect(r.lines.map((l) => [l.code, l.price])).toEqual([['linen', 8], ['gloss', 4], ['rush', 10]]);
     expect(r.total).toBe(22);
-    expect(r.chosen).toEqual({ stock: 'linen', finish: 'gloss', corners: 'square', speed: 'rush' });
+    expect(r.chosen).toEqual({ stock: 'linen', finish: 'gloss', corners: 'square', speed: 'rush', help: 'self' });
+  });
+  it('design help is a paid option of its own (Peter, Nov 15 2026)', () => {
+    const r = priceCardOptions({ help: 'designhelp' });
+    expect(r.lines.map((l) => [l.code, l.price])).toEqual([['designhelp', 20]]);
+    expect(r.chosen.help).toBe('designhelp');
   });
   it('no picks means no lines', () => {
     expect(priceCardOptions(undefined)).toMatchObject({ lines: [], total: 0 });
@@ -39,8 +44,8 @@ describe('priceCards', () => {
 
 describe('chosenOptions', () => {
   it('fills defaults for groups with no paid line, including old orders with no lines', () => {
-    expect(chosenOptions(undefined).map((o) => o.code)).toEqual(['standard', 'matte', 'square', 'normal']);
-    expect(chosenOptions([{ group: 'finish', code: 'softtouch', name: 'Soft touch', price: 6 }]).map((o) => o.code)).toEqual(['standard', 'softtouch', 'square', 'normal']);
+    expect(chosenOptions(undefined).map((o) => o.code)).toEqual(['standard', 'matte', 'square', 'normal', 'self']);
+    expect(chosenOptions([{ group: 'finish', code: 'softtouch', name: 'Soft touch', price: 6 }]).map((o) => o.code)).toEqual(['standard', 'softtouch', 'square', 'normal', 'self']);
   });
 });
 
@@ -67,5 +72,22 @@ describe('routeCard (T27)', () => {
     expect(routeCard({ quantity: 100, options: [{ group: 'stock', code: 'linen' }] }).printer).toBe('trade');
     expect(routeCard({ quantity: 100, options: [{ group: 'stock', code: 'linen' }, { group: 'speed', code: 'rush' }] }).printer).toBe('local');
     expect(routeCard({ quantity: 1000, options: [{ group: 'speed', code: 'rush' }] }).printer).toBe('local');
+  });
+});
+
+describe('element ids', () => {
+  it('keeps simple ids and replaces anything else', () => {
+    const d = sanitizeDesign({ front: { elements: [
+      { type: 'text', id: 'e12ab', text: 'Hi' },
+      { type: 'text', id: 'a"b<c>', text: 'Odd' },
+      { type: 'text', id: 'x'.repeat(30), text: 'Long' },
+    ] } });
+    expect(d.front.elements[0].id).toBe('e12ab');
+    for (const el of d.front.elements) expect(el.id).toMatch(/^[A-Za-z0-9_-]{1,24}$/);
+  });
+  it('the renderer escapes ids on its own too', () => {
+    const svg = renderCard({ template: 'classic', font: 'sans', front: { bg: '#ffffff', elements: [{ type: 'text', id: 'a"b', x: 0, y: 0, w: 10, text: 'Hi', size: 12, weight: 400, italic: false, color: '#000000', align: 'start' }] }, back: { bg: '#ffffff', elements: [] } } as any, 'front', { editing: true });
+    expect(svg).not.toContain('a"b');
+    expect(svg).toContain('data-id="a&quot;b"');
   });
 });

@@ -12,7 +12,8 @@ import { storeTokens, plainText } from '../../lib/richtext';
 import { productLd, faqLd } from '../../lib/seo';
 import { routeMeta, previewDrafts } from '../../lib/routes';
 
-export const getStaticPaths = (() => PRODUCTS.filter((p) => p.status === 'published' || previewDrafts()).map((p) => ({ params: { slug: p.slug }, props: { p } }))) satisfies GetStaticPaths;
+// Products with their own page elsewhere (path set, like Peter's /cards) are not built here.
+export const getStaticPaths = (() => PRODUCTS.filter((p) => !p.path && (p.status === 'published' || previewDrafts())).map((p) => ({ params: { slug: p.slug }, props: { p } }))) satisfies GetStaticPaths;
 interface Props { p: Product }
 const { p } = Astro.props;
 const path = productPath(p);

@@ -22,6 +22,7 @@ export interface Order {
   kind?: 'ship' | 'return';      // return: the package travels from origin (the far end) back to us or to a local business
   emailed_at?: string;           // when the label was last emailed from the counter
   staff?: string;         // walk-ups: who typed it in
+  staff_entry?: boolean;  // a walk-up typed in by staff at the counter: its customer details are trusted
   voided_at?: string;
   void_reason?: string;   // required when staff void (T3); goes to the audit log too
   cancelled_at?: string;
@@ -49,6 +50,10 @@ export interface Order {
   account_id?: number;
   account_name?: string;
   discount_percent?: number;
+  // "Return label included" (Peter, Nov 14 2026): the return label's rate, charged with the order, and
+  // the label itself once bought (from the destination back to the origin). See lib/options.ts.
+  return_rate?: Rate;
+  return_label?: Label;
   // Batch shipping (T11): the batch this label was bought in and the seller's own order number.
   batch?: string;
   reference?: string;

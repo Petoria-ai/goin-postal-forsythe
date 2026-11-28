@@ -1,21 +1,22 @@
 {
-  "_comment": "Old or alternative URLs and where they now live. Cloudflare applies these as 301s before anything else (the build writes dist/client/_redirects from this file, see astro.config.mjs). Add a line whenever a page moves or is renamed; never point a URL at itself. tests/seo.test.ts checks every target is a live page.",
+  "_comment": "Old or alternative URLs and where they now live. Cloudflare applies these as 301s before anything else (the build writes dist/client/_redirects from this file, see astro.config.mjs). Add a line whenever a page moves or is renamed; never point a URL at itself. tests/seo.test.ts checks every target is a live page. Never list a URL that is a real page (tests/seo.test.ts checks): Cloudflare applies these before the page, so it would hide it.",
   "redirects": {
     "/returns": "/shipping/returns",
     "/services": "/shipping",
-    "/mailbox": "/mailboxes",
     "/mailboxes/personal": "/mailboxes/physical",
     "/mailboxes/package-receiving": "/mailboxes/physical",
     "/mailboxes/small-business": "/mailboxes/business-address",
     "/notary": "/business-services/notary",
-    "/printing": "/business-services/printing",
     "/business-services/copying": "/business-services/printing",
     "/shipping/prepaid-drop-off": "/shipping/drop-off",
     "/shipping/custom-boxes": "/shipping/packing",
     "/shipping/packaging": "/shipping/packing",
-    "/business-cards": "/shop/business-cards",
+    "/business-cards": "/cards",
     "/blog": "/guides",
     "/about-us": "/about",
-    "/contact-us": "/contact"
+    "/contact-us": "/contact",
+    "/shop": "/printing",
+    "/shop/business-cards": "/cards",
+    "/shop/category/business-cards": "/cards"
   }
 }

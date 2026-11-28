@@ -40,7 +40,7 @@ Other chart kinds you will meet: a **state diagram** shows the statuses one thin
 ```mermaid
 flowchart LR
   A["1 · Install Node.js<br/>and Git (once)"]:::you --> B["2 · Get the repo<br/>git clone or Download ZIP"]:::you
-  B --> C["3 · cd site<br/>npm install (once)"]:::local
+  B --> C["3 · cd site<br/>npm install, then<br/>npm run db:local (once)"]:::local
   C --> D["4 · npm run dev<br/>leave the window open"]:::local
   D --> E["5 · Open<br/>http://localhost:4321"]:::you
   E --> F["6 · Test every page:<br/>home, Ship, Business cards,<br/>Contact, counter pages"]:::you
@@ -105,9 +105,14 @@ Already have the folder? Get the latest version with `git pull` from inside it.
 ```
 cd site
 npm install
+npm run db:local
 ```
 
-This downloads the pieces the site is built from into a `node_modules` folder. It takes a minute or two and prints a lot. The last lines should say something like `added 400 packages` and `found 0 vulnerabilities`. Warnings in yellow are fine. Red `ERR!` lines are not; the usual cause is being in the wrong folder, so check that `cd site` worked.
+`npm install` downloads the pieces the site is built from into a `node_modules` folder. It takes a minute or two and prints a lot. The last lines should say something like `added 400 packages` and `found 0 vulnerabilities`. Warnings in yellow are fine. Red `ERR!` lines are not; the usual cause is being in the wrong folder, so check that `cd site` worked.
+
+`npm run db:local` sets up the site's database on your computer. Without it, Get rates fails with `no such table: retail_rules`. Run it again whenever an update changes the database (the release notes say so).
+
+On Windows, if PowerShell says **running scripts is disabled on this system**, run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once, answer **Y**, and try again.
 
 ### Step 4: start it
 
@@ -1071,22 +1076,22 @@ python scripts/export_designs.py
 ## Languages
 
 <!-- languages:start -->
-Every language GitHub counts in this repo, exact, as of November 7, 2026 (4,511,419 bytes in all). GitHub's sidebar shows the top six and folds the rest into "Other"; this is the whole list, from the same count. Refreshed by `python scripts/languages.py`.
+Every language GitHub counts in this repo, exact, as of November 17, 2026 (5,464,429 bytes in all). GitHub's sidebar shows the top six and folds the rest into "Other"; this is the whole list, from the same count. Refreshed by `python scripts/languages.py`.
 
 | Language | Share | Bytes | What it is here |
 | --- | ---: | ---: | --- |
-| Markdown | 40.11% | 1,809,319 | Plans, guides, READMEs, the agenda and the changelog |
-| TypeScript | 29.79% | 1,343,926 | PeterShip and the website's APIs, libraries and tests (`site/src`) |
-| Astro | 7.64% | 344,479 | The website's pages and layouts |
-| JSON | 6.19% | 279,304 | Rate sheets, the 14-language strings, store facts, package files |
-| HTML | 5.58% | 251,959 | The mailbox intake packet, the design gallery, page previews |
-| SVG | 5.00% | 225,460 | Ad and sponsorship designs (the banner's machine-made traces are left out) |
-| Python | 3.27% | 147,723 | Build and release scripts, the mailbox register's builder, tests and tools |
-| JavaScript | 0.91% | 41,046 | Marketplace connectors and the printer agent (`.mjs`) |
-| Visual Basic 6.0 | 0.71% | 32,166 | The mailbox register's LibreOffice Basic macros (GitHub's name for `.bas`) |
-| CSS | 0.66% | 29,890 | The website's styles |
-| YAML | 0.10% | 4,563 | CI workflows |
-| PowerShell | 0.03% | 1,272 | Windows setup scripts |
+| Markdown | 36.22% | 1,978,962 | Plans, guides, READMEs, the agenda and the changelog |
+| TypeScript | 34.94% | 1,909,000 | PeterShip and the website's APIs, libraries and tests (`site/src`) |
+| Astro | 8.92% | 487,279 | The website's pages and layouts |
+| JSON | 5.19% | 283,792 | Rate sheets, the 14-language strings, store facts, package files |
+| HTML | 4.61% | 251,959 | The mailbox intake packet, the design gallery, page previews |
+| SVG | 4.52% | 247,189 | Ad and sponsorship designs (the banner's machine-made traces are left out) |
+| Python | 2.70% | 147,723 | Build and release scripts, the mailbox register's builder, tests and tools |
+| CSS | 1.45% | 79,166 | The website's styles |
+| JavaScript | 0.75% | 41,046 | Marketplace connectors and the printer agent (`.mjs`) |
+| Visual Basic 6.0 | 0.59% | 32,166 | The mailbox register's LibreOffice Basic macros (GitHub's name for `.bas`) |
+| YAML | 0.08% | 4,563 | CI workflows |
+| PowerShell | 0.02% | 1,272 | Windows setup scripts |
 | CSV | 0.01% | 312 | Small data files |
 <!-- languages:end -->
 
