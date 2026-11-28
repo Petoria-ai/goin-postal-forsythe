@@ -16,8 +16,7 @@ const cols = [
 ];
 ---
 <footer class="site-footer">
-  <div class="wrap">
-    <div class="foot-slot"><slot /></div>
+  <div class="wrap foot-grid">
     <div class="foot-nap">
       <p class="foot-name"><strong>{store.name}</strong></p>
       <address>
@@ -39,6 +38,10 @@ const cols = [
         </div>
       ))}
     </nav>
+  </div>
+  <!-- Bottom bar: whatever the page layout passes in (the carrier logos, About PeterShip), then the legal line. -->
+  <div class="wrap foot-bottom">
+    <div class="foot-slot"><slot /></div>
     <p class="foot-legal small">
       {store.name}{store.legalName ? <> is operated by {store.legalName}</> : ''}.{' '}
       <span data-i18n="footer">Goin' Postal's name and logo belong to GP Brands. Independently owned and operated.</span>{' '}
