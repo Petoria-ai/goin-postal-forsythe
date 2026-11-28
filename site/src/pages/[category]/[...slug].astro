@@ -61,11 +61,6 @@ const jsonLd = [
         {!ctas.some((c) => c.href.startsWith('tel:')) && <a class={ctas.length ? 'btn kraft' : 'btn'} href={telHref()} data-track="phone_click">Call {store.phone}</a>}
         <a class="btn kraft" href={directionsUrl()} target="_blank" rel="noopener" data-track="directions_click">Get directions</a>
       </p>
-      <ul class="facts" aria-label="At a glance">
-        <li><strong>Open 7 days</strong> weekdays until {tk.weekdayClose}</li>
-        <li><strong>{store.carriers.join(', ')}</strong> under one roof</li>
-        <li><strong>{store.street}</strong> {store.city}, {store.region}</li>
-      </ul>
       {vi && vi.status === 'published' && <p class="lang-alt"><a href={vi.path} hreflang="vi" lang="vi">Đọc bằng tiếng Việt</a></p>}
     </header>
 
@@ -108,7 +103,7 @@ const jsonLd = [
 
     <Faq faqs={svcFaqs} tokens={tk} />
     <VisitUs />
-    <Related paths={svc.related} />
+    {!isHub && <Related paths={svc.related} />}
     <p class="muted small updated">Last updated <time datetime={svc.updated}>{new Date(svc.updated + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' })}</time>.</p>
   </article>
 </Base>

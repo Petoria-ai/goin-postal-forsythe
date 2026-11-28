@@ -29,7 +29,8 @@ export interface RouteMeta {
   links: string[];        // internal links in the content, for the broken-link check
   images: { src: string; alt: string }[];
   crumbs: Crumb[];
-  showCrumbs?: boolean;   // false: the page draws its own trail (Peter's pages); the BreadcrumbList JSON-LD is still added
+  showCrumbs?: boolean;
+  blurb?: string;        // short card text (services' `blurb`), used by Related links   // false: the page draws its own trail (Peter's pages); the BreadcrumbList JSON-LD is still added
   section?: string;
 }
 
@@ -108,7 +109,7 @@ export function allRoutes(opts: RouteOpts = {}): RouteMeta[] {
       path, kind: sv.slug ? 'service' : 'service-hub', rawTitle, title: pageTitle(rawTitle, brand), description: fill(sv.description), h1: fill(sv.h1),
       indexable: sv.status === 'published', status: sv.status, lastmod: sv.updated, lang: 'en', alternates,
       links: [...linksIn(text), ...sv.related, ...(sv.cta ?? []).map((c) => c.href).filter((h) => h.startsWith('/') && (on || !isOnlineShippingPath(h)))],
-      images: sv.image ? [sv.image] : [], crumbs: crumbsFor(path, trail), section: CATEGORY_NAMES[sv.category],
+      images: sv.image ? [sv.image] : [], crumbs: crumbsFor(path, trail), section: CATEGORY_NAMES[sv.category], blurb: sv.blurb,
     }, sv.seo, brand, fill));
     if (hub && hub.status !== 'published' && sv.slug) out[out.length - 1].links.push(pathOf(hub));
     if (viBuilt) {

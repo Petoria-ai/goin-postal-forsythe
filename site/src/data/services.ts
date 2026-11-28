@@ -48,17 +48,8 @@ export const SERVICES: ServiceEntry[] = [
         'Most shipping locations sell one carrier. We put UPS, FedEx, USPS and DHL side by side so you can choose by price, speed or the carrier you trust. Not sure which to pick? Tell us when it needs to arrive and we will show you the options.',
         independent,
       ] },
-      { h: 'What we ship', list: [
-        '[Domestic packages](/shipping/domestic) anywhere in the United States',
-        '[International shipments](/shipping/international), including [boxes to Vietnam](/shipping/vietnam)',
-        '[Fragile items](/shipping/fragile), [heavy and oversized items](/shipping/heavy-oversized) and [freight on pallets](/shipping/freight)',
-        '[Returns](/shipping/returns) for online purchases and [prepaid drop-offs](/shipping/drop-off)',
-      ] },
       { h: 'Ship online or at the counter', onlineOnly: true, body: [
         'For U.S. addresses you can compare rates and buy a label online with [PeterShip](/ship), our own shipping tool, then print at home or show the QR code at the counter. International shipments, freight and anything that needs packing are handled in person.',
-      ] },
-      { h: 'Open seven days, including evenings', body: [
-        'Weekdays {weekdayHours}. Saturday {saturdayHours}. Sunday {sundayHours}. ' + weekendNote,
       ] },
     ],
     pricing: 'Carrier rates depend on weight, size, distance and speed. We quote every carrier before you pay; packing materials and services are priced separately and shown before you agree.',

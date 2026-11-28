@@ -12,7 +12,7 @@ const items = paths.map((p) => routes.find((r) => r.path === canonicalPath(p) &&
   <section class="related" aria-labelledby="related-h">
     <h2 id="related-h">{heading}</h2>
     <ul class="link-grid">
-      {items.map((r) => <li><a href={r.path}><strong>{r.h1}</strong><span>{r.description}</span></a></li>)}
+      {items.map((r) => <li><a href={r.path}><strong>{r.h1}</strong><span>{r.blurb ?? r.description}</span></a></li>)}
     </ul>
   </section>
 )}
