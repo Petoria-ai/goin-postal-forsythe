@@ -44,6 +44,12 @@ export interface ServiceEntry {
   faqs: FaqItem[];
   related: string[];         // site paths of related pages
   cta?: { label: string; href: string; track?: string }[];
+  /** Short card text on the hub page (a few words, no address or hours: those are on every page). Falls back to the description. */
+  blurb?: string;
+  /** Which group of the hub page the card sits in (an id from the hub's `groups`). */
+  group?: string;
+  /** On a hub: the card groups, in order. `logos: true` shows the carrier logo on each card in the group. */
+  groups?: { id: string; h: string; logos?: boolean }[];
   crossSell?: 'virtual' | 'physical'; // the "other kind of mailbox" box, shown after the first section
   status: Status;
   updated: string;           // YYYY-MM-DD of the last real content change

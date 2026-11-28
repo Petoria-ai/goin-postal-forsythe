@@ -1552,3 +1552,13 @@ main a.h2-pill-white { background: #fff; color: var(--navy); text-decoration: no
 }
 @media (prefers-reduced-motion: reduce) { .h2-door { transition: none; } .h2-door:hover { transform: none; } }
 html:root[data-contrast="high"] .h2-hero, html:root[data-contrast="high"] .h2-strip { --band: #fff; color: #000; }
+/* Hub pages (/shipping, /mailboxes, /business-services): grouped service cards with short one-liners. */
+.svc-group { margin: 8px 0 26px; }
+.svc-group h3 { margin: 0 0 12px; font-size: 1.15rem; font-weight: 900; color: var(--navy); }
+.svc-cards { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
+.svc-cards a { display: flex; flex-direction: column; gap: 4px; height: 100%; padding: 16px 18px; background: #fff; border: 1px solid var(--hair); border-radius: var(--radius-s, 12px); text-decoration: none; }
+main .svc-cards a { color: var(--ink); text-decoration: none; }
+.svc-cards a:hover, .svc-cards a:focus-visible { border-color: var(--navy); box-shadow: 0 6px 16px var(--shadow); }
+.svc-cards strong { font-family: var(--fw-display); font-weight: 900; font-size: 1.08rem; color: var(--navy); }
+.svc-cards span { font-size: .93rem; line-height: 1.45; color: var(--muted); }
+.svc-cards-logos img { height: 30px; width: auto; max-width: 110px; object-fit: contain; object-position: left center; margin-bottom: 6px; }

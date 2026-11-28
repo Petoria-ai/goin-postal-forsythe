@@ -28,6 +28,11 @@ const tk = storeTokens(store);
 const meta = routeMeta(path)!;
 const isHub = !svc.slug;
 const children = isHub ? SERVICES.filter((s) => s.category === svc.category && s.slug && s.status === 'published') : [];
+// Hub cards: in the hub's groups when it has them (anything ungrouped goes last), short blurbs, carrier logos where asked.
+const LOGOS: Record<string, string> = { ups: '/brand/carriers/ups.png', fedex: '/brand/carriers/fedex-authorized-shipcenter.png', usps: '/brand/carriers/usps.png', dhl: '/brand/carriers/dhl.png' };
+const cardGroups = svc.groups && svc.groups.length
+  ? [...svc.groups.map((g) => ({ ...g, items: children.filter((c) => c.group === g.id) })), { id: 'other', h: '', logos: false, items: children.filter((c) => !svc.groups!.some((g) => g.id === c.group)) }].filter((g) => g.items.length)
+  : [{ id: 'all', h: '', logos: false, items: children }];
 const online = store.onlineShipping;
 const svcFaqs = forMode(svc.faqs, online);
 const sections = forMode(svc.sections, online);
@@ -67,9 +72,20 @@ const jsonLd = [
     {isHub && children.length > 0 && (
       <section aria-labelledby="svc-list-h">
         <h2 id="svc-list-h">{{ shipping: 'Shipping services', mailboxes: 'Mailbox services', 'business-services': 'Business services we offer' }[svc.category]}</h2>
-        <ul class="link-grid">
-          {children.map((c) => { const m = routeMeta(pathOf(c)); return <li><a href={pathOf(c)}><strong>{c.name}</strong><span>{m?.description}</span></a></li>; })}
-        </ul>
+        {cardGroups.map((g) => (
+          <div class="svc-group">
+            {g.h && <h3>{g.h}</h3>}
+            <ul class={`svc-cards${g.logos ? ' svc-cards-logos' : ''}`}>
+              {g.items.map((c) => (
+                <li><a href={pathOf(c)}>
+                  {g.logos && LOGOS[c.slug] && <img src={LOGOS[c.slug]} alt="" width="120" height="40" loading="lazy" />}
+                  <strong>{c.name}</strong>
+                  <span>{c.blurb ?? routeMeta(pathOf(c))?.description}</span>
+                </a></li>
+              ))}
+            </ul>
+          </div>
+        ))}
       </section>
     )}
 

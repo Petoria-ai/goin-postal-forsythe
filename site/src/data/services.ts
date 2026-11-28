@@ -32,6 +32,12 @@ const independent = '{name} is an independently owned and operated shipping stor
 export const SERVICES: ServiceEntry[] = [
   // ============================================================== SHIPPING
   {
+    groups: [
+      { id: 'carriers', h: 'Choose a carrier', logos: true },
+      { id: 'where', h: "Where it's going" },
+      { id: 'big', h: 'Big, heavy or fragile' },
+      { id: 'label', h: 'Already have a label?' },
+    ],
     category: 'shipping', slug: '', name: 'Shipping',
     h1: 'Shipping store in Monroe, Louisiana',
     title: 'Shipping Store in Monroe, LA: UPS, FedEx, USPS & DHL',
@@ -70,6 +76,8 @@ export const SERVICES: ServiceEntry[] = [
     keywords: ['shipping store Monroe LA', 'shipping center near me', 'shipping store open seven days a week', 'alternatives to The UPS Store in Monroe'],
   },
   {
+    blurb: 'Anywhere in the U.S., ground to overnight',
+    group: 'where',
     category: 'shipping', slug: 'domestic', name: 'Domestic shipping',
     h1: 'Domestic shipping from Monroe, LA',
     title: 'Domestic Shipping in Monroe, LA: Compare Carriers',
@@ -106,6 +114,8 @@ export const SERVICES: ServiceEntry[] = [
     keywords: ['domestic shipping Monroe LA', 'ship a package Monroe'],
   },
   {
+    blurb: 'Customs forms and packing done with you',
+    group: 'where',
     category: 'shipping', slug: 'international', name: 'International shipping',
     h1: 'International shipping from Monroe, LA',
     title: 'International Shipping in Monroe, LA: DHL, UPS, FedEx & USPS',
@@ -140,6 +150,8 @@ export const SERVICES: ServiceEntry[] = [
     keywords: ['international shipping Monroe LA', 'DHL shipping Monroe LA'],
   },
   {
+    blurb: 'Boxes and gifts to family in Vietnam',
+    group: 'where',
     category: 'shipping', slug: 'vietnam', name: 'Shipping to Vietnam',
     h1: 'Shipping packages and cargo to Vietnam from Louisiana',
     title: 'Ship Packages & Cargo to Vietnam from Monroe, Louisiana',
@@ -209,6 +221,8 @@ export const SERVICES: ServiceEntry[] = [
     } },
   },
   {
+    blurb: 'Ground, 2nd Day Air and Next Day Air',
+    group: 'carriers',
     category: 'shipping', slug: 'ups', name: 'UPS shipping',
     h1: 'UPS shipping in Monroe, LA',
     title: 'UPS Shipping in Monroe, LA: Ground, 2nd Day & Next Day',
@@ -238,6 +252,8 @@ export const SERVICES: ServiceEntry[] = [
     keywords: ['UPS shipping Monroe LA', 'UPS drop off Monroe'],
   },
   {
+    blurb: 'Ground and Express, plus FedEx drop-offs',
+    group: 'carriers',
     category: 'shipping', slug: 'fedex', name: 'FedEx shipping',
     h1: 'FedEx shipping in Monroe, LA',
     title: 'FedEx Shipping in Monroe, LA: Ground, Express & Drop-off',
@@ -267,6 +283,8 @@ export const SERVICES: ServiceEntry[] = [
     keywords: ['FedEx shipping Monroe LA', 'FedEx drop off Monroe'],
   },
   {
+    blurb: 'Priority Mail and Ground Advantage, without the post office line',
+    group: 'carriers',
     category: 'shipping', slug: 'usps', name: 'USPS shipping',
     h1: 'USPS shipping services in Monroe, LA',
     title: 'USPS Shipping in Monroe, LA: Priority Mail & Ground Advantage',
@@ -293,6 +311,8 @@ export const SERVICES: ServiceEntry[] = [
     keywords: ['USPS shipping services Monroe LA', 'Priority Mail Monroe'],
   },
   {
+    blurb: 'International express, with customs help',
+    group: 'carriers',
     category: 'shipping', slug: 'dhl', name: 'DHL shipping',
     h1: 'DHL shipping in Monroe, LA',
     title: 'DHL Shipping in Monroe, LA: International Express',
@@ -323,6 +343,8 @@ export const SERVICES: ServiceEntry[] = [
     keywords: ['DHL shipping Monroe LA', 'where can I ship a DHL package in Monroe'],
   },
   {
+    blurb: 'Pallets, crates and big shipments',
+    group: 'big',
     category: 'shipping', slug: 'freight', name: 'Freight and pallet shipping',
     h1: 'Freight and pallet shipping in Monroe, LA',
     title: 'Freight & Pallet Shipping in Monroe, LA',
@@ -355,6 +377,8 @@ export const SERVICES: ServiceEntry[] = [
     keywords: ['freight shipping Monroe LA', 'pallet shipping Monroe'],
   },
   {
+    blurb: 'Furniture parts, equipment, tires and more',
+    group: 'big',
     category: 'shipping', slug: 'heavy-oversized', name: 'Heavy and oversized items',
     h1: 'Shipping heavy and oversized items from Monroe, LA',
     title: 'Ship Heavy & Oversized Items in Monroe, LA',
@@ -381,6 +405,8 @@ export const SERVICES: ServiceEntry[] = [
     keywords: ['ship heavy items Monroe LA', 'oversized shipping Monroe'],
   },
   {
+    blurb: 'Bring it loose; custom-size boxes too',
+    group: 'big',
     category: 'shipping', slug: 'packing', name: 'Professional packing',
     h1: 'Professional packing and custom boxes in Monroe, LA',
     title: 'Packing Services & Custom Boxes in Monroe, LA',
@@ -411,6 +437,8 @@ export const SERVICES: ServiceEntry[] = [
     keywords: ['professional packing Monroe LA', 'custom box packaging Monroe', 'pack and ship Monroe'],
   },
   {
+    blurb: 'Glass, art and electronics, wrapped and double-boxed',
+    group: 'big',
     category: 'shipping', slug: 'fragile', name: 'Fragile item shipping',
     h1: 'Shipping fragile items from Monroe, LA',
     title: 'Ship Fragile Items in Monroe, LA: Glass, Art & Electronics',
@@ -437,6 +465,8 @@ export const SERVICES: ServiceEntry[] = [
     keywords: ['ship fragile items Monroe LA', 'how to ship fragile items'],
   },
   {
+    blurb: 'Prepaid packages for any carrier, 7 days a week',
+    group: 'label',
     category: 'shipping', slug: 'drop-off', name: 'Package drop-off',
     h1: 'Package drop-off in Monroe, LA, seven days a week',
     title: 'Package Drop-off in Monroe, LA: Prepaid UPS, FedEx & USPS',
@@ -466,6 +496,8 @@ export const SERVICES: ServiceEntry[] = [
     keywords: ['package drop off Monroe LA', 'prepaid label drop off', 'Saturday and Sunday package drop-off', 'shipping center open on Sunday'],
   },
   {
+    blurb: 'A QR code or emailed label? We print it',
+    group: 'label',
     category: 'shipping', slug: 'label-printing', name: 'Shipping label printing',
     h1: 'Print a shipping label in Monroe, LA',
     title: 'Print a Shipping Label in Monroe, LA: QR Codes & Emailed Labels',
@@ -489,6 +521,8 @@ export const SERVICES: ServiceEntry[] = [
     keywords: ['print shipping label Monroe LA', 'where to print shipping labels'],
   },
   {
+    blurb: 'Online returns boxed and scanned in',
+    group: 'label',
     category: 'shipping', slug: 'returns', name: 'Returns drop-off',
     h1: 'Return online purchases in Monroe, LA',
     title: 'E-commerce Returns in Monroe, LA: Amazon, UPS, FedEx & USPS',
@@ -550,6 +584,7 @@ export const SERVICES: ServiceEntry[] = [
     keywords: ['mailbox rentals Monroe LA', 'private mailbox Monroe'],
   },
   {
+    blurb: 'Your own box and key, with pickup 7 days a week',
     category: 'mailboxes', slug: 'physical', name: 'Physical mailbox rental',
     h1: 'Private physical mailbox rental in Monroe, LA',
     title: 'Private Mailbox Rental in Monroe, LA: Street Address & Packages',
@@ -598,6 +633,7 @@ export const SERVICES: ServiceEntry[] = [
     keywords: ['personal mailbox rental Monroe LA', 'package receiving Monroe', 'private mailbox Monroe'],
   },
   {
+    blurb: 'See and manage your mail online, from anywhere',
     category: 'mailboxes', slug: 'virtual', name: 'Virtual mailbox',
     h1: 'Virtual mailbox in Monroe, LA',
     title: 'Virtual Mailbox in Monroe, LA: See and Manage Your Mail Online',
@@ -631,6 +667,7 @@ export const SERVICES: ServiceEntry[] = [
     keywords: ['virtual mailbox Monroe LA', 'virtual business address Monroe'],
   },
   {
+    blurb: 'A professional address for your business',
     category: 'mailboxes', slug: 'business-address', name: 'Business mailing address',
     h1: 'Business mailing address in Monroe, LA',
     title: 'Business Mailing Address in Monroe, LA for Small Businesses',
@@ -660,6 +697,7 @@ export const SERVICES: ServiceEntry[] = [
     keywords: ['business mailing address Monroe LA', 'small business mailbox Monroe'],
   },
   {
+    blurb: 'Mail and packages sent on to wherever you are',
     category: 'mailboxes', slug: 'mail-forwarding', name: 'Mail forwarding',
     h1: 'Mail forwarding from Monroe, LA',
     title: 'Mail Forwarding in Monroe, LA for Mailbox Holders',
@@ -705,6 +743,7 @@ export const SERVICES: ServiceEntry[] = [
     status: 'published', updated: UPDATED,
   },
   {
+    blurb: "Call ahead and we'll have a notary here",
     category: 'business-services', slug: 'notary', name: 'Notary',
     h1: 'Notary services in Monroe, LA',
     title: 'Notary Near Me in Monroe, LA: Call Ahead for a Notary',
@@ -733,6 +772,7 @@ export const SERVICES: ServiceEntry[] = [
     keywords: ['notary near me', 'notary Monroe LA'],
   },
   {
+    blurb: 'For jobs, licenses and background checks',
     category: 'business-services', slug: 'fingerprinting', name: 'Fingerprinting',
     h1: 'Fingerprinting in Monroe, LA',
     title: 'Fingerprinting in Monroe, LA: Call Ahead to Confirm',
@@ -760,6 +800,7 @@ export const SERVICES: ServiceEntry[] = [
     keywords: ['fingerprinting Monroe LA'],
   },
   {
+    blurb: 'Drop off a bag or box, priced by the pound',
     category: 'business-services', slug: 'shredding', name: 'Document shredding',
     h1: 'Document shredding in Monroe, LA',
     title: 'Document Shredding in Monroe, LA: Drop Off by the Pound',
@@ -781,6 +822,7 @@ export const SERVICES: ServiceEntry[] = [
     keywords: ['document shredding Monroe LA'],
   },
   {
+    blurb: 'Send a fax and get a confirmation',
     category: 'business-services', slug: 'fax', name: 'Fax services',
     h1: 'Fax services in Monroe, LA',
     title: 'Send a Fax in Monroe, LA: Fax Services',
@@ -802,6 +844,7 @@ export const SERVICES: ServiceEntry[] = [
     keywords: ['fax services Monroe LA', 'send a fax Monroe'],
   },
   {
+    blurb: 'Copies and documents, often while you wait',
     category: 'business-services', slug: 'printing', name: 'Copies and document printing',
     h1: 'Copies and document printing in Monroe, LA',
     title: 'Copies & Document Printing in Monroe, LA',
@@ -826,6 +869,7 @@ export const SERVICES: ServiceEntry[] = [
     keywords: ['printing services Monroe LA', 'copies Monroe', 'document printing Monroe'],
   },
   {
+    blurb: 'Scan to PDF, emailed or saved to USB',
     category: 'business-services', slug: 'scanning', name: 'Scanning',
     h1: 'Document scanning in Monroe, LA',
     title: 'Document Scanning in Monroe, LA: Scan to Email or USB',
