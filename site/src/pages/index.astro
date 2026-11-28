@@ -1,117 +1,155 @@
 ---
+// Home page, new layout (Peter approved the mockup on Nov 28 2026: claude.ai artifact G6j6FoRbbxGKeMwr6WnTrq).
+// Top to bottom: one clear opening (open-now, headline, tracking, three big doors, Cash), a trust strip, services,
+// featured print shop, physical vs virtual mailboxes, how shipping works, visit us. The footer is the site footer.
+// Every string is an i18n key (strings.ts, home.v2.* plus existing keys). Prices come from the print catalog and
+// mailboxes.json; hours, phone and address from store.ts.
 import Base from '../layouts/Base.astro';
-import StoreInfo from '../components/StoreInfo.astro';
-import { store } from '../data/store';
-import pkg from '../../package.json';
-import { storeTokens } from '../lib/richtext';
-const tk = storeTokens(store);
-// The badge shows the release the site is running; bump site/package.json with every tag (CLAUDE.md release flow).
-const version = 'v' + pkg.version;
-// The owners' switch (/counter/settings, Peter Nov 14 2026): Off means the hero talks about shipping in the store, not
+import { store, telHref } from '../data/store';
+import mailboxes from '../data/mailboxes.json';
+import { PRINT_CATALOG, ALL_PRINTING } from '../data/printCatalog';
+import PrintArt from '../components/PrintArt.astro';
+import OpenStatus from '../components/seo/OpenStatus.astro';
+import VisitUs from '../components/seo/VisitUs.astro';
+// The owners' switch (/counter/settings, Peter Nov 14 2026): Off means the page talks about shipping in the store, not
 // online. Reading the switch means the home page is built on each visit instead of once at deploy.
 export const prerender = false;
 import { env } from '../lib/env';
 import { onlineLabelsOn } from '../lib/siteSettings';
 const online = await onlineLabelsOn(env);
-import CarrierBadges from '../components/CarrierBadges.astro';
-import ServicesShowcase from '../components/ServicesShowcase.astro';
-import PrintCategories from '../components/PrintCategories.astro';
+
+// Six featured print categories, in this order; their names, drawings, links and "From" prices are the catalog's.
+const FEATURED = ['stationery', 'womens', 'mens', 'wall-art', 'signs', 'drinkware'];
+const TINTS: Record<string, string> = { stationery: '#eef2ff', womens: '#fdeceb', mens: '#f1f1f4', 'wall-art': '#fbf1e4', signs: '#fdeceb', drinkware: '#e6f4f1' };
+const featured = FEATURED.map((id) => PRINT_CATALOG.find((c) => c.id === id)).filter((c) => !!c);
+const smallBox = mailboxes.sizes.find((s) => s.id === 'small');
+const money = (n: number) => `$${n.toFixed(2).replace(/\.00$/, '')}`;
 ---
 <Base title={store.name}>
-  <!-- Track a package: the first thing on the home page, like ups.com (Peter, Nov 14 2026). A plain form, so it works
-       without JavaScript: it opens /track?q=..., which looks the code or tracking number up straight away. -->
-  <section class="track-hero" aria-labelledby="track-h">
-    <h2 id="track-h" data-i18n="track.title">Track a package</h2>
-    <form class="track-form" action="/track" method="get" role="search">
-      <label class="sr-only" for="home-q" data-i18n="track.field">Pickup code or tracking number</label>
-      <input id="home-q" name="q" required minlength="4" maxlength="40" autocomplete="off" autocapitalize="characters" placeholder="Pickup code or tracking number" data-i18n-ph="track.field" />
-      <button class="btn kraft" type="submit" data-i18n="track.button">Track</button>
-    </form>
-    <div class="track-carriers"><span class="muted" data-i18n="carr.track">Tracking numbers from</span><CarrierBadges /></div>
-    <p class="track-links">
-      <a href="/ship" data-i18n="home.cta">Ship a package</a>
-      <a href="#hours" data-i18n="home.hours">Hours and directions</a>
-      <a href="/contact" data-i18n="nav.contact">Contact</a>
-    </p>
-  </section>
-  <div class="home">
-    <div class="home-main">
-      <section class="ps-hero" aria-labelledby="ps-h1">
-        <span class="ps-badge">{version}</span>
-        <p class="ps-kicker" data-i18n="home.ps.kicker">PeterShip, our shipping counter on the web</p>
-        <p class="ps-mark" aria-hidden="true">Peter<span>Ship</span></p>
-        {online ? <>
-        <h1 id="ps-h1" data-i18n="home.ps.h1">Compare every carrier and buy your label online.</h1>
-        <p class="lead" data-i18n="home.ps.lead">Enter the address and the box, see USPS, UPS, FedEx and DHL side by side, pay by card, then print at home or show us the QR code at the counter.</p>
-        </> : <>
-        <h1 id="ps-h1" data-i18n="home.store.h1">Every carrier, one counter.</h1>
-        <p class="lead" data-i18n="home.store.lead">Bring your package in. We compare USPS, UPS, FedEx and DHL for you, pack it if you need, and print the label while you wait.</p>
-        </>}
-        <div class="ps-cta">
-          <a class="btn big kraft" href="/ship" data-i18n="home.cta">Ship a package</a>
-          <a class="plain" href="/petership" data-i18n="home.ps.more">Everything PeterShip does</a>
-        </div>
-        <ol class="ps-steps">
-          {online ? <>
-          <li class="ps-step"><b>1</b><span data-i18n="home.ps.s1">Type the address and the box size</span></li>
-          <li class="ps-step"><b>2</b><span data-i18n="home.ps.s2">Pick the carrier and the price you like</span></li>
-          <li class="ps-step"><b>3</b><span data-i18n="home.ps.s3">Print at home, or show the QR code at the counter</span></li>
-          </> : <>
-          <li class="ps-step"><b>1</b><span data-i18n="home.store.s1">Bring your package, or we box it for you</span></li>
-          <li class="ps-step"><b>2</b><span data-i18n="home.store.s2">We compare every carrier for the best price</span></li>
-          <li class="ps-step"><b>3</b><span data-i18n="home.store.s3">We print the label and you get tracking</span></li>
-          </>}
-        </ol>
-      </section>
-
-      <section class="hero">
-        <h2 data-i18n="home.h1">Ship it, pack it, print it. One stop on Forsythe.</h2>
-        <p class="lead" data-i18n="home.lead">Your neighborhood shipping store at 1800 Forsythe Ave in Monroe. Every major carrier, honest rates, and people who pack it right.</p>
-      </section>
-
-      <!-- The print shop on the home page (Peter, Nov 25 2026: "make my website look like i do printing"). -->
-      <section class="pcat-home" aria-labelledby="pcat-h">
-        <h2 id="pcat-h" data-i18n="cat.home.h">Shop the print shop</h2>
-        <p class="lead" data-i18n="cat.home.lead">Custom shirts, hats, posters, signs, business cards and more. Design online or ask us at the counter.</p>
-        <PrintCategories compact />
-        <p><a class="btn kraft" href="/printing" data-i18n="cat.all">All Printing</a></p>
-      </section>
-
-      <ServicesShowcase />
-
-      <section class="content-section" aria-labelledby="local-h">
-        <h2 id="local-h">Your shipping store in Monroe, open seven days</h2>
-        <p>{store.name} is an independently owned shipping and business service center at {tk.street} in {store.city}, serving {store.serviceArea.slice(0, -1).join(', ')} and {store.serviceArea[store.serviceArea.length - 1]}. Ship with {tk.carriers} at one counter, weekdays until {tk.weekdayClose} and on Saturday and Sunday.</p>
-        <ul class="link-grid">
-          <li><a href="/shipping"><strong>Shipping</strong><span>Domestic, international, freight, packing, drop-offs and returns</span></a></li>
-          <li><a href="/mailboxes"><strong>Mailboxes</strong><span>Physical and virtual mailboxes with a street address</span></a></li>
-          <li><a href="/business-services"><strong>Business services</strong><span>Notary, fingerprinting, printing, fax, scanning, shredding</span></a></li>
-          <li><a href="/about"><strong>About us</strong><span>Independent, local, every carrier under one roof</span></a></li>
-        </ul>
-      </section>
+  <!-- 1. Opening: one message, tracking, three doors, Cash -->
+  <section class="h2-hero" aria-labelledby="h2-title">
+    <div class="h2-hero-text">
+      <OpenStatus />
+      <h1 id="h2-title" data-i18n="home.v2.h1">Shipping, mailboxes and printing in Monroe.</h1>
+      {online
+        ? <p class="h2-lead" data-i18n="home.ps.lead">Enter the address and the box, see USPS, UPS, FedEx and DHL side by side, pay by card, then print at home or show us the QR code at the counter.</p>
+        : <p class="h2-lead" data-i18n="home.v2.lead">UPS, FedEx, USPS and DHL at one counter. We pack it, compare carriers and print the label while you wait. Open seven days a week.</p>}
+      <!-- A plain form, so it works without JavaScript: it opens /track?q=..., which looks the code up straight away. -->
+      <form class="h2-track" action="/track" method="get" role="search">
+        <label class="sr-only" for="home-q" data-i18n="track.field">Pickup code or tracking number</label>
+        <input id="home-q" name="q" required minlength="4" maxlength="40" autocomplete="off" autocapitalize="characters" placeholder="Pickup code or tracking number" data-i18n-ph="track.field" />
+        <button type="submit" data-i18n="track.button">Track</button>
+      </form>
+      <div class="h2-doors">
+        <a class="h2-door h2-door-red" href="/ship">
+          <svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/></svg>
+          <strong data-i18n="home.v2.ship">Ship &amp; track</strong>
+          <span data-i18n="home.v2.ship.s">Every carrier, packed for you</span>
+        </a>
+        <a class="h2-door h2-door-navy" href="/mailboxes">
+          <svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>
+          <strong data-i18n="nav.mailboxes">Mailboxes</strong>
+          <span><span data-i18n="home.v2.mb.s">Physical or virtual</span>{smallBox && <> · <span data-i18n="shop.from">From</span> {money(smallBox.price6)}</>}</span>
+        </a>
+        <a class="h2-door h2-door-outline" href={ALL_PRINTING.href}>
+          <svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/></svg>
+          <strong data-i18n="home.v2.print">Print shop</strong>
+          <span data-i18n="home.v2.print.s">Shirts, cards, signs and more</span>
+        </a>
+      </div>
     </div>
+    <div class="h2-cash">
+      <img src="/images/cash-mascot.png" alt="Cash, the Goin' Postal mascot, carrying a package" width="496" height="620" fetchpriority="high" />
+    </div>
+  </section>
 
-    <aside class="home-side">
+  <!-- 2. Trust strip -->
+  <section class="h2-strip" aria-label="Why it's easy">
+    <p data-i18n="home.v2.t1">4 carriers, one counter</p>
+    <p data-i18n="home.v2.t2">Open 7 days a week</p>
+    <p data-i18n="home.v2.t3">Open weekday evenings</p>
+    <p data-i18n="home.v2.t4">Packing done for you</p>
+  </section>
+
+  <!-- 3. Services -->
+  <section class="h2-section" id="services" aria-labelledby="h2-svc">
+    <h2 id="h2-svc" data-i18n="home.v2.svc.h">Everything at one counter</h2>
+    <p class="h2-sub"><span data-i18n="home.v2.svc.lead">Walk in or call us. Prices for freight, packing and office services are given in person.</span> <a href={telHref()}>{store.phone}</a></p>
+    <div class="h2-services">
+      <a class="h2-svc" href="/shipping"><span class="h2-ico h2-ico-red" aria-hidden="true"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/></svg></span><strong data-i18n="svc.ship.n">Shipping</strong><span data-i18n="svc.ship.b">UPS, FedEx, USPS and DHL under one roof. We compare rates so you pay the least.</span></a>
+      <a class="h2-svc" href="/shipping/packing"><span class="h2-ico h2-ico-navy" aria-hidden="true"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 4v6c0 4-3.5 7-8 8-4.5-1-8-4-8-8V7l8-4z"/></svg></span><strong data-i18n="svc.pack.n">Packing</strong><span data-i18n="svc.pack.b">Bring it in loose. We box, cushion and label it so it arrives in one piece.</span></a>
+      <a class="h2-svc" href="/mailboxes"><span class="h2-ico h2-ico-red" aria-hidden="true"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg></span><strong data-i18n="nav.mailboxes">Mailboxes</strong><span data-i18n="home.v2.mb.desc">A real street address, with packages from every carrier.</span></a>
+      <a class="h2-svc" href="/business-services"><span class="h2-ico h2-ico-navy" aria-hidden="true"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/><path d="M8 14l2 2 4-4"/></svg></span><strong data-i18n="home.v2.notary.n">Notary &amp; office</strong><span data-i18n="home.v2.notary.b">Notary, fingerprinting, copies, fax, scanning and shredding.</span></a>
+    </div>
+  </section>
+
+  <!-- 4. Featured print shop (the full catalog is the print bar and /printing) -->
+  <section class="h2-section" aria-labelledby="h2-print">
+    <div class="h2-head">
       <div>
-        <h2 class="side-title" data-i18n="nav.petership">PeterShip</h2>
-        <nav class="side-box ps-links" aria-label="PeterShip">
-          <a href="/ship" data-i18n="home.cta">Ship a package</a>
-          <a href="/track" data-i18n="home.ps.track">Track a package</a>
-          <a href="/account" data-i18n="home.ps.account">Your account</a>
-          <a href="/petership#sellers" data-i18n="home.ps.sellers">For online sellers</a>
-        </nav>
+        <p class="h2-kicker" data-i18n="home.v2.print">Print shop</p>
+        <h2 id="h2-print" data-i18n="home.v2.print.h">Custom printing, made for your business</h2>
       </div>
-      <div>
-        <h2 class="side-title" id="hours" data-i18n="home.hours">Hours and directions</h2>
-        <div class="side-box"><StoreInfo /></div>
+      <a class="h2-more" href={ALL_PRINTING.href}><span data-i18n={ALL_PRINTING.key}>{ALL_PRINTING.label}</span> →</a>
+    </div>
+    <ul class="h2-print">
+      {featured.map((c) => (
+        <li>
+          <a class="h2-card" href={c.href}>
+            <span class="h2-card-art" style={`background:${TINTS[c.id] ?? '#f4f1ea'}`}><PrintArt art={c.art} /></span>
+            <span class="h2-card-text">
+              <strong data-i18n={c.key}>{c.label}</strong>
+              {c.from != null
+                ? <span class="h2-price"><span data-i18n="cat.from">From</span> {money(c.from)}</span>
+                : <span class="h2-price h2-quote" data-i18n="home.v2.quote">Get a quote</span>}
+            </span>
+          </a>
+        </li>
+      ))}
+    </ul>
+  </section>
+
+  <!-- 5. Mailboxes: physical vs virtual -->
+  <section class="h2-section" aria-labelledby="h2-mb">
+    <h2 id="h2-mb" data-i18n="home.v2.mb.h">Two kinds of mailbox, one street address</h2>
+    <div class="h2-mbs">
+      <div class="h2-mb">
+        <p class="h2-kicker" data-i18n="home.v2.mb.p.k">Physical mailbox</p>
+        <h3 data-i18n="home.v2.mb.p.h">Your own box and key, here in Monroe</h3>
+        <p data-i18n="mbx.p.b">A physical mailbox is your own box on our wall, with packages held for you at the counter and pickup seven days a week.</p>
+        {smallBox && <p class="h2-mb-price"><span data-i18n="shop.from">From</span> <strong>{money(smallBox.price6)}</strong> <span data-i18n="mbx.p.term">for 6 months</span></p>}
+        <a class="h2-pill h2-pill-red" href="/mailbox" data-i18n="nav.mb.physical">Rent a physical mailbox</a>
       </div>
-      <div>
-        <h2 class="side-title" data-i18n="home.findus">Find us</h2>
-        <div class="side-box">
-          <iframe title={`Map to ${store.name}`} width="100%" height="220" style="border:0;display:block" loading="lazy" referrerpolicy="no-referrer-when-downgrade"
-            src={`https://www.google.com/maps?q=${encodeURIComponent(store.address)}&output=embed`}></iframe>
-        </div>
+      <div class="h2-mb h2-mb-navy">
+        <p class="h2-kicker" data-i18n="nav.mb.virtual">Virtual mailbox</p>
+        <h3 data-i18n="mbx.v.h">Not in Monroe every week? Get your mail on your phone.</h3>
+        <p data-i18n="mbx.v.b">The same street address, but you see every letter online the day it arrives, and ask us to open and scan it, forward it or shred it from anywhere.</p>
+        <p class="h2-mb-price" data-i18n="home.v2.mb.v.plans">Plans on Anytime Mailbox</p>
+        <a class="h2-pill h2-pill-white" href="/mailboxes/virtual" data-i18n="home.v2.signup">Sign up online</a>
       </div>
-    </aside>
-  </div>
+    </div>
+  </section>
+
+  <!-- 6. How shipping works (online or in the store, by the owners' switch) -->
+  <section class="h2-section" aria-labelledby="h2-how">
+    <h2 id="h2-how" data-i18n="home.v2.how.h">How shipping works</h2>
+    <ol class="h2-steps">
+      {online ? <>
+        <li><b>1</b><span data-i18n="home.ps.s1">Type the address and the box size</span></li>
+        <li><b>2</b><span data-i18n="home.ps.s2">Pick the carrier and the price you like</span></li>
+        <li><b>3</b><span data-i18n="home.ps.s3">Print at home, or show the QR code at the counter</span></li>
+      </> : <>
+        <li><b>1</b><span data-i18n="home.store.s1">Bring your package, or we box it for you</span></li>
+        <li><b>2</b><span data-i18n="home.store.s2">We compare every carrier for the best price</span></li>
+        <li><b>3</b><span data-i18n="home.store.s3">We print the label and you get tracking</span></li>
+      </>}
+    </ol>
+  </section>
+
+  <!-- 7. Visit us -->
+  <section class="h2-section h2-visit" id="hours" aria-label="Visit us">
+    <VisitUs heading="Visit us" id="h2-visit" />
+    <iframe title={`Map to ${store.name}`} loading="lazy" referrerpolicy="no-referrer-when-downgrade"
+      src={`https://www.google.com/maps?q=${encodeURIComponent(`${store.name}, ${store.address}`)}&output=embed`}></iframe>
+  </section>
 </Base>
