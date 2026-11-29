@@ -31,8 +31,8 @@ Which exact garment ("blank") each clothing section of the print shop sells, so 
 | Performance | A4 N3142 (DTF) | 37 | $16.43 | n/a | $29.99 ($12.10) | $36.99 ($18.88) | **$36.99** |
 | Performance | Sport-Tek ST350 PosiCharge (DTF) | 25 | $16.49 | n/a | $29.99 ($12.04) | $36.99 ($18.82) | **$36.99** |
 | Performance | C2 Sport 5100 (DTF) | 23 | $17.37 | n/a | $31.99 ($13.10) | $38.99 ($19.87) | **$38.99** |
-| Performance | Under Armour men's | 4 | $25.25 | n/a | $45.99 ($18.77) | $55.99 ($28.44) | **$45.99** (premium, 40%) |
-| Performance | Under Armour women's | 4 | $25.25 | n/a | $45.99 ($18.77) | $55.99 ($28.44) | **$45.99** (premium, 40%) |
+| Athletic fit (cotton blend) | Under Armour 1383264 men's, 60% cotton / 40% polyester, raglan sleeves, UA logo on the sleeve | 4 | $25.25 | n/a | $45.99 ($18.77) | $55.99 ($28.44) | **$45.99** (premium, 40%) |
+| Athletic fit (cotton blend) | Under Armour 1383284 women's | 4 | $25.25 | n/a | $45.99 ($18.77) | $55.99 ($28.44) | **$45.99** (premium, 40%) |
 | Performance | Nike NKBQ5231 (DTF) | 9 | $30.39 | n/a | $54.99 ($22.34) | $66.99 ($33.95) | **$54.99** (premium, 40%) |
 | Heavyweight | Lane Seven LS16005 (260 g/m²) (DTF) | 17 | $23.05 | n/a | $41.99 ($17.10) | $50.99 ($25.81) | **$41.99** (premium, 40%) |
 | Organic | Stanley/Stella Creator | 42 | $22.99 | n/a | $41.99 ($17.16) | $50.99 ($25.87) | **$41.99** (premium, 40%) |
@@ -105,7 +105,7 @@ Which exact garment ("blank") each clothing section of the print shop sells, so 
 | Kids performance | Sport-Tek YST350 youth (DTF) | 29 | $16.35 | n/a | $29.99 ($12.18) | $36.99 ($18.96) | **$36.99** |
 | Kids | Gildan 8000B DryBlend youth (DTF) | 28 | $9.29 | n/a | $17.99 ($7.63) | $20.99 ($10.53) | **$20.99** |
 
-**DTF:** blanks marked (DTF) are printed with a heat-pressed film instead of ink in the fabric, because polyester performance fabric doesn't take DTG ink; the editor and order must send them as DTF. Their 2XL add-on wasn't read. Confirm on Gelato's product page that the Under Armour tees are moisture-wicking before listing them under Performance. Port & Company PC54's 2XL price was read in a color, so its 2XL add-on may be lower in white.
+**DTF:** blanks marked (DTF) are printed with a heat-pressed film instead of ink in the fabric, because polyester performance fabric doesn't take DTG ink; the editor and order must send them as DTF. Their 2XL add-on wasn't read. The Under Armour tees are 60% cotton / 40% polyester with an athletic cut (Gelato's page, checked by Peter Nov 29 2026), not moisture-wicking, so they are listed as "Athletic fit", not Performance. Port & Company PC54's 2XL price was read in a color, so its 2XL add-on may be lower in white.
 
 ## Sections with no good US-made blank
 
@@ -117,4 +117,4 @@ Which exact garment ("blank") each clothing section of the print shop sells, so 
 
 1. ✅ Full lineup, not one blank per section (Peter, Nov 29 2026). Drop any blank you don't want.
 2. ✅ Margin (Peter, Nov 29 2026): **50% on everyday blanks, 40% on premium**, where premium means Gelato's cost is $20 or more. The "Shop price" column applies it.
-3. Add a crewneck sweatshirt section? Rename crop tops to cropped hoodies?
+3. ✅ Add a crewneck sweatshirt section (Peter, Nov 29 2026). ✅ Crop tops become "Cropped hoodies"; its price is still open (Peter asked whether $61.99 is too high).
