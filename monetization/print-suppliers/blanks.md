@@ -31,8 +31,8 @@ Which exact garment ("blank") each clothing section of the print shop sells, so 
 | Performance | A4 N3142 (DTF) | 37 | $16.43 | n/a | $27.99 ($11.56) | $32.99 ($16.56) |
 | Performance | Sport-Tek ST350 PosiCharge (DTF) | 25 | $16.49 | n/a | $27.99 ($11.50) | $32.99 ($16.50) |
 | Performance | C2 Sport 5100 (DTF) | 23 | $17.37 | n/a | $28.99 ($11.62) | $34.99 ($17.62) |
-| Athletic | Under Armour men's | 4 | $25.25 | n/a | $42.99 ($17.74) | $50.99 ($25.74) |
-| Athletic | Under Armour women's | 4 | $25.25 | n/a | $42.99 ($17.74) | $50.99 ($25.74) |
+| Performance | Under Armour men's | 4 | $25.25 | n/a | $42.99 ($17.74) | $50.99 ($25.74) |
+| Performance | Under Armour women's | 4 | $25.25 | n/a | $42.99 ($17.74) | $50.99 ($25.74) |
 | Performance | Nike NKBQ5231 (DTF) | 9 | $30.39 | n/a | $50.99 ($20.60) | $60.99 ($30.60) |
 | Heavyweight | Lane Seven LS16005 (260 g/m²) (DTF) | 17 | $23.05 | n/a | $38.99 ($15.94) | $46.99 ($23.94) |
 | Organic | Stanley/Stella Creator | 42 | $22.99 | n/a | $38.99 ($16.00) | $45.99 ($23.00) |
