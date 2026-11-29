@@ -19,6 +19,7 @@ Until step 7, the site runs only on your own computer (`npm run dev` in `site/`)
 
 - [ ] Domain name chosen. Check GP Brands' franchise rules first: they may limit domains that use "Goin' Postal".
 - [ ] Who gets a staff login, and what role each person has (counter, manager or owner).
+- [ ] **Sales tax on online orders** (cards, prints, clothing). Simplest start: charge Louisiana state + Ouachita Parish/Monroe sales tax when the order ships to, or is picked up in, Louisiana. Confirm the setup and the registration with the store's accountant before taking online orders.
 
 ## 3. Accounts to create (free unless noted)
 
