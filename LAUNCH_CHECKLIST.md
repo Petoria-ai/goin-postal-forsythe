@@ -34,6 +34,7 @@ Until step 7, the site runs only on your own computer (`npm run dev` in `site/`)
 - [ ] Connect the GitHub repo `Petoria-ai/goin-postal-forsythe`, branch `peter`, root directory `site`, build command `npm run build`.
 - [ ] Create the KV namespace `ORDERS` and the D1 database `goin-postal`; paste both ids into `site/wrangler.jsonc` where it says `REPLACE_WITH_...`.
 - [ ] Run `npm run db:remote` once to create the database tables.
+- [ ] **Bring over the customers already typed in on the laptop** (see "Moving the laptop's customers" below), so nobody is re-entered one by one.
 - [ ] Settings for the build: `PUBLIC_SITE_URL=https://<your domain>`. This turns the site from pre-launch (hidden from Google) to live. In `wrangler.jsonc`, set `SITE_URL` to the same address.
 - [ ] Secrets (`npx wrangler secret put <NAME>`), with **new** PINs, never 1234:
   - [ ] `OWNER_PIN` and `COUNTER_PIN`
@@ -70,6 +71,25 @@ Until step 7, the site runs only on your own computer (`npm run dev` in `site/`)
 - [ ] **Bing Webmaster Tools**: the same (`PUBLIC_BING_SITE_VERIFICATION`). Bing's index also feeds Copilot and some AI search tools.
 - [ ] **Bing Places** and **Apple Business Connect** listings with the same name, address, phone and hours. Add each listing's link to `profiles` in `site/src/data/store.ts`.
 - [ ] Ask your next few happy customers for a Google review (the Google review link is in `profiles.googleReview` in `store.ts`).
+
+## Moving the laptop's customers
+
+Peter has entered a good number of real mailbox customers on the **laptop's** local copy of the site (Nov 2026). That data lives only on the laptop, in `site/.wrangler/`. It never goes to GitHub, and the PC has none of it.
+
+**Until launch, on the laptop:**
+- [ ] Never delete the `site/.wrangler` folder, and don't run anything that resets the local database (`npm run db:local` is safe: it only adds missing tables).
+- [ ] Keep a backup: copy the whole `site/.wrangler` folder to a USB stick or another safe place now and then. It holds customers' IDs, so not a shared or public folder, and never into the repo.
+- [ ] Keep entering mailbox customers **on the laptop only**, not the PC, so all of them are in one place.
+
+**On launch day, on the laptop, after `npm run db:remote`** (Claude checks the exact commands at the time, as Cloudflare's tools change):
+- [ ] Customer records (the D1 database): export only the data, saved **outside** the repo folder, then load it into the live database:
+  ```
+  npx wrangler d1 export goin-postal --local --no-schema --output $HOME\laptop-customers.sql
+  npx wrangler d1 execute goin-postal --remote --file $HOME\laptop-customers.sql
+  ```
+- [ ] Uploaded files (ID photos, Form 1583s and mail photos) are kept separately, in the local KV store (`ORDERS`, keys starting `mbdoc:` and the mail photos). Claude writes a small script to copy them to the live KV.
+- [ ] Remove any test records first (made-up customers, test orders), or the export carries them over.
+- [ ] Check on the live site that the customers, boxes and their documents are all there, then delete `laptop-customers.sql`.
 
 ## Later, not needed to launch
 
