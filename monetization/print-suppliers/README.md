@@ -146,6 +146,8 @@ flowchart TD
 
 - ✅ 2026-11-25 16:39 CST: **Gelato print orders in test mode** (to-do P23): `/print` for customers (t-shirts, posters, flyers with presets, a live preview, a sharpness check and Stripe checkout) and Counter → Customers → **Print orders** for staff (artwork, approve and send, status, cancel; the owner's Gelato key and the real-orders switch). Gelato runs in pretend mode until a key is saved, then drafts until real orders are switched on.
 
+**Which clothing blanks to sell:** [`blanks.md`](blanks.md) lists one US-made Gelato blank per clothing section, with cost and 40% and 50% margin prices (Nov 29 2026), for Peter and Rin to approve.
+
 ## What to build, in order
 
 1. **Now, no code:** trade accounts and sample kits from all five; a price sheet for the same 6 to 8 items from each (below).
