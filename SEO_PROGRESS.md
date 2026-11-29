@@ -16,18 +16,19 @@ to do. Update it at the end of every milestone.
 |---|---|---|
 | Priority 1: essentials before launch | ✅ Done and validated, Nov 28 2026 | "SEO milestone 1" on branch `seo/priority-1` |
 | Priority 1 revisions: owner decisions applied | ✅ Done and validated, Nov 28 2026 | "SEO milestone 1b" on branch `seo/priority-1` |
-| Rebuilt on Peter's `peter` branch (newest code) | ✅ Done and validated, Nov 28 2026 | branch `seo/peter` (supersedes `seo/priority-1`) |
+| Rebuilt on Peter's `peter` branch (newest code) | ✅ Done and validated, Nov 28 2026 | built on `seo/peter`, merged into `peter` on Nov 29 2026 (`b958737`) |
 | Priority 2: growth and visibility | ⏸ Waiting for owner go-ahead (part of the code is already written, see below) | n/a |
 | Priority 3: future scalability | ⏸ Waiting for owner go-ahead (part of the code is already written, see below) | n/a |
 
-Nothing has been deployed. The work is on branch `seo/priority-1`, not on `main`.
+Nothing has been deployed. The work is on `peter` in Petoria-ai, Peter's main branch.
 
 ## Repository setup (read this first)
 
 - **`Petoria-ai/goin-postal-forsythe` is Peter's main repository.** All work goes there, and only there. **`peter` is his working branch**, the newest code: the Gelato print shop, the print catalog bar, the new menus and the account dropdown, ahead of anything else. `wbp318/goin-postal-forsythe` is William's original; read it only, never push to it, and never base work on its `main`.
-- **The SEO work lives on `seo/peter`**, made from `peter` at `001c4d5` (Nov 28 2026) with only the SEO changes added. Peter merges `seo/peter` into `peter` when he is happy. The older `seo/priority-1` branch was built on William's `main` and is **obsolete**; it can be deleted once `seo/peter` is merged.
+- **`peter` is the one branch to work on.** The SEO work was built on `seo/peter` (from `peter` at `001c4d5`) and fast-forwarded into `peter` on Nov 29 2026 at `b958737`. `seo/peter` and the older `seo/priority-1` (built on William's `main`) are **obsolete**: never base work on them; Peter can delete them on GitHub.
+- Peter switches between a PC and a laptop. Every session, on any machine: `git switch peter`, `git pull` before starting, commit and `git push` when done. A new Claude session commits straight to `peter` (or a short branch merged back the same day), never to a long-lived side branch.
 - How it was rebuilt: SEO-only files were copied in, and SEO edits to shared files were laid onto Peter's versions with a three-way apply. Every line of Peter's that changed was listed and checked (only intended replacements, see the milestone notes). Peter's stylesheet is byte-for-byte his, with the SEO styles appended.
-- Before new work, fetch `peter` again; if it has moved, merge it into `seo/peter` first.
+- Before new work, fetch `peter` again (`git fetch origin +refs/heads/peter:refs/remotes/origin/peter` in a cloud clone, which may only track `main`).
 - **Lesson:** when resolving conflict markers with a script, match `=======` only as a **whole line**. Peter's CSS has decorative comment lines made of `=`, and an unanchored pattern split one of them; this was caught by the build and fixed.
 
 ### How the SEO layer fits Peter's pages
@@ -225,7 +226,7 @@ There is **no Cloudflare account yet**; the site has only been run locally. The 
 5. [ ] In Cloudflare, turn on **Always Use HTTPS**. Under AI Crawl Control / Bot settings, make sure OAI-SearchBot, Claude-SearchBot, PerplexityBot, ChatGPT-User, Claude-User and Perplexity-User are not blocked (new zones may block AI crawlers by default, and Bot Fight Mode can too), and that Cloudflare's managed robots.txt does not replace the site's own.
 6. [ ] Replace the Formspree placeholder `formEndpoint` in `store.ts`; until then the contact form does not send (this was already the case before).
 7. [ ] After going live: Google Search Console and Bing Webmaster Tools (verify, then submit `/sitemap.xml`); Bing Places and Apple Business Connect; put each verified profile URL in `profiles` in `store.ts`.
-8. [ ] Merge `seo/priority-1` into `main` after review. CI runs the tests and `npm run seo:check`.
+8. [x] Merged into `peter` (Nov 29 2026). CI runs the tests and `npm run seo:check`.
 
 ### Environment variables (all optional; blank means the feature is off)
 
