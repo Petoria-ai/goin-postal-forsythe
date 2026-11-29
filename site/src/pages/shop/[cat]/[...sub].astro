@@ -3,7 +3,11 @@ export const prerender = false;
 import Base from '../../../layouts/Base.astro';
 import PrintArt from '../../../components/PrintArt.astro';
 import { store } from '../../../data/store';
-import { catById, lowest, onlineProduct, sectionFrom, type Section } from '../../../data/printCatalog';
+import { catById, onlineProduct, type Section } from '../../../data/printCatalog';
+import { fromPrice, type Product } from '../../../lib/printProducts';
+import { env } from '../../../lib/env';
+import { printMarkupMap } from '../../../shipping/store';
+import { effectiveAddons } from '../../../lib/addons';
 // A print shop category or section (Peter, Nov 25 2026), like Gelato's catalog: /shop/womens or /shop/womens/t-shirts.
 // At the top, the path back (Print shop › Women's › T-shirts) and a strip of the category's sections to browse ("if
 // they click t shirt in womens.. it'll still give them the different options like a slide show at the top just incase
@@ -15,7 +19,13 @@ if (Astro.params.sub && !sec) return Astro.redirect(cat.href);
 const shown: Section[] = sec ? [sec] : cat.sections;
 // The products to show: each online product once, with the section it's in (for its picture).
 const seen = new Set<string>();
-const products = shown.flatMap((s) => s.products.filter((id) => onlineProduct(id) && !seen.has(id) && seen.add(id)).map((id) => ({ id, s, from: lowest(id)! })));
+// Prices use the owners' saved markups (Counter → Margins) and the sales tax rate, like the checkout.
+const priceOpts = { markups: await printMarkupMap(env).catch(() => ({})), taxPercent: (await effectiveAddons(env)).sales_tax.percent };
+const products = shown.flatMap((s) => s.products.filter((id) => onlineProduct(id) && !seen.has(id) && seen.add(id)).map((id) => { const p = onlineProduct(id) as Product; return { id, s, p, from: fromPrice(p, priceOpts) }; }));
+const sectionFrom = (x: Section) => { const v = [...x.products.map((id) => onlineProduct(id)).filter((p): p is Product => !!p).map((p) => fromPrice(p, priceOpts)), x.link?.from ?? null].filter((n): n is number => n != null); return v.length ? Math.min(...v) : null; };
+// Style filter buttons (Heavyweight, Oversized, Performance, ...) when a page has more than one style, like Gelato's.
+const styleKey = (st: string) => `style.${st.toLowerCase().replace(/[^a-z]/g, '')}`;
+const styles = [...new Set(products.map((x) => x.p.style).filter((v): v is string => !!v))];
 const links = shown.filter((s) => s.link).map((s) => ({ ...s.link!, s }));
 const prodName: Record<string, [string, string]> = { tshirt: ['prod.tshirt', 'Unisex t-shirt'], poster: ['prod.poster', 'Poster'], flyer: ['prod.flyer', 'Flyers'] };
 const money = (n: number) => `$${n.toFixed(2)}`;
@@ -50,13 +60,26 @@ const title = sec ? `${sec.label} · ${cat.label}` : cat.label;
   </section>
 
   <section class="shop-products">
-    {(products.length > 0 || links.length > 0) && <div class="pcat-grid">
-      {products.map((p) => (
-        <a class="pcat-card" href={`/print?product=${p.id}`}>
-          <div class={`pcat-pic pcat-${p.s.art}`}><PrintArt art={p.s.art} /></div>
+    {styles.length > 1 && (
+      <div class="shop-styles" role="group" aria-label="Filter by style">
+        <button type="button" class="shop-style on" data-style="" data-i18n="style.all">All</button>
+        {styles.map((st) => <button type="button" class="shop-style" data-style={st} data-i18n={styleKey(st)}>{st}</button>)}
+      </div>
+    )}
+    {(products.length > 0 || links.length > 0) && <div class="pcat-grid" id="shopGrid">
+      {products.map((x) => (
+        <a class="pcat-card" href={`/print?product=${x.id}`} data-style={x.p.style ?? ''}>
+          <div class={`pcat-pic pcat-${x.s.art}`}><PrintArt art={x.s.art} /></div>
           <div class="pcat-body">
-            <h3 class="pcat-name" data-i18n={prodName[p.id]?.[0]}>{prodName[p.id]?.[1] ?? p.id}</h3>
-            <p class="pcat-price"><span data-i18n="cat.from">From</span> {money(p.from)}</p>
+            {x.p.style && <p class="pcat-style" data-i18n={styleKey(x.p.style)}>{x.p.style}</p>}
+            {prodName[x.id] ? <h3 class="pcat-name" data-i18n={prodName[x.id][0]}>{prodName[x.id][1]}</h3> : <h3 class="pcat-name">{x.p.name}</h3>}
+            {x.p.colors && x.p.colors.length > 1 && (
+              <p class="pcat-swatches" aria-label={`${x.p.colors.length} colors`}>
+                {x.p.colors.slice(0, 8).map((c) => <span style={`background:${c.hex}`} title={c.name}></span>)}
+                {x.p.colors.length > 8 && <em>+{x.p.colors.length - 8}</em>}
+              </p>
+            )}
+            <p class="pcat-price"><span data-i18n="cat.from">From</span> {money(x.from)}</p>
             <span class="btn small shop-go" data-i18n="sec.design">Design it</span>
           </div>
         </a>
@@ -95,5 +118,10 @@ const title = sec ? `${sec.label} · ${cat.label}` : cat.label;
     const strip = document.getElementById('shopStrip')!;
     document.querySelectorAll<HTMLButtonElement>('.shop-arrow').forEach((b) => b.addEventListener('click', () => strip.scrollBy({ left: Number(b.dataset.dir) * strip.clientWidth * 0.8, behavior: 'smooth' })));
     strip.querySelector<HTMLElement>('.shop-tile.on')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+    // Style filter: show only the cards of the picked style.
+    document.querySelectorAll<HTMLButtonElement>('.shop-style').forEach((b) => b.addEventListener('click', () => {
+      document.querySelectorAll('.shop-style').forEach((x) => x.classList.toggle('on', x === b));
+      document.querySelectorAll<HTMLElement>('#shopGrid .pcat-card[data-style]').forEach((c) => { c.hidden = !!b.dataset.style && c.dataset.style !== b.dataset.style; });
+    }));
   </script>
 </Base>

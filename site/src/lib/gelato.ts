@@ -32,7 +32,7 @@ export async function gelatoBody(env: Env, o: PrintOrder, mode: 'draft' | 'live'
   if (!product.gelato_uid) throw new Error(`"${product.name}" has no Gelato product code yet (gelato_uid in src/data/printProducts.json).`);
   const files = await Promise.all(o.art.map(async (a) => ({ type: product.kind === 'flat' ? 'default' : a.file, url: await artUrl(env, a.id) })));
   const items = product.kind === 'apparel'
-    ? Object.entries(o.picks.sizes ?? {}).map(([size, qty], i) => ({ itemReferenceId: `${o.id}-${i + 1}`, productUid: gelatoUid(product, size, o.picks.color), files, quantity: qty }))
+    ? Object.entries(o.picks.sizes ?? {}).map(([size, qty], i) => ({ itemReferenceId: `${o.id}-${i + 1}`, productUid: gelatoUid(product, size, o.picks.color, o.picks.spots), files, quantity: qty }))
     : [{ itemReferenceId: `${o.id}-1`, productUid: gelatoUid(product, String(o.picks.size)), files, quantity: o.quantity }];
   const a = o.address;
   return {

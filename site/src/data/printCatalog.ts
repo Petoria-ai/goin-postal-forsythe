@@ -6,19 +6,24 @@
 // Each category has sections (T-shirts, Hoodies, ...). A section lists the products that are online (ids from
 // src/data/printProducts.json, or a link such as business cards); a section with none yet shows "ask for a price".
 // Pictures are drawings (components/PrintArt.astro) until real photos arrive. To add a section or a product, edit here.
-import print from './printProducts.json';
+import { PRINT, fromPrice, type Product } from '../lib/printProducts';
 import { PRICES } from '../lib/cards';
 
 export type Section = { id: string; key: string; label: string; art: string; products: string[]; link?: { href: string; key: string; label: string; from: number }; group?: { key: string; label: string } };
 export type CatGroup = { id: string; key: string; label: string; art: string; href: string; from: number | null; sections: Section[]; bulk?: boolean };
 
-const product = (id: string) => (print.products as any[]).find((p) => p.id === id && p.active);
-/** The lowest price of a product that's online (one shirt, or the cheapest poster or flyer bundle). */
+const product = (id: string) => PRINT.products.find((p) => p.id === id && p.active) ?? null;
+/** The lowest price of a product that's online (one shirt, or the cheapest poster or flyer bundle), with the default
+ *  markups; pages that read the owners' saved markups re-price on load (see /api/print-orders, action prices). */
 export function lowest(id: string): number | null {
-  const p = product(id); if (!p) return null;
-  if (p.kind === 'apparel') return p.price;
-  return Math.min(...p.sizes.flatMap((s: any) => Object.values(s.prices) as number[]));
+  const p = product(id); return p ? fromPrice(p) : null;
 }
+/** The Gelato clothing in a section of the product file (`section`), for the given cuts, cheapest first. */
+const lineup = (section: string, cuts: string[], only?: (p: Product) => boolean) => PRINT.products
+  .filter((p) => p.active && p.section === section && cuts.includes(p.cut ?? '') && (!only || only(p)))
+  .sort((a, b) => fromPrice(a) - fromPrice(b)).map((p) => p.id);
+const isCropped = (p: Product) => /_gsc_cropped_/.test(p.gelato_uid);
+const isZip = (p: Product) => /_gsc_zip_/.test(p.gelato_uid);
 export const onlineProduct = product;
 const cardsFrom = Math.min(...Object.values(PRICES));
 const S = (id: string, key: string, label: string, art: string, products: string[] = [], link?: Section['link']): Section => ({ id, key, label, art, products, link });
@@ -28,17 +33,22 @@ const G = (key: string, label: string, sections: Section[]) => sections.map((s) 
 
 const RAW: Omit<CatGroup, 'href' | 'from'>[] = [
   { id: 'womens', key: 'cat.womens', label: "Women's", art: 'womens', bulk: true, sections: [
-    S('t-shirts', 'sec.tshirts', 'T-shirts', 'womens', ['tshirt']), S('hoodies', 'sec.hoodies', 'Hoodies', 'hoodie'),
-    S('long-sleeve', 'sec.longsleeve', 'Long sleeve', 'longsleeve'), S('tank-tops', 'sec.tanks', 'Tank tops', 'tank'), S('crop-tops', 'sec.crop', 'Crop tops', 'crop'),
+    S('t-shirts', 'sec.tshirts', 'T-shirts', 'womens', lineup('tees', ['womens', 'unisex'])), S('hoodies', 'sec.hoodies', 'Hoodies', 'hoodie', lineup('hoodies', ['womens', 'unisex'], (p) => !isCropped(p))),
+    S('sweatshirts', 'sec.sweatshirts', 'Crewneck sweatshirts', 'longsleeve', lineup('sweatshirts', ['womens', 'unisex'])),
+    S('long-sleeve', 'sec.longsleeve', 'Long sleeve', 'longsleeve', lineup('longsleeve', ['womens', 'unisex'])), S('tank-tops', 'sec.tanks', 'Tank tops', 'tank', lineup('tanks', ['womens', 'unisex'])),
+    // No US-made cropped T-shirt exists in Gelato's catalog (Nov 29 2026), so the section sells cropped hoodies (Peter).
+    S('crop-tops', 'sec.croppedhoodies', 'Cropped hoodies', 'crop', lineup('hoodies', ['womens'], isCropped)),
   ] },
   { id: 'mens', key: 'cat.mens', label: "Men's", art: 'mens', bulk: true, sections: [
-    S('t-shirts', 'sec.tshirts', 'T-shirts', 'tee', ['tshirt']), S('hoodies', 'sec.hoodies', 'Hoodies', 'mens'),
-    S('long-sleeve', 'sec.longsleeve', 'Long sleeve', 'longsleeve'), S('polos', 'sec.polos', 'Polo shirts', 'polo'), S('tank-tops', 'sec.tanks', 'Tank tops', 'tank'),
+    S('t-shirts', 'sec.tshirts', 'T-shirts', 'tee', lineup('tees', ['mens', 'unisex'])), S('hoodies', 'sec.hoodies', 'Hoodies', 'mens', lineup('hoodies', ['mens', 'unisex'], (p) => !isCropped(p))),
+    S('sweatshirts', 'sec.sweatshirts', 'Crewneck sweatshirts', 'longsleeve', lineup('sweatshirts', ['mens', 'unisex'])),
+    S('long-sleeve', 'sec.longsleeve', 'Long sleeve', 'longsleeve', lineup('longsleeve', ['mens', 'unisex'])), S('polos', 'sec.polos', 'Polo shirts', 'polo', lineup('polos', ['mens', 'unisex'])), S('tank-tops', 'sec.tanks', 'Tank tops', 'tank', lineup('tanks', ['mens', 'unisex'])),
   ] },
   // Kids & Baby, Home & Living and Drinkware follow Gelato's own dropdowns (Peter's screenshots, Nov 25 2026).
   { id: 'kids', key: 'cat.kids', label: 'Kids & Baby', art: 'kids', bulk: true, sections: [
-    ...G('grp.kids', 'Kids, 2 to 14', [S('kids-tees', 'sec.kidstees', "Kids' t-shirts", 'kidstee'), S('kids-hoodies', 'sec.kidshoodies', "Kids' hoodies", 'hoodie'),
-      S('kids-long-sleeve', 'sec.longsleeve', 'Long sleeve', 'longsleeve'), S('kids-caps', 'sec.caps', 'Caps', 'hats')]),
+    ...G('grp.kids', 'Kids, 2 to 14', [S('kids-tees', 'sec.kidstees', "Kids' t-shirts", 'kidstee', lineup('kids', ['kids'], (p) => !/_gca_hoodie_/.test(p.gelato_uid) && p.sku !== '5400b')),
+      S('kids-hoodies', 'sec.kidshoodies', "Kids' hoodies", 'hoodie', lineup('kids', ['kids'], (p) => /_gca_hoodie_/.test(p.gelato_uid))),
+      S('kids-long-sleeve', 'sec.longsleeve', 'Long sleeve', 'longsleeve', lineup('kids', ['kids'], (p) => p.sku === '5400b')), S('kids-caps', 'sec.caps', 'Caps', 'hats')]),
     ...G('grp.baby', 'Baby, 0 to 24 months', [S('bodysuits', 'sec.bodysuits', 'Bodysuits', 'kids'), S('rompers', 'sec.rompers', 'Rompers', 'romper')]),
     ...G('grp.alsokids', 'Also for kids', [S('kids-aprons', 'sec.aprons', 'Aprons', 'apron'), S('kids-lunch-boxes', 'sec.lunchboxes', 'Lunch boxes', 'lunchbox')]),
   ] },

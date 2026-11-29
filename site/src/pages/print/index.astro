@@ -113,12 +113,16 @@ const want = Astro.url.searchParams.get('product') ?? '';
         product.colors.forEach((c: any, i: number) => {
           const l = document.createElement('label'); l.className = 'po-swatch'; l.title = c.name;
           l.innerHTML = `<input type="radio" name="color" value="${c.id}" ${i === 0 ? 'checked' : ''} /><span style="background:${c.hex}"></span>`;
-          l.append(c.name); sw.appendChild(l);
+          // Many colors (up to 76 on some shirts): swatches only, the picked color's name below them.
+          if (product.colors.length <= 6) l.append(c.name); else l.classList.add('po-swatch-small');
+          sw.appendChild(l);
         });
+        if (product.colors.length > 6) { const n = document.createElement('p'); n.className = 'muted small'; n.id = 'poColorName'; sw.appendChild(n); }
+        const note = document.createElement('p'); note.className = 'muted small'; note.textContent = t('prod.colornote'); sw.appendChild(note);
         const sz = $('poSizes'); sz.innerHTML = '';
         for (const s of product.sizes) {
           const l = document.createElement('label'); l.innerHTML = `<span></span> <input type="number" min="0" max="${cat.max_quantity_online}" value="0" inputmode="numeric" data-size="${s.id}" />`;
-          l.querySelector('span')!.textContent = s.big ? `${s.name} (+${usd(product.big_size_extra)})` : s.name; sz.appendChild(l);
+          l.querySelector('span')!.textContent = s.big && product.big_size_extra ? `${s.name} (+${usd(product.big_size_extra)})` : s.name; sz.appendChild(l);
         }
         $('poBackExtra').textContent = product.extra_spot ? tf('po.extra', { amount: usd(product.extra_spot) }) : '';
         $('poMax').textContent = tf('po.max', { n: cat.max_quantity_online });
@@ -223,6 +227,7 @@ const want = Astro.url.searchParams.get('product') ?? '';
       $('poArtFront').hidden = product.kind === 'apparel' && (document.querySelector('input[name=frontspot]:checked') as HTMLInputElement).value === 'none';
       $('poAddr').hidden = (document.querySelector('input[name=shipto]:checked') as HTMLInputElement).value !== 'home';
       if (msg.classList.contains('err')) { msg.textContent = ''; msg.className = ''; } // an old warning goes once anything changes
+      const cn = document.getElementById('poColorName'); if (cn) cn.textContent = product.colors?.find((c: any) => c.id === picks().color)?.name ?? '';
       preview(); checks();
       clearTimeout(quoteTimer); quoteTimer = window.setTimeout(quote, 250);
     }
@@ -260,8 +265,10 @@ const want = Astro.url.searchParams.get('product') ?? '';
     (async () => {
       const r = await post({ action: 'catalog' }); cat = r.j;
       const tabs = $('poTabs'); const want = tabs.dataset.want;
-      product = cat.products.find((p: any) => p.id === want) ?? cat.products[0];
-      for (const p of cat.products) {
+      product = cat.products.find((p: any) => p.id === want) ?? cat.products.find((p: any) => p.id === 'gildan-5000') ?? cat.products[0];
+      // Tabs: the shirt picked in the shop, plus posters and flyers (the whole clothing lineup lives on the shop pages).
+      const tabbed = cat.products.filter((p: any) => p.kind === 'flat' || p.id === product.id);
+      for (const p of tabbed) {
         const b = document.createElement('button'); b.type = 'button'; b.className = `vm-tab${p.id === product.id ? ' on' : ''}`; b.textContent = p.name; b.setAttribute('role', 'tab');
         b.addEventListener('click', () => { product = p; imgs.front = imgs.back = null; ($('poFileFront') as HTMLInputElement).value = ''; ($('poFileBack') as HTMLInputElement).value = ''; tabs.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); history.replaceState(null, '', `?product=${p.id}`); paintProduct(); });
         tabs.appendChild(b);

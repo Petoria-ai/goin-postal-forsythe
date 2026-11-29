@@ -1562,3 +1562,14 @@ main .svc-cards a { color: var(--ink); text-decoration: none; }
 .svc-cards strong { font-family: var(--fw-display); font-weight: 900; font-size: 1.08rem; color: var(--navy); }
 .svc-cards span { font-size: .93rem; line-height: 1.45; color: var(--muted); }
 .svc-cards-logos img { height: 30px; width: auto; max-width: 110px; object-fit: contain; object-position: left center; margin-bottom: 6px; }
+
+/* Print shop clothing lineup (Nov 29 2026): style tag, color swatches and the style filter on shop pages. */
+.pcat-style { margin: 0; font-size: .72rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #6b7280; }
+.pcat-swatches { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin: .15rem 0 .35rem; }
+.pcat-swatches span { width: 14px; height: 14px; border-radius: 50%; border: 1px solid rgba(0,0,0,.18); display: inline-block; }
+.pcat-swatches em { font-style: normal; font-size: .78rem; color: #6b7280; margin-left: 2px; }
+.shop-styles { display: flex; flex-wrap: wrap; gap: .5rem; margin: 0 0 1.1rem; }
+.shop-style { border: 1px solid #cbd5e1; background: #fff; color: #1d1f24; border-radius: 999px; padding: .4rem .9rem; font: inherit; font-size: .9rem; cursor: pointer; }
+.shop-style.on { background: #0f1d3a; border-color: #0f1d3a; color: #fff; }
+.pcat-card[hidden] { display: none; }
+.po-swatch.po-swatch-small { font-size: 0; gap: 0; }

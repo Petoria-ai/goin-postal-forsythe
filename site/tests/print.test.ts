@@ -29,16 +29,32 @@ const jpeg = (w: number, h: number) => {
 
 describe('presets and prices', () => {
   it('prices shirts by size and spots, and refuses anything not offered', () => {
-    const t = productById('tshirt')!;
+    // The clothing lineup (Nov 29 2026): Gelato's cost + markup, card fee built in. Gildan 5000 costs $9.59, a back
+    // print $6.00 more and 2XL $1.60 more; 50% margin (everyday) with Monroe's 10.99% sales tax.
+    const t = productById('gildan-5000')!;
+    expect(productById('tshirt')).toBeNull(); // the generic shirt is off; orders use an exact blank
     const p = priceItem(t, { color: 'black', spots: ['front', 'back'], sizes: { m: 2, '2xl': 1 } });
     expect(p.quantity).toBe(3);
-    expect(p.lines.map((l) => [l.qty, l.unit])).toEqual([[2, 30.99], [1, 33.99]]); // 24.99 + 6 back; 2XL +3
-    expect(p.subtotal).toBe(95.97);
-    expect(() => priceItem(t, { color: 'purple', spots: ['front'], sizes: { m: 1 } })).toThrow(/color/);
+    expect(p.lines.map((l) => [l.qty, l.unit])).toEqual([[2, 34.99], [1, 37.99]]); // cost 15.59, and 17.19 in 2XL
+    expect(p.subtotal).toBe(107.97);
+    expect(p.cost).toBeCloseTo(15.59 * 2 + 17.19, 2);
+    expect(priceItem(t, { color: 'black', spots: ['front'], sizes: { m: 1 } }).subtotal).toBe(21.99);
+    expect(() => priceItem(t, { color: 'plaid', spots: ['front'], sizes: { m: 1 } })).toThrow(/color/);
     expect(() => priceItem(t, { color: 'black', spots: ['front', 'chest'], sizes: { m: 1 } })).toThrow(/not both/);
     expect(() => priceItem(t, { color: 'black', spots: ['front'], sizes: { m: 13 } })).toThrow(/quote/);
     expect(filesNeeded(t, ['chest', 'back']).map((f) => f.file)).toEqual(['front', 'back']);
-    expect(gelatoUid(t, 'm', 'black')).toContain('gsi_m_gco_black');
+    // Gelato's code changes with the printed sides (a back print under the front-only code would not print).
+    expect(gelatoUid(t, 'm', 'black')).toBe('apparel_product_gca_t-shirt_gsc_crewneck_gcu_unisex_gqa_heavy-weight_gsi_m_gco_black_gpr_4-0_gildan_5000');
+    expect(gelatoUid(t, 'm', 'black', ['back'])).toContain('_gpr_0-4_');
+    expect(gelatoUid(t, 'm', 'black', ['chest', 'back'])).toContain('_gpr_4-4_');
+    expect(gelatoUid(productById('sport-tek-st350')!, 'm', 'white', ['front'])).toContain('_gpr_4-0-dtf_');
+    // A size and color Gelato doesn't make, and a side a blank can't print, are refused.
+    const missing = t.missing![0].split('|');
+    expect(() => priceItem(t, { color: missing[1], spots: ['front'], sizes: { [missing[0]]: 1 } })).toThrow(/isn't made/);
+    expect(() => priceItem(productById('comfort-colours-c1717')!, { color: 'black', spots: ['front', 'back'], sizes: { m: 1 } })).toThrow(/one side/);
+    // The owners' markup (Counter → Margins) overrides the default; a flat markup adds dollars instead of a percent.
+    expect(priceItem(t, { color: 'black', spots: ['front'], sizes: { m: 1 } }, { markups: { 'gildan-5000': { mode: 'flat', value: 10 } } }).subtotal).toBeGreaterThan(20);
+    expect(productById('bella-and-canvas-7502')!.markup).toEqual({ mode: 'margin', value: 30 }); // cropped hoodie
     expect(productById('embroidered')).toBeNull(); // turned off until its Gelato code is filled in
   });
   it('prices posters and flyers from their table, and rates sharpness', () => {
@@ -67,7 +83,8 @@ describe('ordering, paying, approving, Gelato', () => {
 
   it('anyone sees the catalog and a quote; ordering needs sign-in and sharp, cropped artwork', async () => {
     const cat = await shop({ action: 'catalog' });
-    expect(cat.body.products.map((p: any) => p.id)).toEqual(['tshirt', 'poster', 'flyer']);
+    expect(cat.body.products.map((p: any) => p.id)).toEqual(expect.arrayContaining(['gildan-5000', 'gildan-18500', 'sport-tek-st350', 'poster', 'flyer']));
+    expect(cat.body.products.find((p: any) => p.id === 'gildan-5000').from).toBe(21.99);
     const q = await shop({ action: 'quote', product: 'poster', picks: { size: '300x450-mm-12x18-inch', quantity: 2 } });
     expect(q.body).toMatchObject({ subtotal: 38.99, shipping: 6.99, fee: null }); // no online-fee line on print orders (Peter, Nov 29 2026)
     const base = { action: 'order', product: 'poster', picks: { size: '300x450-mm-12x18-inch', quantity: 2 }, ship_to: 'store' };
@@ -114,7 +131,7 @@ describe('ordering, paying, approving, Gelato', () => {
     expect((await staff({ pin: '1234', action: 'key_save', key: 'gelato-test-key-123456' })).status).toBe(403);
     expect((await staff({ pin: '9999', action: 'key_save', key: 'gelato-test-key-123456' })).body.mode).toBe('draft');
     // A second order, paid, approved: goes to Gelato as a draft.
-    const o2 = await shop({ action: 'order', product: 'tshirt', picks: { color: 'black', spots: ['chest', 'back'], sizes: { m: 1, l: 2 } }, ship_to: 'home', address: { line1: '1 Main St', city: 'Ruston', state: 'la', zip: '71270' }, art: [{ file: 'front', data: png(1650, 2100) }, { file: 'back', data: png(1650, 2100) }] }, cookie);
+    const o2 = await shop({ action: 'order', product: 'gildan-5000', picks: { color: 'black', spots: ['chest', 'back'], sizes: { m: 1, l: 2 } }, ship_to: 'home', address: { line1: '1 Main St', city: 'Ruston', state: 'la', zip: '71270' }, art: [{ file: 'front', data: png(1650, 2100) }, { file: 'back', data: png(1650, 2100) }] }, cookie);
     await mockPaid({ url: new URL(`http://x/?order=${o2.body.order}`), redirect: (to: string) => new Response(null, { status: 302, headers: { location: to } }) } as any);
     const a = await staff({ pin: '1234', action: 'approve', id: o2.body.order });
     expect(a.body.order.gelato).toMatchObject({ order_id: 'gel-123', mode: 'draft' });

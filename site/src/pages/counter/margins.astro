@@ -1,0 +1,143 @@
+---
+export const prerender = false;
+import Base from '../../layouts/Base.astro';
+import StaffNav from '../../components/StaffNav.astro';
+// Staff page: the margin table (Peter, Nov 29 2026: "a margin table built in the admin side for all items thatway i can
+// adjust on the fly ... a column of actual cost/published cost ... a column that allows me to do markups. and in that
+// column i can either add just a flat fee or margin percent"). One row per product: Gelato's cost, the markup (margin
+// percent or flat dollars), the customer's price with the card fee built in, and what the store keeps. The price
+// updates as you type; Save stores it for the whole site (api/print-margins, print_markups table).
+---
+<Base title="Counter · Margins">
+  <section class="hero">
+    <h1 data-i18n="st.mg.h1">Margins</h1>
+    <StaffNav />
+    <p class="lead" data-i18n="st.mg.lead">Gelato's cost for each product, your markup, and the price customers see. Type a margin percent (the share of the price you keep) or a flat dollar amount; the card fee is already built into the price. Save, and the website uses the new price right away.</p>
+  </section>
+
+  <div class="card">
+    <p class="btnrow">
+      <label><span data-i18n="st.pin">Staff PIN</span> <input id="pin" type="password" inputmode="numeric" autocomplete="off" /></label>
+      <button class="btn" id="load" data-i18n="st.show">Show</button>
+    </p>
+    <p id="msg" role="alert"></p>
+  </div>
+
+  <div id="mgMain" class="hidden">
+    <div class="card">
+      <p class="btnrow"><label><span data-i18n="st.mg.find">Find</span> <input id="mgFind" type="search" autocomplete="off" /></label></p>
+      <p class="muted small" id="mgRule"></p>
+      <div class="mg-wrap">
+        <table class="list mg-table">
+          <thead><tr>
+            <th data-i18n="st.mg.th.product">Product</th><th data-i18n="st.mg.th.style">Style</th><th class="n" data-i18n="st.mg.th.cost">Gelato cost</th>
+            <th data-i18n="st.mg.th.markup">Markup</th><th class="n" data-i18n="st.mg.th.price">Customer price</th><th class="n" data-i18n="st.mg.th.keep">You keep</th><th></th>
+          </tr></thead>
+          <tbody id="mgRows"></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="card">
+      <h2 data-i18n="st.mg.flat.h">Posters and flyers</h2>
+      <p class="muted small" data-i18n="st.mg.flat.note">These have a price table per size and quantity. The first quantity of each size is shown here; ask Claude to change them.</p>
+      <table class="list"><thead><tr><th data-i18n="st.mg.th.product">Product</th><th class="n" data-i18n="st.mg.th.cost">Gelato cost</th><th class="n" data-i18n="st.mg.th.price">Customer price</th><th class="n" data-i18n="st.mg.th.keep">You keep</th></tr></thead><tbody id="mgFlat"></tbody></table>
+    </div>
+  </div>
+
+  <style>
+    .mg-wrap { overflow-x: auto; }
+    .mg-table td { vertical-align: middle; }
+    .mg-table .mk { display: flex; gap: .35rem; align-items: center; flex-wrap: wrap; }
+    .mg-table .mk select { width: auto; }
+    .mg-table .mk input { width: 5.5rem; }
+    .mg-table .n { text-align: right; white-space: nowrap; }
+    .mg-table .src { font-size: .8rem; }
+    .mg-table tr.changed { background: color-mix(in srgb, #f2b705 14%, transparent); }
+    .mg-low { color: #b42318; font-weight: 600; }
+  </style>
+
+  <script>
+    import { t, tf } from '../../i18n';
+    import { shopPrice, keepOf, type Markup } from '../../lib/printPricing';
+    const $ = (id: string) => document.getElementById(id)!;
+    const usd = (n: number) => `$${n.toFixed(2)}`;
+    const pin = () => ($('pin') as HTMLInputElement).value;
+    const msg = $('msg');
+    const say = (s: string, err = false) => { msg.className = err ? 'err' : 'ok-msg'; msg.textContent = s; };
+    const call = async (body: object) => { const r = await fetch('/api/print-margins', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pin: pin(), ...body }) }); return { ok: r.ok, j: await r.json().catch(() => ({})) }; };
+    let data: any = null;
+
+    function rowHtml(r: any, canEdit: boolean): HTMLTableRowElement {
+      const tr = document.createElement('tr'); tr.dataset.id = r.id; tr.dataset.find = `${r.name} ${r.style} ${r.section}`.toLowerCase();
+      const name = document.createElement('td'); name.textContent = r.name;
+      const extra = document.createElement('div'); extra.className = 'muted small';
+      extra.textContent = [r.cost_back != null ? `${t('st.mg.back')} +${usd(r.cost_back)}` : '', r.cost_big ? `2XL+ +${usd(r.cost_big)}` : '', r.method === 'dtf' ? 'DTF' : ''].filter(Boolean).join(' · ');
+      name.appendChild(extra);
+      const style = document.createElement('td'); style.textContent = r.style;
+      const cost = document.createElement('td'); cost.className = 'n'; cost.textContent = usd(r.cost);
+      const mk = document.createElement('td');
+      const box = document.createElement('div'); box.className = 'mk';
+      const sel = document.createElement('select'); sel.disabled = !canEdit;
+      for (const [v, k] of [['margin', 'st.mg.margin'], ['flat', 'st.mg.flat']]) { const o = document.createElement('option'); o.value = v; o.textContent = t(k); sel.appendChild(o); }
+      sel.value = r.markup.mode;
+      const inp = document.createElement('input'); inp.type = 'number'; inp.min = '0'; inp.step = r.markup.mode === 'flat' ? '0.5' : '1'; inp.value = String(r.markup.value); inp.disabled = !canEdit; inp.inputMode = 'decimal';
+      const src = document.createElement('span'); src.className = 'muted src';
+      src.textContent = r.source === 'saved' ? tf('st.mg.setby', { name: r.by ?? '' }) : t('st.mg.default');
+      box.append(sel, inp, src); mk.appendChild(box);
+      const price = document.createElement('td'); price.className = 'n';
+      const keep = document.createElement('td'); keep.className = 'n';
+      const act = document.createElement('td');
+      const save = document.createElement('button'); save.type = 'button'; save.className = 'btn small'; save.textContent = t('st.mg.save'); save.hidden = true;
+      const reset = document.createElement('button'); reset.type = 'button'; reset.className = 'btn small kraft'; reset.textContent = t('st.mg.reset'); reset.hidden = !(canEdit && r.source === 'saved');
+      act.append(save, ' ', reset);
+      const paint = () => {
+        const m: Markup = { mode: sel.value as Markup['mode'], value: Number(inp.value) || 0 };
+        const p = shopPrice(r.cost, m, data.tax_percent), k = keepOf(p, r.cost, data.tax_percent);
+        price.textContent = usd(p);
+        keep.textContent = `${usd(k)} (${Math.round((k / p) * 100)}%)`; keep.classList.toggle('mg-low', k < 3);
+        const changed = m.mode !== r.markup.mode || m.value !== Number(r.markup.value);
+        tr.classList.toggle('changed', changed); save.hidden = !(canEdit && changed);
+      };
+      sel.addEventListener('change', () => { inp.step = sel.value === 'flat' ? '0.5' : '1'; paint(); });
+      inp.addEventListener('input', paint);
+      save.addEventListener('click', async () => {
+        save.disabled = true;
+        const r2 = await call({ action: 'save', id: r.id, mode: sel.value, value: Number(inp.value) });
+        save.disabled = false;
+        if (!r2.ok) { say(r2.j.error ?? 'Error', true); return; }
+        say(tf('st.mg.saved', { name: r.name })); await load();
+      });
+      reset.addEventListener('click', async () => {
+        const r2 = await call({ action: 'reset', id: r.id });
+        if (!r2.ok) { say(r2.j.error ?? 'Error', true); return; }
+        say(tf('st.mg.wasreset', { name: r.name })); await load();
+      });
+      tr.append(name, style, cost, mk, price, keep, act); paint();
+      return tr;
+    }
+
+    async function load() {
+      const r = await call({ action: 'list' });
+      if (!r.ok) { say(r.j.error ?? 'Error', true); return; }
+      data = r.j; $('mgMain').classList.remove('hidden');
+      const rule = data.rule;
+      $('mgRule').textContent = tf('st.mg.rule', { everyday: rule.everyday.value, premium: rule.premium.value, from: usd(rule.premium_from_cost), tax: data.tax_percent });
+      const tb = $('mgRows'); tb.innerHTML = '';
+      for (const row of data.rows) tb.appendChild(rowHtml(row, data.can_edit));
+      const fb = $('mgFlat'); fb.innerHTML = '';
+      for (const f of data.flat) {
+        const tr = document.createElement('tr');
+        for (const [v, n] of [[f.name, false], [usd(f.cost), true], [usd(Number(f.price)), true], [usd(f.keep), true]] as const) { const td = document.createElement('td'); if (n) td.className = 'n'; td.textContent = String(v); tr.appendChild(td); }
+        fb.appendChild(tr);
+      }
+      filter();
+      if (!data.can_edit) say(t('st.mg.viewonly'));
+    }
+    function filter() {
+      const q = ($('mgFind') as HTMLInputElement).value.trim().toLowerCase();
+      document.querySelectorAll<HTMLTableRowElement>('#mgRows tr').forEach((tr) => { tr.hidden = !!q && !tr.dataset.find!.includes(q); });
+    }
+    $('load').addEventListener('click', (e) => { e.preventDefault(); say(''); load(); });
+    $('mgFind').addEventListener('input', filter);
+  </script>
+</Base>

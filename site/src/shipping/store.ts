@@ -165,6 +165,7 @@ const mem = {
   virtualProviders: new Map<number, string>(),
   seoRedirects: [] as SeoRedirectRow[],
   specialHours: [] as SpecialHoursRow[],
+  printMarkups: [] as PrintMarkupRow[],
   aiLog: [] as AiVisibilityRow[],
   indexnow: new Map<string, IndexNowRow>(),
   seq: 1,
@@ -172,7 +173,7 @@ const mem = {
 
 // ---- Export (T10) --------------------------------------------------------------------------------
 /** Every table in the schema, in schema order. The allow-list for the export; nothing else can be named. */
-export const EXPORT_TABLES = ['customers', 'shipments', 'tracking_events', 'dropoffs', 'qr_scans', 'retail_rules', 'staff', 'print_queue', 'shipment_contacts', 'notifications', 'quotes', 'addons', 'order_addons', 'audit_log', 'invoices', 'invoice_lines', 'day_closes', 'accounts', 'account_statements', 'shipment_billing', 'notes', 'print_failures', 'api_keys', 'x402_payments', 'return_requests', 'claims', 'pickups', 'shipment_photos', 'customer_addresses', 'customer_tracked', 'marketing_consents', 'customer_logins', 'return_links', 'benchmark_log', 'products', 'stock_moves', 'fulfillment_orders', 'fulfillment_fees', 'site_settings', 'saved_designs', 'mailbox_reservations', 'mailboxes', 'mailbox_renewals', 'mailbox_documents', 'mailbox_items', 'mailbox_settings', 'mailbox_charges', 'mailbox_forwards', 'mailbox_photos', 'mailbox_doc_dates', 'mailbox_names', 'mailbox_keys', 'virtual_mailboxes', 'virtual_mailbox_providers', 'mailbox_pickups', 'seo_redirects', 'special_hours', 'ai_visibility_log', 'indexnow_log'] as const;
+export const EXPORT_TABLES = ['customers', 'shipments', 'tracking_events', 'dropoffs', 'qr_scans', 'retail_rules', 'staff', 'print_queue', 'shipment_contacts', 'notifications', 'quotes', 'addons', 'order_addons', 'audit_log', 'invoices', 'invoice_lines', 'day_closes', 'accounts', 'account_statements', 'shipment_billing', 'notes', 'print_failures', 'api_keys', 'x402_payments', 'return_requests', 'claims', 'pickups', 'shipment_photos', 'customer_addresses', 'customer_tracked', 'marketing_consents', 'customer_logins', 'return_links', 'benchmark_log', 'products', 'stock_moves', 'fulfillment_orders', 'fulfillment_fees', 'site_settings', 'saved_designs', 'mailbox_reservations', 'mailboxes', 'mailbox_renewals', 'mailbox_documents', 'mailbox_items', 'mailbox_settings', 'mailbox_charges', 'mailbox_forwards', 'mailbox_photos', 'mailbox_doc_dates', 'mailbox_names', 'mailbox_keys', 'virtual_mailboxes', 'virtual_mailbox_providers', 'mailbox_pickups', 'seo_redirects', 'special_hours', 'ai_visibility_log', 'indexnow_log', 'print_markups'] as const;
 export type ExportTable = typeof EXPORT_TABLES[number];
 const memTable = (name: ExportTable): unknown[] => {
   switch (name) {
@@ -232,6 +233,7 @@ const memTable = (name: ExportTable): unknown[] => {
     case 'virtual_mailbox_providers': return [...mem.virtualProviders].map(([virtual_id, provider]) => ({ virtual_id, provider }));
     case 'seo_redirects': return mem.seoRedirects;
     case 'special_hours': return mem.specialHours;
+    case 'print_markups': return mem.printMarkups;
     case 'ai_visibility_log': return mem.aiLog;
     case 'indexnow_log': return [...mem.indexnow.values()];
     default: return [];
@@ -2275,6 +2277,35 @@ export async function deleteSeoRedirect(env: Env, id: number): Promise<boolean> 
 export async function countSeoRedirectHit(env: Env, id: number): Promise<void> {
   if (env.DB) { await env.DB.prepare('UPDATE seo_redirects SET hits = hits + 1 WHERE id = ?1').bind(id).run(); return; }
   const r = mem.seoRedirects.find((x) => x.id === id); if (r) r.hits++;
+}
+
+/** The owners' markup per printed product (Counter → Margins); products without a row use their default. */
+export interface PrintMarkupRow { product_id: string; mode: 'margin' | 'flat'; value: number; updated_at: string; by_name: string }
+export async function listPrintMarkups(env: Env): Promise<PrintMarkupRow[]> {
+  if (env.DB) return (await env.DB.prepare('SELECT * FROM print_markups ORDER BY product_id').all<PrintMarkupRow>()).results;
+  return [...mem.printMarkups].sort((a, b) => a.product_id.localeCompare(b.product_id));
+}
+/** The saved markups as a map, for pricing (src/lib/printPricing.ts). An empty map when the table is missing. */
+export async function printMarkupMap(env: Env): Promise<Record<string, { mode: 'margin' | 'flat'; value: number }>> {
+  const rows = await listPrintMarkups(env).catch(() => [] as PrintMarkupRow[]);
+  return Object.fromEntries(rows.map((r) => [r.product_id, { mode: r.mode, value: Number(r.value) }]));
+}
+export async function savePrintMarkup(env: Env, r: { product_id: string; mode: 'margin' | 'flat'; value: number; by_name: string }): Promise<void> {
+  const at = now();
+  if (env.DB) {
+    await env.DB.prepare('INSERT INTO print_markups (product_id, mode, value, updated_at, by_name) VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT(product_id) DO UPDATE SET mode = excluded.mode, value = excluded.value, updated_at = excluded.updated_at, by_name = excluded.by_name')
+      .bind(r.product_id, r.mode, r.value, at, r.by_name).run();
+    return;
+  }
+  const old = mem.printMarkups.find((x) => x.product_id === r.product_id);
+  if (old) Object.assign(old, { mode: r.mode, value: r.value, updated_at: at, by_name: r.by_name }); else mem.printMarkups.push({ ...r, updated_at: at });
+}
+export async function deletePrintMarkup(env: Env, productId: string): Promise<boolean> {
+  if (env.DB) return ((await env.DB.prepare('DELETE FROM print_markups WHERE product_id = ?1').bind(productId).run()).meta?.changes ?? 0) > 0;
+  const i = mem.printMarkups.findIndex((r) => r.product_id === productId);
+  if (i < 0) return false;
+  mem.printMarkups.splice(i, 1);
+  return true;
 }
 
 /** Special hours from a date on (YYYY-MM-DD), soonest first. */

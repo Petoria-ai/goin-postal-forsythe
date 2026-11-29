@@ -34,6 +34,7 @@ export const STAFF_NAV: NavGroup[] = [
     { href: '/counter/close', key: 'st.nav.close', label: 'End of day' },
     { href: '/counter/reports', key: 'st.nav.reports', label: 'Reports' },
     { href: '/counter/rules', key: 'st.nav.prices', label: 'Prices', min: 'manager' },
+    { href: '/counter/margins', key: 'st.nav.margins', label: 'Margins', min: 'manager' },
     { href: '/counter/staff', key: 'st.nav.staff', label: 'Staff', min: 'manager' },
     { href: '/counter/settings', key: 'st.nav.settings', label: 'Settings', min: 'manager' },
     { href: '/counter/export', key: 'st.nav.export', label: 'Export', min: 'manager' },

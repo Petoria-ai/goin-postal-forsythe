@@ -2,6 +2,8 @@
 // Everything comes from src/data/printProducts.json, which the owners edit. Pure functions; tested in
 // tests/print.test.ts. Plan: monetization/print-suppliers/.
 import cfg from '../data/printProducts.json';
+import addons from '../data/addons.json';
+import { shopPrice, markupFor, type Markup, type MarkupRule } from './printPricing';
 
 export type Spot = { id: string; name: string; file: string; w_in: number; h_in: number; box: number[] };
 export type Size = { id: string; name: string; big?: boolean; w_in?: number; h_in?: number; prices?: Record<string, number>; cost?: number };
@@ -9,8 +11,28 @@ export type Product = {
   id: string; name: string; kind: 'apparel' | 'flat'; active: boolean; provider: string; gelato_uid: string;
   price?: number; big_size_extra?: number; extra_spot?: number; cost?: number;
   colors?: { id: string; name: string; hex: string }[]; sizes: Size[]; spots?: Spot[];
+  // The Gelato clothing lineup (Nov 29 2026): priced from cost + markup instead of a fixed price.
+  brand?: string; sku?: string; style?: string; section?: string; cut?: string; method?: 'dtg' | 'dtf';
+  cost_back?: number | null; cost_big?: number; markup?: Markup; missing?: string[];
+  sides?: { back_only: boolean; front_and_back: boolean };
 };
-export const PRINT = cfg as unknown as { shipping: { price: number }; min_dpi: number; good_dpi: number; max_quantity_online: number; products: Product[] };
+export const PRINT = cfg as unknown as { shipping: { price: number }; min_dpi: number; good_dpi: number; max_quantity_online: number; markup_rule: MarkupRule; products: Product[] };
+/** The Monroe sales tax rate the prices are worked out with (the card fee is charged on the taxed total). */
+export const DEFAULT_TAX = (addons as { sales_tax?: { percent?: number } }).sales_tax?.percent ?? 0;
+/** Priced from Gelato's cost and a markup (the clothing lineup), rather than a fixed price in the file. */
+export const isCostPriced = (p: Product) => p.kind === 'apparel' && p.price == null && p.cost != null;
+/** The price options: the owners' saved markups (Counter → Margins) and the sales tax rate. */
+export type PriceOpts = { markups?: Record<string, Markup>; taxPercent?: number };
+/** One shirt's price for a Gelato cost, with the product's markup. */
+export function unitPrice(product: Product, cost: number, o: PriceOpts = {}): number {
+  return shopPrice(cost, markupFor(product, PRINT.markup_rule, o.markups).markup, o.taxPercent ?? DEFAULT_TAX);
+}
+/** The lowest price a product is sold at (one front print, regular size; a flat product's cheapest bundle). */
+export function fromPrice(product: Product, o: PriceOpts = {}): number {
+  if (isCostPriced(product)) return unitPrice(product, product.cost!, o);
+  if (product.kind === 'apparel') return product.price ?? 0;
+  return Math.min(...product.sizes.flatMap((s) => Object.values(s.prices ?? {})));
+}
 export const activeProducts = () => PRINT.products.filter((p) => p.active);
 export const productById = (id: unknown) => PRINT.products.find((p) => p.id === String(id ?? '') && p.active) ?? null;
 const money = (n: number) => Math.round(n * 100) / 100;
@@ -24,13 +46,16 @@ export type Line = { name: string; qty: number; unit: number; amount: number };
 export type Priced = { product: Product; lines: Line[]; subtotal: number; shipping: number; quantity: number; cost: number; picks: Required<Pick<Picks, 'spots'>> & Picks };
 
 /** Checks the picks against the presets and prices them; throws a plain-English message for anything not allowed. */
-export function priceItem(product: Product, picks: Picks): Priced {
+export function priceItem(product: Product, picks: Picks, o: PriceOpts = {}): Priced {
   if (product.kind === 'apparel') {
     const color = product.colors?.find((c) => c.id === picks.color);
     if (!color) throw new Error('Pick a shirt color.');
     const spots = [...new Set((picks.spots ?? []).map(String))].filter((s) => product.spots?.some((x) => x.id === s));
     if (!spots.length) throw new Error('Pick where the design goes.');
     if (spots.includes('front') && spots.includes('chest')) throw new Error('Pick front center or left chest, not both (they print on the same side).');
+    const hasFront = spots.some((s) => s !== 'back'), hasBack = spots.includes('back');
+    if (product.sides && hasBack && !hasFront && !product.sides.back_only) throw new Error('This shirt can\'t be printed on the back only. Add a front design too.');
+    if (product.sides && hasBack && hasFront && !product.sides.front_and_back) throw new Error('This shirt prints on one side only. Pick the front or the back.');
     const sizes: Record<string, number> = {};
     for (const [id, n] of Object.entries(picks.sizes ?? {})) {
       const q = Math.floor(Number(n));
@@ -38,15 +63,24 @@ export function priceItem(product: Product, picks: Picks): Priced {
     }
     const quantity = Object.values(sizes).reduce((a, b) => a + b, 0);
     if (!quantity) throw new Error('Pick at least one size and how many.');
+    for (const id of Object.keys(sizes)) if (product.missing?.includes(`${id}|${color.id}`)) throw new Error(`${color.name} isn't made in size ${product.sizes.find((s) => s.id === id)!.name}. Pick another color or size.`);
     if (quantity > PRINT.max_quantity_online) throw new Error(`For more than ${PRINT.max_quantity_online} shirts, ask us for a quote: bulk orders are printed locally for less.`);
-    const unit = money((product.price ?? 0) + (spots.length - 1) * (product.extra_spot ?? 0));
+    let cost = 0;
     const lines: Line[] = Object.entries(sizes).map(([id, qty]) => {
       const sz = product.sizes.find((s) => s.id === id)!;
-      const u = money(unit + (sz.big ? product.big_size_extra ?? 0 : 0));
+      if (isCostPriced(product)) {
+        // Gelato's cost for this line (a second side and big sizes cost more), then the markup on top.
+        const c = money(product.cost! + (hasFront && hasBack ? product.cost_back ?? 0 : 0) + (sz.big ? product.cost_big ?? 0 : 0));
+        cost += c * qty;
+        const u = unitPrice(product, c, o);
+        return { name: `${product.name}, ${color.name}, ${sz.name}`, qty, unit: u, amount: money(u * qty) };
+      }
+      cost += (product.cost ?? 0) * qty;
+      const u = money((product.price ?? 0) + (spots.length - 1) * (product.extra_spot ?? 0) + (sz.big ? product.big_size_extra ?? 0 : 0));
       return { name: `${product.name}, ${color.name}, ${sz.name}`, qty, unit: u, amount: money(u * qty) };
     });
     const subtotal = money(lines.reduce((a, l) => a + l.amount, 0));
-    return { product, lines, subtotal, shipping: PRINT.shipping.price, quantity, cost: money((product.cost ?? 0) * quantity), picks: { color: color.id, spots, sizes } };
+    return { product, lines, subtotal, shipping: PRINT.shipping.price, quantity, cost: money(cost), picks: { color: color.id, spots, sizes } };
   }
   const size = product.sizes.find((s) => s.id === picks.size);
   if (!size) throw new Error('Pick a size.');
@@ -57,9 +91,15 @@ export function priceItem(product: Product, picks: Picks): Priced {
   return { product, lines, subtotal: total, shipping: PRINT.shipping.price, quantity, cost: money((size.cost ?? 0) * quantity), picks: { size: size.id, quantity, spots: ['front'] } };
 }
 
-/** Gelato's product code for one item (one size and color of a shirt, or the flat product). */
-export function gelatoUid(product: Product, sizeId: string, colorId?: string): string {
-  return product.gelato_uid.replace('{size}', sizeId).replace('{color}', colorId ?? '');
+/**
+ * Gelato's product code for one item (one size and color of a shirt, or the flat product). Gelato has a separate code
+ * for front only (4-0), back only (0-4) and both sides (4-4), with -dtf for film-printed blanks; a back print sent
+ * under the front-only code would not print.
+ */
+export function gelatoUid(product: Product, sizeId: string, colorId?: string, spots: string[] = ['front']): string {
+  const f = spots.some((s) => s !== 'back'), b = spots.includes('back');
+  const print = (f && b ? '4-4' : b ? '0-4' : '4-0') + (product.method === 'dtf' ? '-dtf' : '');
+  return product.gelato_uid.replace('{size}', sizeId).replace('{color}', colorId ?? '').replace('{print}', print);
 }
 
 /** The print areas that need artwork: one file per printed side (front center and left chest share the front). */

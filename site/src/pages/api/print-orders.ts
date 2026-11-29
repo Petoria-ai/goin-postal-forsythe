@@ -3,9 +3,9 @@ import type { APIRoute } from 'astro';
 import { env } from '../../lib/env';
 import { json } from '../../lib/validate';
 import { readSession } from '../../lib/session';
-import { getCustomer } from '../../shipping/store';
+import { getCustomer, printMarkupMap } from '../../shipping/store';
 import { effectiveAddons, onlineFee, salesTax } from '../../lib/addons';
-import { activeProducts, productById, priceItem, filesNeeded, sharpness, PRINT } from '../../lib/printProducts';
+import { activeProducts, productById, priceItem, filesNeeded, sharpness, fromPrice, isCostPriced, unitPrice, PRINT, type Product } from '../../lib/printProducts';
 import { newPrintId, savePrintOrder, indexPrintOrder, getPrintOrder, listPrintOrders, readArt, saveArt, type PrintOrder } from '../../lib/printOrders';
 import { createPrintCheckout } from '../../lib/stripe';
 import { store } from '../../data/store';
@@ -19,8 +19,9 @@ const clean = (v: unknown, max: number) => String(v ?? '').trim().replace(/\s+/g
 async function quote(b: any) {
   const product = productById(b.product);
   if (!product) throw new Error('Pick a product.');
-  const priced = priceItem(product, b.picks ?? {});
   const cfg = await effectiveAddons(env);
+  // Clothing is priced from Gelato's cost and the owners' markup (Counter → Margins), card fee built in.
+  const priced = priceItem(product, b.picks ?? {}, { markups: await printMarkupMap(env), taxPercent: cfg.sales_tax.percent });
   const tax = salesTax(cfg, priced.subtotal + priced.shipping);
   // No online-fee line on print orders (Peter, Nov 29 2026: "i dont want customers to feel they are paying for other
   // stuff"): the card fee is built into each product's price instead (monetization/print-suppliers/blanks.md).
@@ -32,8 +33,17 @@ async function quote(b: any) {
 export const POST: APIRoute = async ({ request }) => {
   try {
     const b: any = await request.json().catch(() => ({}));
+    if (b.action === 'prices') {
+      // Each product's "from" price with the owners' saved markups: pages built ahead of time re-price on load.
+      const markups = await printMarkupMap(env); const taxPercent = (await effectiveAddons(env)).sales_tax.percent;
+      return json({ from: Object.fromEntries(activeProducts().map((p) => [p.id, fromPrice(p, { markups, taxPercent })])) });
+    }
     if (b.action === 'catalog') {
-      return json({ products: activeProducts(), shipping: PRINT.shipping.price, min_dpi: PRINT.min_dpi, good_dpi: PRINT.good_dpi, max_quantity_online: PRINT.max_quantity_online, store: { name: store.name, address: store.address } });
+      const markups = await printMarkupMap(env); const taxPercent = (await effectiveAddons(env)).sales_tax.percent;
+      // Clothing priced from cost: the page shows the extra for 2XL and up and for a second side as price differences.
+      const o = { markups, taxPercent };
+      const extras = (p: Product) => isCostPriced(p) ? { big_size_extra: p.cost_big ? +(unitPrice(p, p.cost! + p.cost_big, o) - unitPrice(p, p.cost!, o)).toFixed(2) : 0, extra_spot: p.cost_back != null ? +(unitPrice(p, p.cost! + p.cost_back, o) - unitPrice(p, p.cost!, o)).toFixed(2) : 0 } : {};
+      return json({ products: activeProducts().map((p) => ({ ...p, ...extras(p), from: fromPrice(p, o) })), shipping: PRINT.shipping.price, min_dpi: PRINT.min_dpi, good_dpi: PRINT.good_dpi, max_quantity_online: PRINT.max_quantity_online, store: { name: store.name, address: store.address } });
     }
     if (b.action === 'quote') {
       const q = await quote(b);

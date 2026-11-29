@@ -836,3 +836,14 @@ CREATE TABLE IF NOT EXISTS indexnow_log (
   submitted_at TEXT NOT NULL,
   removed INTEGER NOT NULL DEFAULT 0
 );
+
+-- The owners' markup per printed product (Peter, Nov 29 2026), set on Counter → Margins: a true margin percent or a
+-- flat dollar amount on top of Gelato's cost. A product with no row uses its default (src/data/printProducts.json,
+-- markup_rule: 50% everyday, 40% premium). Prices are worked out in src/lib/printPricing.ts.
+CREATE TABLE IF NOT EXISTS print_markups (
+  product_id TEXT PRIMARY KEY,         -- id in printProducts.json, e.g. gildan-18500
+  mode TEXT NOT NULL,                  -- margin | flat
+  value REAL NOT NULL,                 -- percent for margin, dollars for flat
+  updated_at TEXT NOT NULL,
+  by_name TEXT NOT NULL
+);
