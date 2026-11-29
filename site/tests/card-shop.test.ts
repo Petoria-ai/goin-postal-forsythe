@@ -25,4 +25,11 @@ describe('card shop', () => {
     expect(d.front.elements).toHaveLength(1);
     expect(d.front.elements[0]).toMatchObject({ type: 'image', w: CARD_W, h: CARD_H });
   });
+  it('a card preview has no online-fee line; the card fee is in the price (Peter, Nov 29 2026)', async () => {
+    const { POST } = await import('../src/pages/api/cards');
+    const r = await (POST as any)({ request: new Request('http://x/api/cards', { method: 'POST', body: JSON.stringify({ action: 'preview', quantity: 100 }) }) });
+    const j = await r.json();
+    expect(j.lines.map((l: any) => l.key)).not.toContain('done.fee');
+    expect(j.lines[0].amount).toBe(PRICES[100]);
+  });
 });

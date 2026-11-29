@@ -43,7 +43,7 @@ describe('presets and prices', () => {
   });
   it('prices posters and flyers from their table, and rates sharpness', () => {
     const f = productById('flyer')!;
-    expect(priceItem(f, { size: 'us-letter', quantity: 100 }).subtotal).toBe(49.99);
+    expect(priceItem(f, { size: 'us-letter', quantity: 100 }).subtotal).toBe(51.99);
     expect(() => priceItem(f, { size: 'us-letter', quantity: 77 })).toThrow(/quantities/);
     expect(sharpness({ w: 1800, h: 2700 }, { w: 12, h: 18 })).toEqual({ dpi: 150, level: 'good' });
     expect(sharpness({ w: 1300, h: 1950 }, { w: 12, h: 18 }).level).toBe('ok');
@@ -69,7 +69,7 @@ describe('ordering, paying, approving, Gelato', () => {
     const cat = await shop({ action: 'catalog' });
     expect(cat.body.products.map((p: any) => p.id)).toEqual(['tshirt', 'poster', 'flyer']);
     const q = await shop({ action: 'quote', product: 'poster', picks: { size: '300x450-mm-12x18-inch', quantity: 2 } });
-    expect(q.body).toMatchObject({ subtotal: 36.99, shipping: 6.99, fee: null }); // no online-fee line on print orders (Peter, Nov 29 2026)
+    expect(q.body).toMatchObject({ subtotal: 38.99, shipping: 6.99, fee: null }); // no online-fee line on print orders (Peter, Nov 29 2026)
     const base = { action: 'order', product: 'poster', picks: { size: '300x450-mm-12x18-inch', quantity: 2 }, ship_to: 'store' };
     expect((await shop({ ...base, art: [{ file: 'default', data: png(1800, 2700) }] })).status).toBe(401);
     expect((await shop({ ...base, art: [{ file: 'default', data: png(600, 900) }] }, cookie)).body.error).toMatch(/too small/);
@@ -79,7 +79,7 @@ describe('ordering, paying, approving, Gelato', () => {
     id = ok.body.order;
     const o = await getPrintOrder(env as any, id);
     expect(o).toMatchObject({ status: 'awaiting_payment', ship_to: 'store', address: { city: 'Monroe', state: 'LA' } });
-    expect(o!.total).toBeCloseTo(36.99 + 6.99 + (o!.tax?.amount ?? 0) + (o!.fee?.amount ?? 0), 2);
+    expect(o!.total).toBeCloseTo(38.99 + 6.99 + (o!.tax?.amount ?? 0) + (o!.fee?.amount ?? 0), 2);
   });
 
   it('paying makes it wait for staff; staff approve and it goes to the pretend Gelato', async () => {

@@ -55,9 +55,9 @@
       "provider": "gelato",
       "gelato_uid": "flat_product_pf_{size}_pt_200-gsm-80lb-uncoated_cl_4-0_ver",
       "sizes": [
-        { "id": "300x450-mm-12x18-inch", "name": "12 × 18 in", "w_in": 12, "h_in": 18, "prices": { "1": 19.99, "2": 36.99, "5": 84.99 }, "cost": 8.0 },
-        { "id": "450x600-mm-18x24-inch", "name": "18 × 24 in", "w_in": 18, "h_in": 24, "prices": { "1": 29.99, "2": 54.99, "5": 124.99 }, "cost": 12.0 },
-        { "id": "600x900-mm-24x36-inch", "name": "24 × 36 in", "w_in": 24, "h_in": 36, "prices": { "1": 39.99, "2": 74.99, "5": 169.99 }, "cost": 17.0 }
+        { "id": "300x450-mm-12x18-inch", "name": "12 × 18 in", "w_in": 12, "h_in": 18, "prices": { "1": 20.99, "2": 38.99, "5": 88.99 }, "cost": 8.0 },
+        { "id": "450x600-mm-18x24-inch", "name": "18 × 24 in", "w_in": 18, "h_in": 24, "prices": { "1": 31.99, "2": 57.99, "5": 129.99 }, "cost": 12.0 },
+        { "id": "600x900-mm-24x36-inch", "name": "24 × 36 in", "w_in": 24, "h_in": 36, "prices": { "1": 41.99, "2": 77.99, "5": 175.99 }, "cost": 17.0 }
       ]
     },
     {
@@ -68,8 +68,8 @@
       "provider": "gelato",
       "gelato_uid": "flat_product_pf_{size}_pt_170-gsm-65lb-coated-silk_cl_4-0_ver",
       "sizes": [
-        { "id": "us-letter", "name": "8.5 × 11 in", "w_in": 8.5, "h_in": 11, "prices": { "25": 24.99, "50": 34.99, "100": 49.99, "250": 89.99 }, "cost": 0.3 },
-        { "id": "us-half-letter", "name": "5.5 × 8.5 in", "w_in": 5.5, "h_in": 8.5, "prices": { "25": 19.99, "50": 27.99, "100": 39.99, "250": 69.99 }, "cost": 0.2 }
+        { "id": "us-letter", "name": "8.5 × 11 in", "w_in": 8.5, "h_in": 11, "prices": { "25": 26.99, "50": 36.99, "100": 51.99, "250": 93.99 }, "cost": 0.3 },
+        { "id": "us-half-letter", "name": "5.5 × 8.5 in", "w_in": 5.5, "h_in": 8.5, "prices": { "25": 20.99, "50": 29.99, "100": 41.99, "250": 72.99 }, "cost": 0.2 }
       ]
     }
   ]

@@ -24,7 +24,7 @@ export const POST: APIRoute = async ({ request }) => {
     const priced = priceCards(quantity, b.options);
     const cfg = await effectiveAddons(env);
     if (b.action === 'preview') {
-      const tax = salesTax(cfg, priced.subtotal), fee = onlineFee(cfg, priced.subtotal);
+      const tax = salesTax(cfg, priced.subtotal), fee = undefined as ReturnType<typeof onlineFee>; // no online-fee line; the card fee is in PRICES (Peter, Nov 29 2026)
       const lines = [
         { key: 'cards.unit', label: `${quantity} cards`, amount: priced.price, qty: quantity },
         ...priced.options.map((o) => ({ key: `cards.opt.${o.code}`, label: o.name, amount: o.price })),
@@ -57,7 +57,7 @@ export const POST: APIRoute = async ({ request }) => {
       price: priced.price,
       options: priced.options,
       tax: salesTax(cfg, priced.subtotal),
-      fee: onlineFee(cfg, priced.subtotal),
+      fee: undefined, // no online-fee line; the card fee is in PRICES (Peter, Nov 29 2026)
       design: sanitizeDesign(b.design),
       notes: String(b.notes ?? '').slice(0, 600),
     };

@@ -293,8 +293,9 @@ export function sanitizeDesign(v: any): Design {
 }
 
 export const QUANTITIES = [100, 250, 500, 1000];
-// Shop prices. TODO owners: confirm per-quantity pricing (issue 9).
-export const PRICES: Record<number, number> = { 100: 24.99, 250: 39.99, 500: 59.99, 1000: 89.99 };
+// Shop prices, with the card fee built in (Peter, Nov 29 2026: no online-fee line; was 24.99/39.99/59.99/89.99 plus 3.5%).
+// TODO owners: confirm per-quantity pricing (issue 9).
+export const PRICES: Record<number, number> = { 100: 26.99, 250: 41.99, 500: 62.99, 1000: 93.99 };
 
 // ---- upsells: stock, finish, rounded corners, rush ---------------------------------
 // Priced per order, not per card, and always computed here on the server from the picks the
