@@ -22,7 +22,9 @@ async function quote(b: any) {
   const priced = priceItem(product, b.picks ?? {});
   const cfg = await effectiveAddons(env);
   const tax = salesTax(cfg, priced.subtotal + priced.shipping);
-  const fee = onlineFee(cfg, priced.subtotal);
+  // No online-fee line on print orders (Peter, Nov 29 2026: "i dont want customers to feel they are paying for other
+  // stuff"): the card fee is built into each product's price instead (monetization/print-suppliers/blanks.md).
+  const fee = undefined as ReturnType<typeof onlineFee>;
   const total = money(priced.subtotal + priced.shipping + (tax?.amount ?? 0) + (fee?.amount ?? 0));
   return { product, priced, tax, fee, total };
 }

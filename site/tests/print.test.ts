@@ -69,7 +69,7 @@ describe('ordering, paying, approving, Gelato', () => {
     const cat = await shop({ action: 'catalog' });
     expect(cat.body.products.map((p: any) => p.id)).toEqual(['tshirt', 'poster', 'flyer']);
     const q = await shop({ action: 'quote', product: 'poster', picks: { size: '300x450-mm-12x18-inch', quantity: 2 } });
-    expect(q.body).toMatchObject({ subtotal: 36.99, shipping: 6.99 });
+    expect(q.body).toMatchObject({ subtotal: 36.99, shipping: 6.99, fee: null }); // no online-fee line on print orders (Peter, Nov 29 2026)
     const base = { action: 'order', product: 'poster', picks: { size: '300x450-mm-12x18-inch', quantity: 2 }, ship_to: 'store' };
     expect((await shop({ ...base, art: [{ file: 'default', data: png(1800, 2700) }] })).status).toBe(401);
     expect((await shop({ ...base, art: [{ file: 'default', data: png(600, 900) }] }, cookie)).body.error).toMatch(/too small/);
