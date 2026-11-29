@@ -135,8 +135,13 @@ describe('ordering, paying, approving, Gelato', () => {
     await mockPaid({ url: new URL(`http://x/?order=${o2.body.order}`), redirect: (to: string) => new Response(null, { status: 302, headers: { location: to } }) } as any);
     const a = await staff({ pin: '1234', action: 'approve', id: o2.body.order });
     expect(a.body.order.gelato).toMatchObject({ order_id: 'gel-123', mode: 'draft' });
-    const body = JSON.parse(sent[0].init.body);
-    expect(sent[0].init.headers['X-API-KEY']).toBe('gelato-test-key-123456');
+    // Before ordering, the site asked Gelato's Quote API for shipping to this address (a chest + back print: 4-4).
+    const quoted = sent.find((x) => String(x.u).endsWith('/v4/orders:quote'));
+    expect(JSON.parse(quoted.init.body)).toMatchObject({ recipient: { city: 'Ruston', state: 'LA', postCode: '71270', country: 'US' } });
+    expect(JSON.parse(quoted.init.body).products[0].productUid).toContain('_gpr_4-4_');
+    const placed = sent.find((x) => String(x.u).endsWith('/v4/orders'));
+    const body = JSON.parse(placed.init.body);
+    expect(placed.init.headers['X-API-KEY']).toBe('gelato-test-key-123456');
     expect(body).toMatchObject({ orderType: 'draft', orderReferenceId: o2.body.order, currency: 'USD', shippingAddress: { city: 'Ruston', state: 'LA', postCode: '71270', country: 'US' } });
     expect(body.items.map((i: any) => [i.quantity, i.productUid.includes('gsi_m_gco_black')])).toEqual([[1, true], [2, false]]);
     expect(body.items[0].files.map((f: any) => f.type)).toEqual(['front', 'back']);

@@ -8,7 +8,7 @@
 // the server wins). Gelato sends the key as "X-API-KEY". Their API docs: https://dashboard.gelato.com/docs/
 // Addresses and fields follow Gelato's Order API v4; check them against Gelato's docs when the key arrives.
 import { serviceKey } from './serviceKeys';
-import { productById, gelatoUid, type Product } from './printProducts';
+import { productById, gelatoUid, PRINT, type Product, type Picks } from './printProducts';
 import { artUrl, type PrintOrder } from './printOrders';
 import { store } from '../data/store';
 
@@ -61,6 +61,60 @@ export async function sendToGelato(env: Env, o: PrintOrder, f: typeof fetch = fe
   if (res.status === 401 || res.status === 403) return { ok: false, error: 'Gelato refused the key. Check it on Counter → Print orders.', status: res.status };
   if (!res.ok || !j?.id) return { ok: false, error: String(j?.message ?? j?.error ?? `Gelato answered ${res.status}`).slice(0, 300), status: res.status };
   return { ok: true, order_id: String(j.id), mode };
+}
+
+// ---- Shipping at cost (Peter, Nov 29 2026: "i rather do a gelato live quote"). Gelato's Quote API prices an order's
+// shipping to an address before it's placed (https://dashboard.gelato.com/docs/orders/v4/quote/). The customer pays
+// exactly that, to their address or to the store for pickup; the flat price in printProducts.json is the fallback
+// when there's no key yet, the address isn't finished, or Gelato doesn't answer. Answers are kept 10 minutes, so
+// typing in the order form doesn't call Gelato on every key.
+export const GELATO_QUOTE = 'https://order.gelatoapis.com/v4/orders:quote';
+export type ShipTo = { line1: string; line2?: string; city: string; state: string; zip: string };
+export type ShippingQuote = { price: number; source: 'gelato' | 'flat'; days: [number, number] | null };
+const shipCache = new Map<string, { q: ShippingQuote; at: number }>();
+const SHIP_TTL = 10 * 60 * 1000;
+export const addressDone = (a: Partial<ShipTo> | null | undefined): a is ShipTo => !!a && !!a.line1 && !!a.city && /^[A-Z]{2}$/.test(String(a.state ?? '')) && /^\d{5}(-\d{4})?$/.test(String(a.zip ?? ''));
+
+/** The cheapest standard shipping across Gelato's quotes (an order printed in two places has two quotes). */
+export function cheapestShipping(j: any): ShippingQuote | null {
+  const quotes: any[] = Array.isArray(j?.quotes) ? j.quotes : [];
+  if (!quotes.length) return null;
+  let total = 0; let lo = 0; let hi = 0;
+  for (const q of quotes) {
+    const ms: any[] = (q?.shipmentMethods ?? []).filter((m: any) => Number.isFinite(Number(m?.price)) && !['express', 'pallet', 'pick_up'].includes(String(m?.type)));
+    if (!ms.length) return null;
+    const m = ms.reduce((a, b) => (Number(b.price) < Number(a.price) ? b : a));
+    total += Number(m.price); lo = Math.max(lo, Number(m.minDeliveryDays) || 0); hi = Math.max(hi, Number(m.maxDeliveryDays) || 0);
+  }
+  return { price: Math.round(total * 100) / 100, source: 'gelato', days: hi ? [lo, hi] : null };
+}
+
+/** What shipping costs for these picks to this address: Gelato's live quote, or the flat price. */
+export async function gelatoShipping(env: Env, product: Product, picks: Picks, to: ShipTo | null, f: typeof fetch = fetch): Promise<ShippingQuote> {
+  const flat: ShippingQuote = { price: PRINT.shipping.price, source: 'flat', days: null };
+  if (!to || (await gelatoMode(env)) === 'pretend') return flat;
+  const items = product.kind === 'apparel'
+    ? Object.entries(picks.sizes ?? {}).map(([size, qty], i) => ({ itemReferenceId: `q-${i + 1}`, productUid: gelatoUid(product, size, picks.color, picks.spots), quantity: qty }))
+    : [{ itemReferenceId: 'q-1', productUid: gelatoUid(product, String(picks.size)), quantity: Number(picks.quantity) || 1 }];
+  const key = JSON.stringify([items.map((i) => [i.productUid, i.quantity]), to.zip, to.state]);
+  const hit = shipCache.get(key);
+  if (hit && Date.now() - hit.at < SHIP_TTL) return hit.q;
+  const apiKey = await serviceKey(env, 'gelato');
+  if (!apiKey) return flat;
+  const body = {
+    orderReferenceId: `quote-${Date.now()}`, customerReferenceId: 'website', currency: 'USD', allowMultipleQuotes: false,
+    recipient: { country: 'US', firstName: 'Customer', lastName: '-', addressLine1: to.line1, addressLine2: to.line2 || undefined, city: to.city, state: to.state, postCode: to.zip, email: store.email },
+    products: items,
+  };
+  try {
+    const res = await f(GELATO_QUOTE, { method: 'POST', headers: { 'X-API-KEY': apiKey, 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(body) });
+    const q = res.ok ? cheapestShipping(await res.json().catch(() => null)) : null;
+    const out = q ?? flat;
+    shipCache.set(key, { q: out, at: Date.now() });
+    return out;
+  } catch {
+    return flat;
+  }
 }
 
 /** Finds the first value for any of these keys anywhere in Gelato's answer (tracking sits on items or shipments). */

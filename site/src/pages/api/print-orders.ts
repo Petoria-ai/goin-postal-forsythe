@@ -8,6 +8,7 @@ import { effectiveAddons, onlineFee, salesTax } from '../../lib/addons';
 import { activeProducts, productById, priceItem, filesNeeded, sharpness, fromPrice, isCostPriced, unitPrice, PRINT, type Product } from '../../lib/printProducts';
 import { newPrintId, savePrintOrder, indexPrintOrder, getPrintOrder, listPrintOrders, readArt, saveArt, type PrintOrder } from '../../lib/printOrders';
 import { createPrintCheckout } from '../../lib/stripe';
+import { gelatoShipping, addressDone, type ShipTo } from '../../lib/gelato';
 import { store } from '../../data/store';
 
 // Printed products made to order by Gelato, the customer side (Peter, Nov 25 2026; /api/print is the label print queue, not this). Anyone: catalog (the presets),
@@ -16,18 +17,29 @@ import { store } from '../../data/store';
 const money = (n: number) => Math.round(n * 100) / 100;
 const clean = (v: unknown, max: number) => String(v ?? '').trim().replace(/\s+/g, ' ').slice(0, max);
 
+/** Where it ships: the store (pickup) or the customer's address, cleaned; null while a home address isn't finished. */
+function shipTo(b: any): ShipTo | null {
+  const o = store.origin;
+  if (b.ship_to !== 'home') return { line1: o.line_1, line2: o.line_2 || undefined, city: o.city, state: o.state, zip: o.postal_code };
+  const a = { line1: clean(b.address?.line1, 80), line2: clean(b.address?.line2, 80) || undefined, city: clean(b.address?.city, 40), state: clean(b.address?.state, 2).toUpperCase(), zip: clean(b.address?.zip, 10) };
+  return addressDone(a) ? a : null;
+}
+
 async function quote(b: any) {
   const product = productById(b.product);
   if (!product) throw new Error('Pick a product.');
   const cfg = await effectiveAddons(env);
   // Clothing is priced from Gelato's cost and the owners' markup (Counter → Margins), card fee built in.
   const priced = priceItem(product, b.picks ?? {}, { markups: await printMarkupMap(env), taxPercent: cfg.sales_tax.percent });
+  // Shipping at Gelato's own price for this address (the flat price until there's a key or a full address).
+  const ship = await gelatoShipping(env, product, priced.picks, shipTo(b));
+  priced.shipping = ship.price;
   const tax = salesTax(cfg, priced.subtotal + priced.shipping);
   // No online-fee line on print orders (Peter, Nov 29 2026: "i dont want customers to feel they are paying for other
   // stuff"): the card fee is built into each product's price instead (monetization/print-suppliers/blanks.md).
   const fee = undefined as ReturnType<typeof onlineFee>;
   const total = money(priced.subtotal + priced.shipping + (tax?.amount ?? 0) + (fee?.amount ?? 0));
-  return { product, priced, tax, fee, total };
+  return { product, priced, tax, fee, total, ship };
 }
 
 export const POST: APIRoute = async ({ request }) => {
@@ -47,7 +59,7 @@ export const POST: APIRoute = async ({ request }) => {
     }
     if (b.action === 'quote') {
       const q = await quote(b);
-      return json({ lines: q.priced.lines, subtotal: q.priced.subtotal, shipping: q.priced.shipping, tax: q.tax ?? null, fee: q.fee ?? null, total: q.total, files: filesNeeded(q.product, q.priced.picks.spots) });
+      return json({ lines: q.priced.lines, subtotal: q.priced.subtotal, shipping: q.priced.shipping, shipping_source: q.ship.source, shipping_days: q.ship.days, tax: q.tax ?? null, fee: q.fee ?? null, total: q.total, files: filesNeeded(q.product, q.priced.picks.spots) });
     }
     // The rest needs a signed-in customer (their account gives the name, email and phone on the order).
     const meId = await readSession(env, request.headers.get('cookie')).catch(() => null);

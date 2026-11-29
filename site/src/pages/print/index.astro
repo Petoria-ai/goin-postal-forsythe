@@ -232,9 +232,13 @@ const want = Astro.url.searchParams.get('product') ?? '';
       clearTimeout(quoteTimer); quoteTimer = window.setTimeout(quote, 250);
     }
     async function quote() {
-      const box = $('poQuote'); const r = await post({ action: 'quote', product: product.id, picks: picks() });
+      const f = $('poForm') as HTMLFormElement; const v = (n: string) => (f.elements.namedItem(n) as HTMLInputElement).value;
+      const shipTo = (document.querySelector('input[name=shipto]:checked') as HTMLInputElement).value;
+      // Shipping is Gelato's own price for the address (or the store), so the quote sends where it's going.
+      const box = $('poQuote'); const r = await post({ action: 'quote', product: product.id, picks: picks(), ship_to: shipTo,
+        address: shipTo === 'home' ? { line1: v('a_line1'), line2: v('a_line2'), city: v('a_city'), state: v('a_state').toUpperCase(), zip: v('a_zip') } : undefined });
       if (!r.ok) { box.innerHTML = ''; const p = document.createElement('p'); p.className = 'muted'; p.textContent = r.j.error ?? ''; box.appendChild(p); return; }
-      const rows = [...r.j.lines.map((l: any) => [`${l.qty} × ${l.name}`, l.amount]), [t('po.shipping'), r.j.shipping], ...(r.j.tax ? [[tf('po.tax', { pct: r.j.tax.percent }), r.j.tax.amount]] : []), ...(r.j.fee ? [[t('po.fee'), r.j.fee.amount]] : [])];
+      const rows = [...r.j.lines.map((l: any) => [`${l.qty} × ${l.name}`, l.amount]), [r.j.shipping_source === 'flat' ? t('po.shipest') : r.j.shipping_days ? tf('po.shipdays', { min: r.j.shipping_days[0], max: r.j.shipping_days[1] }) : t('po.shipping'), r.j.shipping], ...(r.j.tax ? [[tf('po.tax', { pct: r.j.tax.percent }), r.j.tax.amount]] : []), ...(r.j.fee ? [[t('po.fee'), r.j.fee.amount]] : [])];
       box.innerHTML = '<table class="list po-total"><tbody></tbody><tfoot><tr><th></th><th></th></tr></tfoot></table>';
       const tb = box.querySelector('tbody')!;
       for (const [k, v] of rows) { const tr = document.createElement('tr'); const a = document.createElement('td'); a.textContent = String(k); const b = document.createElement('td'); b.textContent = usd(Number(v)); tr.append(a, b); tb.appendChild(tr); }

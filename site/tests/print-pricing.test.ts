@@ -83,3 +83,25 @@ describe('Counter → Margins', () => {
     expect((await margins({ pin: '9999', action: 'list' })).body.rows.find((r: any) => r.id === 'gildan-5000').source).toBe('rule');
   });
 });
+
+describe('shipping at Gelato\'s own price', () => {
+  it('reads the cheapest standard method from Gelato\'s quote, adding up split orders', async () => {
+    const { cheapestShipping, addressDone, gelatoShipping } = await import('../src/lib/gelato');
+    const one = { quotes: [{ shipmentMethods: [
+      { name: 'Express', type: 'express', price: 19.5, minDeliveryDays: 1, maxDeliveryDays: 2 },
+      { name: 'Standard', type: 'normal', price: 4.99, minDeliveryDays: 4, maxDeliveryDays: 6 },
+      { name: 'Tracked', type: 'standard', price: 6.5, minDeliveryDays: 3, maxDeliveryDays: 5 },
+    ] }] };
+    expect(cheapestShipping(one)).toEqual({ price: 4.99, source: 'gelato', days: [4, 6] });
+    const two = { quotes: [one.quotes[0], { shipmentMethods: [{ type: 'normal', price: 3.25, minDeliveryDays: 5, maxDeliveryDays: 8 }] }] };
+    expect(cheapestShipping(two)).toEqual({ price: 8.24, source: 'gelato', days: [5, 8] });
+    expect(cheapestShipping({ quotes: [] })).toBeNull();
+    expect(addressDone({ line1: '1 Main St', city: 'Ruston', state: 'LA', zip: '71270' })).toBe(true);
+    expect(addressDone({ line1: '1 Main St', city: 'Ruston', state: 'la', zip: '7127' })).toBe(false);
+    // No Gelato key yet (pretend mode): the flat price, without calling anyone.
+    let called = false;
+    const q = await gelatoShipping(env as any, productById('gildan-5000')!, { color: 'black', spots: ['front'], sizes: { m: 1 } }, { line1: '1 Main St', city: 'Ruston', state: 'LA', zip: '71270' }, (async () => { called = true; return new Response('{}'); }) as any);
+    expect(q).toEqual({ price: PRINT.shipping.price, source: 'flat', days: null });
+    expect(called).toBe(false);
+  });
+});
