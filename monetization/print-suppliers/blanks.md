@@ -3,6 +3,7 @@
 Which exact garment ("blank") each clothing section of the print shop sells, so the photos, sizes and fabric on the site match what the customer receives. Built from Gelato's product API on **Nov 29 2026**; Gelato's prices change, so re-check before changing the site's prices.
 
 **Rules used**
+- Searched Gelato's T-shirt, hoodie, sweatshirt, tank, polo, kids and baby catalogs and its general apparel catalog, for both DTG and DTF printing.
 - Only blanks Gelato lists as **in stock in its US/Canada production region** (`US-CA`), so orders are printed close to Monroe. 226 of the 408 clothing blanks qualify.
 - Several blanks per section, grouped by style (good, better, best), all well-known brands.
 - **Cost** is Gelato's US price for one piece, size M, white or black, one print on the front, before shipping. Sizes 2XL and up cost about $1.50 to $2.35 more. A back print costs extra.
@@ -10,7 +11,7 @@ Which exact garment ("blank") each clothing section of the print shop sells, so 
 
 ## The full lineup (Peter, Nov 29 2026: "more choice doesn't hurt me at all")
 
-44 blanks, sorted by style the way Gelato's own shop is, so a customer can filter T-shirts by Heavyweight, Oversized, Athletic and so on. Every cost below was confirmed in white or black, size M (or the nearest youth size), front print only. "2XL+ adds" is the extra Gelato charges for 2XL and up. The store only pays Gelato when a customer orders, so a long lineup costs nothing to carry.
+57 blanks, sorted by style the way Gelato's own shop is, so a customer can filter T-shirts by Heavyweight, Oversized, Performance and so on. Every cost below was confirmed in white or black, size M (or the nearest youth size), front print only. "2XL+ adds" is the extra Gelato charges for 2XL and up. The store only pays Gelato when a customer orders, so a long lineup costs nothing to carry.
 
 ### T-shirts
 
@@ -25,8 +26,15 @@ Which exact garment ("blank") each clothing section of the print shop sells, so 
 | Heavyweight | Lane Seven Heavy Garment-Dyed | 13 | $23.77 | n/a | $39.99 ($16.22) | $47.99 ($24.22) |
 | Oversized | Shaka Wear Garment-Dyed Drop Shoulder | 7 | $19.90 | +$1.94 | $33.99 ($14.09) | $39.99 ($20.09) |
 | Oversized | Stanley/Stella Organic Oversized | 5 | $20.99 | +$2.00 | $34.99 ($14.00) | $41.99 ($21.00) |
+| Performance | Port & Company PC380 Performance Blend (DTF) | 24 | $12.94 | n/a | $21.99 ($9.05) | $25.99 ($13.05) |
+| Performance | Team 365 TT11W women's V-neck (DTF) | 25 | $14.78 | n/a | $24.99 ($10.21) | $29.99 ($15.21) |
+| Performance | A4 N3142 (DTF) | 37 | $16.43 | n/a | $27.99 ($11.56) | $32.99 ($16.56) |
+| Performance | Sport-Tek ST350 PosiCharge (DTF) | 25 | $16.49 | n/a | $27.99 ($11.50) | $32.99 ($16.50) |
+| Performance | C2 Sport 5100 (DTF) | 23 | $17.37 | n/a | $28.99 ($11.62) | $34.99 ($17.62) |
 | Athletic | Under Armour men's | 4 | $25.25 | n/a | $42.99 ($17.74) | $50.99 ($25.74) |
 | Athletic | Under Armour women's | 4 | $25.25 | n/a | $42.99 ($17.74) | $50.99 ($25.74) |
+| Performance | Nike NKBQ5231 (DTF) | 9 | $30.39 | n/a | $50.99 ($20.60) | $60.99 ($30.60) |
+| Heavyweight | Lane Seven LS16005 (260 g/m²) (DTF) | 17 | $23.05 | n/a | $38.99 ($15.94) | $46.99 ($23.94) |
 | Organic | Stanley/Stella Creator | 42 | $22.99 | n/a | $38.99 ($16.00) | $45.99 ($23.00) |
 | Big & tall | Port & Company PC54 | 82 | $9.89 | +$4.31 | $16.99 ($7.10) | $19.99 ($10.10) |
 | Big & tall | M&O 4800 | 41 | $13.46 | +$2.35 | $22.99 ($9.53) | $26.99 ($13.53) |
@@ -56,6 +64,8 @@ Which exact garment ("blank") each clothing section of the print shop sells, so 
 | Crewneck | Jerzees 562MR | 41 | $20.16 | +$2.35 | $33.99 ($13.83) | $40.99 ($20.83) |
 | Crewneck | Champion S600 | 27 | $26.65 | +$2.35 | $44.99 ($18.34) | $53.99 ($27.34) |
 | Crewneck | Comfort Colors 1566 | 20 | $29.86 | +$5.31 | $49.99 ($20.13) | $59.99 ($30.13) |
+| Performance zip | Sport-Tek ST357 quarter-zip (DTF) | 7 | $22.11 | n/a | $36.99 ($14.88) | $44.99 ($22.88) |
+| Performance zip | Sport-Tek LST357 women's quarter-zip (DTF) | 8 | $23.04 | n/a | $38.99 ($15.95) | $46.99 ($23.95) |
 
 ### Long sleeve
 
@@ -64,6 +74,8 @@ Which exact garment ("blank") each clothing section of the print shop sells, so 
 | Long sleeve | Tultex 245 | 19 | $17.68 | n/a | $29.99 ($12.31) | $35.99 ($18.31) |
 | Long sleeve | Shaka Wear Heavyweight LS | 8 | $19.99 | +$2.00 | $33.99 ($14.00) | $39.99 ($20.00) |
 | Long sleeve | Comfort Colors 6014 | 24 | $20.20 | +$2.35 | $33.99 ($13.79) | $40.99 ($20.79) |
+| Performance | Sport-Tek ST350LS long sleeve (DTF) | 17 | $17.23 | n/a | $28.99 ($11.76) | $34.99 ($17.76) |
+| Performance | Sport-Tek ST420LSH hooded long sleeve (DTF) | 9 | $23.64 | n/a | $39.99 ($16.35) | $47.99 ($24.35) |
 
 ### Tank tops
 
@@ -90,8 +102,10 @@ Which exact garment ("blank") each clothing section of the print shop sells, so 
 | Kids | Gildan 5400B youth long sleeve | 11 | $15.26 | n/a | $25.99 ($10.73) | $30.99 ($15.73) |
 | Toddler | Bella+Canvas 3001T toddler | 13 | $14.36 | n/a | $23.99 ($9.63) | $28.99 ($14.63) |
 | Baby | Port & Company infant tee | 10 | $11.04 | n/a | $18.99 ($7.95) | $22.99 ($11.95) |
+| Kids performance | Sport-Tek YST350 youth (DTF) | 29 | $16.35 | n/a | $27.99 ($11.64) | $32.99 ($16.64) |
+| Kids | Gildan 8000B DryBlend youth (DTF) | 28 | $9.29 | n/a | $15.99 ($6.70) | $18.99 ($9.70) |
 
-**To check before listing:** the two Under Armour tees are the only US-made "athletic" option; confirm on Gelato's product page that the fabric is moisture-wicking before calling them performance shirts. Port & Company PC54's 2XL price was read in a color, so its 2XL add-on may be lower in white.
+**DTF:** blanks marked (DTF) are printed with a heat-pressed film instead of ink in the fabric, because polyester performance fabric doesn't take DTG ink; the editor and order must send them as DTF. Their 2XL add-on wasn't read. Confirm on Gelato's product page that the Under Armour tees are moisture-wicking before listing them under Performance. Port & Company PC54's 2XL price was read in a color, so its 2XL add-on may be lower in white.
 
 ## Sections with no good US-made blank
 
