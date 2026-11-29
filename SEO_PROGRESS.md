@@ -217,6 +217,8 @@ and P3, not as finished work.
 
 ## Manual actions required from the owners (none block the code)
 
+**The full, ordered go-live list is [`LAUNCH_CHECKLIST.md`](LAUNCH_CHECKLIST.md)**; the SEO steps below are part of it.
+
 There is **no Cloudflare account yet**; the site has only been run locally. The code is built for Cloudflare Workers (KV, D1 and assets), and the free plan should cover it. Launch steps, in order:
 
 1. [x] **Google Business Profile:** done and being promoted. Make sure its name, address, phone and hours match `store.ts` exactly. On launch day, set its website field to the new domain.

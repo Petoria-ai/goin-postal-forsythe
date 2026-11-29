@@ -1,0 +1,78 @@
+# Website launch checklist
+
+Everything that has to happen to put the Goin' Postal Monroe website live, in order. Tick a box (`[x]`) when a step is done and push, so the PC and the laptop stay in step.
+
+Until step 7, the site runs only on your own computer (`npm run dev` in `site/`). Nothing here is deployed by Claude: each step is done by Peter (or Rin), with Claude helping on the screens.
+
+## 1. Finish the site (on your computer)
+
+- [ ] Click through every page and send Claude one list of changes per round.
+- [ ] Mailbox prices are right in `site/src/data/mailboxes.json` (is medium $20 a month?).
+- [ ] Business card prices confirmed in `PRICES` in `site/src/lib/cards.ts` (they are placeholders).
+- [ ] Print shop prices and products look right on `/shop`.
+- [ ] Hours, holidays, phone and payment methods are right in `site/src/data/store.ts`.
+- [ ] Privacy page (`/privacy`) read and approved.
+- [ ] A native speaker checks the Vietnamese and Spanish wording (the other languages can follow later).
+- [ ] Claude runs the full checks (`npm test` and `npm run seo:check`) and pushes.
+
+## 2. Decisions for Peter and Rin
+
+- [ ] Domain name chosen. Check GP Brands' franchise rules first: they may limit domains that use "Goin' Postal".
+- [ ] Who gets a staff login, and what role each person has (counter, manager or owner).
+
+## 3. Accounts to create (free unless noted)
+
+- [ ] **Buy the domain** (about $10–15 a year). Buying it at Cloudflare is the simplest, because the site is hosted there.
+- [ ] **Cloudflare account**, signed up with the store's email.
+- [ ] **Formspree** form for the contact page. Paste its address into `formEndpoint` in `site/src/data/store.ts` (it says `REPLACE_ME` now).
+- [ ] **Resend** (customer emails) with the new domain verified, so emails come from `@<your domain>`.
+- [ ] **Twilio** (text messages), optional. It costs a little per text; without it, the site only sends emails.
+- [ ] **Stripe** live keys, only if customers will pay online for cards or prints.
+
+## 4. Set up Cloudflare (Claude can walk you through each screen)
+
+- [ ] Connect the GitHub repo `Petoria-ai/goin-postal-forsythe`, branch `peter`, root directory `site`, build command `npm run build`.
+- [ ] Create the KV namespace `ORDERS` and the D1 database `goin-postal`; paste both ids into `site/wrangler.jsonc` where it says `REPLACE_WITH_...`.
+- [ ] Run `npm run db:remote` once to create the database tables.
+- [ ] Settings for the build: `PUBLIC_SITE_URL=https://<your domain>`. This turns the site from pre-launch (hidden from Google) to live. In `wrangler.jsonc`, set `SITE_URL` to the same address.
+- [ ] Secrets (`npx wrangler secret put <NAME>`), with **new** PINs, never 1234:
+  - [ ] `OWNER_PIN` and `COUNTER_PIN`
+  - [ ] `RESEND_API_KEY`, `MAIL_FROM`, `STAFF_EMAIL`
+  - [ ] `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM` (if using texts)
+  - [ ] `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` (if taking online payments)
+  - [ ] `PRINTER_KEY` (any long random string, also used by the counter PC)
+- [ ] Add the domain to the site, and turn on **Always Use HTTPS**.
+- [ ] Under Bot / AI Crawl Control, make sure the AI *search* bots are allowed (OAI-SearchBot, Claude-SearchBot, PerplexityBot, ChatGPT-User, Claude-User, Perplexity-User), and that Cloudflare's managed robots.txt is off, so the site's own robots.txt is used.
+
+## 5. Connect the outside services (these need the live address)
+
+- [ ] **Gelato webhook** (print shop updates): Gelato → Developer → Webhooks → Create. URL `https://<your domain>/api/gelato-webhook`, event "order status updated" (plus item and tracking updates if listed), method `POST`, authorization unchecked.
+- [ ] **Gelato API key** pasted on Counter → Print orders on the live site.
+- [ ] **Stripe webhook** (if taking online payments): event `checkout.session.completed`, URL `https://<your domain>/api/stripe-webhook`. Paste its signing secret as `STRIPE_WEBHOOK_SECRET`.
+
+## 6. Staff and the counter
+
+- [ ] Sign in at `/counter` with the owner PIN, then add each person at **Staff** with their own PIN.
+- [ ] Counter PC: set up the printer agent with the same `PRINTER_KEY` (`shipping-client/printer-agent/README.md`).
+- [ ] Counter tablet or phone opens `/counter/` links from the camera, so scanning a customer's QR code opens the order.
+
+## 7. Launch day
+
+- [ ] Open the live site on a phone and a computer: home page, mailboxes, shipping, cards, print shop, contact form (send yourself a test message).
+- [ ] Place one test order for cards and one for prints, then cancel or refund them.
+- [ ] **Google Business Profile**: set the website field to the new domain, and check that its name, address, phone and hours match the site exactly.
+- [ ] Facebook page and the Anytime Mailbox listing: add the website link.
+- [ ] Ask the franchise to link your store page (goinpostal.com/store/GP490.1) to the new site, if they allow it.
+
+## 8. The first week after launch
+
+- [ ] **Google Search Console**: add the site, verify it (the code goes in `PUBLIC_GOOGLE_SITE_VERIFICATION`), and submit `https://<your domain>/sitemap.xml`.
+- [ ] **Bing Webmaster Tools**: the same (`PUBLIC_BING_SITE_VERIFICATION`). Bing's index also feeds Copilot and some AI search tools.
+- [ ] **Bing Places** and **Apple Business Connect** listings with the same name, address, phone and hours. Add each listing's link to `profiles` in `site/src/data/store.ts`.
+- [ ] Ask your next few happy customers for a Google review (the Google review link is in `profiles.googleReview` in `store.ts`).
+
+## Later, not needed to launch
+
+- Online shipping labels (Easyship, then USPS, UPS, FedEx and DHL keys). This stays off until e-commerce and mailboxes are running well.
+- SEO Priority 2 (guides, analytics, faster indexing) and Priority 3 (product feed, Vietnamese pages): see `SEO_PROGRESS.md`.
+- GitHub settings for tracking refreshes when the shop PC is off: `site/README.md`, "Before launch", step 6.
