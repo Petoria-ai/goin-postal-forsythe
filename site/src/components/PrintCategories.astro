@@ -18,7 +18,7 @@ const money = (n: number) => `$${n.toFixed(2)}`;
         <p class="pcat-kicker" data-i18n="cat.kicker">Category</p>
         <h3 class="pcat-name" data-i18n={c.key}>{c.label}</h3>
         {c.from != null
-          ? <p class="pcat-price"><span data-i18n="cat.from">From</span> {money(c.from)}</p>
+          ? <p class="pcat-price"><span data-i18n="cat.from">From</span> <span data-cat-from={c.id}>{money(c.from)}</span></p>
           : <p class="pcat-price ask" data-i18n="cat.ask">Ask for a price</p>}
       </div>
     </a>

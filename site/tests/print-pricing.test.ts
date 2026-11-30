@@ -105,3 +105,14 @@ describe('shipping at Gelato\'s own price', () => {
     expect(called).toBe(false);
   });
 });
+
+describe('"From" prices follow the saved markups', () => {
+  it('the prices action gives each product and each print category its lowest price', async () => {
+    const { POST } = await import('../src/pages/api/print-orders');
+    const r = await (POST as any)({ request: new Request('http://x/api/print-orders', { method: 'POST', body: JSON.stringify({ action: 'prices' }) }) });
+    const j = await r.json();
+    expect(j.from['gildan-5000']).toBe(21.99);
+    expect(j.cats.mens).toBeLessThanOrEqual(21.99);
+    expect(j.cats.kids).toBeGreaterThan(0);
+  });
+});

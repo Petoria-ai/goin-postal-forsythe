@@ -211,7 +211,7 @@ import PrintArt from '../components/PrintArt.astro';
                   </div>
                   <a class={`mm-feature pcat-${g.art}`} href={g.href}>
                     <span class="mm-feature-pic"><PrintArt art={g.art} /></span>
-                    <span class="mm-feature-text"><strong data-i18n={g.key}>{g.label}</strong>{g.from != null ? <span><span data-i18n="cat.from">From</span> ${g.from.toFixed(2)}</span> : <span data-i18n="cat.ask">Ask for a price</span>}</span>
+                    <span class="mm-feature-text"><strong data-i18n={g.key}>{g.label}</strong>{g.from != null ? <span><span data-i18n="cat.from">From</span> <span data-cat-from={g.id}>${g.from.toFixed(2)}</span></span> : <span data-i18n="cat.ask">Ask for a price</span>}</span>
                   </a>
                 </div>
               </div>
@@ -248,6 +248,19 @@ import PrintArt from '../components/PrintArt.astro';
       (window as any).t = t; (window as any).tf = tf; // for the inline scripts on the order pages
       // Pages written in one language only (the /vi/ pages) keep their text; the picker still switches the menus.
       apply();
+      // Print "From" prices on built-ahead pages (the menu bar, the category cards) follow the owners' markups on
+      // Counter → Margins: ask once, keep the answer 10 minutes in this tab.
+      (async () => {
+        const els = document.querySelectorAll<HTMLElement>('[data-cat-from]'); if (!els.length) return;
+        let cats: Record<string, number | null> | null = null;
+        try { const c = JSON.parse(sessionStorage.getItem('gp-cat-from') ?? 'null'); if (c && Date.now() - c.at < 600000) cats = c.cats; } catch {}
+        if (!cats) {
+          const r = await fetch('/api/print-orders', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'prices' }) }).catch(() => null);
+          cats = r?.ok ? (await r.json().catch(() => ({}))).cats ?? null : null;
+          try { if (cats) sessionStorage.setItem('gp-cat-from', JSON.stringify({ at: Date.now(), cats })); } catch {}
+        }
+        if (cats) els.forEach((el) => { const v = cats![el.dataset.catFrom!]; if (typeof v === 'number') el.textContent = `$${v.toFixed(2)}`; });
+      })();
       // A page written in one language keeps that language on <html> whatever the menus are switched to.
       const keepLang = () => { const pl = document.documentElement.dataset.pageLang; if (pl && pl !== 'en') document.documentElement.lang = pl; };
       keepLang(); document.addEventListener('langchange', keepLang);

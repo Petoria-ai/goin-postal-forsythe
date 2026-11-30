@@ -9,6 +9,7 @@ import { activeProducts, productById, priceItem, filesNeeded, sharpness, fromPri
 import { newPrintId, savePrintOrder, indexPrintOrder, getPrintOrder, listPrintOrders, readArt, saveArt, type PrintOrder } from '../../lib/printOrders';
 import { createPrintCheckout } from '../../lib/stripe';
 import { gelatoShipping, addressDone, type ShipTo } from '../../lib/gelato';
+import { PRINT_CATALOG } from '../../data/printCatalog';
 import { store } from '../../data/store';
 
 // Printed products made to order by Gelato, the customer side (Peter, Nov 25 2026; /api/print is the label print queue, not this). Anyone: catalog (the presets),
@@ -48,7 +49,13 @@ export const POST: APIRoute = async ({ request }) => {
     if (b.action === 'prices') {
       // Each product's "from" price with the owners' saved markups: pages built ahead of time re-price on load.
       const markups = await printMarkupMap(env); const taxPercent = (await effectiveAddons(env)).sales_tax.percent;
-      return json({ from: Object.fromEntries(activeProducts().map((p) => [p.id, fromPrice(p, { markups, taxPercent })])) });
+      const from = Object.fromEntries(activeProducts().map((p) => [p.id, fromPrice(p, { markups, taxPercent })]));
+      // Each print category's lowest price (the menu bar and the category cards), with the saved markups.
+      const cats = Object.fromEntries(PRINT_CATALOG.map((c) => {
+        const v = c.sections.flatMap((x) => [...x.products.map((id) => from[id]).filter((n): n is number => n != null), ...(x.link ? [x.link.from] : [])]);
+        return [c.id, v.length ? Math.min(...v) : null];
+      }));
+      return json({ from, cats });
     }
     if (b.action === 'catalog') {
       const markups = await printMarkupMap(env); const taxPercent = (await effectiveAddons(env)).sales_tax.percent;
