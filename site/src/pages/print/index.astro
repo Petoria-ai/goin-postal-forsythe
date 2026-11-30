@@ -30,13 +30,6 @@ const want = Astro.url.searchParams.get('product') ?? '';
         <div id="poApparel" hidden>
           <h3 data-i18n="po.color">Color</h3>
           <div id="poColors" class="po-swatches"></div>
-          <h3 data-i18n="po.where">Where the design goes</h3>
-          <div class="po-choices">
-            <label class="check"><input type="radio" name="frontspot" value="front" checked /> <span data-i18n="po.front">Front, center (big)</span></label>
-            <label class="check"><input type="radio" name="frontspot" value="chest" /> <span data-i18n="po.chest">Front, left chest (small)</span></label>
-            <label class="check"><input type="radio" name="frontspot" value="none" /> <span data-i18n="po.nofront">Nothing on the front</span></label>
-            <label class="check"><input type="checkbox" id="poBack" /> <span data-i18n="po.back">Back (big)</span> <span class="muted small" id="poBackExtra"></span></label>
-          </div>
           <h3 data-i18n="po.sizes">Sizes and how many</h3>
           <div id="poSizes" class="po-sizes"></div>
           <p class="muted small" id="poMax"></p>
@@ -47,15 +40,13 @@ const want = Astro.url.searchParams.get('product') ?? '';
           <label><span data-i18n="po.qty">How many</span> <select id="poQty"></select></label>
         </div>
 
-        <h3 data-i18n="po.art">Your design</h3>
-        <p class="muted small" data-i18n="po.arthelp">A PNG or JPEG picture. For shirts, a logo with a clear (transparent) background looks best. Bigger pictures print sharper.</p>
-        <div id="poArtFront" class="po-art">
-          <label><span id="poArtFrontLabel" data-i18n="po.artfile">Picture</span> <input type="file" accept="image/png,image/jpeg" id="poFileFront" /></label>
-          <p class="po-sharp" id="poSharpFront" aria-live="polite"></p>
-        </div>
-        <div id="poArtBack" class="po-art" hidden>
-          <label><span data-i18n="po.artback">Picture for the back</span> <input type="file" accept="image/png,image/jpeg" id="poFileBack" /></label>
-          <p class="po-sharp" id="poSharpBack" aria-live="polite"></p>
+        <div id="poFlatArt">
+          <h3 data-i18n="po.art">Your design</h3>
+          <p class="muted small" data-i18n="po.arthelp">A PNG or JPEG picture. For shirts, a logo with a clear (transparent) background looks best. Bigger pictures print sharper.</p>
+          <div id="poArtFront" class="po-art">
+            <label><span id="poArtFrontLabel" data-i18n="po.artfile">Picture</span> <input type="file" accept="image/png,image/jpeg" id="poFileFront" /></label>
+            <p class="po-sharp" id="poSharpFront" aria-live="polite"></p>
+          </div>
         </div>
 
         <h3 data-i18n="po.delivery">Delivery</h3>
@@ -75,7 +66,38 @@ const want = Astro.url.searchParams.get('product') ?? '';
 
     <div class="card po-side">
       <h3 data-i18n="po.preview">Preview</h3>
+      <!-- The shirt design editor (Peter, Nov 29 2026): pictures and text, moved, sized and turned by hand, front and back. -->
+      <div id="edBar" class="ed-bar" hidden>
+        <div class="ed-sides" role="group">
+          <button type="button" class="vm-tab on" data-side="front" data-i18n="po.ed.front">Front</button>
+          <button type="button" class="vm-tab" data-side="back" data-i18n="po.ed.back">Back</button>
+        </div>
+      </div>
       <canvas id="poCanvas" class="po-canvas" width="480" height="560" aria-label="Preview of your design"></canvas>
+      <div id="edTools" class="ed-bar" hidden>
+        <div class="ed-tools">
+          <label class="btn small ed-file"><span data-i18n="po.ed.addpic">Add a picture</span><input type="file" accept="image/png,image/jpeg" id="edFile" /></label>
+          <button type="button" class="btn small kraft" id="edAddText" data-i18n="po.ed.addtext">Add text</button>
+          <button type="button" class="btn small kraft" id="edUndo" data-i18n="po.ed.undo" disabled>Undo</button>
+          <button type="button" class="btn small kraft" id="edReset" data-i18n="po.ed.reset">Start over</button>
+        </div>
+        <div class="ed-sel" id="edSel" hidden>
+          <button type="button" class="btn small kraft" data-act="center" data-i18n="po.ed.center">Center</button>
+          <button type="button" class="btn small kraft" data-act="chest" data-i18n="po.ed.chest">Left chest</button>
+          <button type="button" class="btn small kraft" data-act="smaller" aria-label="Smaller">−</button>
+          <button type="button" class="btn small kraft" data-act="bigger" aria-label="Bigger">+</button>
+          <button type="button" class="btn small kraft" data-act="turn" aria-label="Turn">⟳</button>
+          <button type="button" class="btn small kraft" data-act="delete" data-i18n="po.ed.delete">Remove</button>
+        </div>
+        <div class="ed-text" id="edText" hidden>
+          <label><span data-i18n="po.ed.text">Text</span> <input id="edTextVal" maxlength="60" autocomplete="off" /></label>
+          <label><span data-i18n="po.ed.font">Font</span> <select id="edFont"></select></label>
+          <label><span data-i18n="po.ed.tcolor">Text color</span> <input type="color" id="edColor" value="#1b1b1b" /></label>
+          <label class="check"><input type="checkbox" id="edBold" /> <span data-i18n="po.ed.bold">Bold</span></label>
+        </div>
+      </div>
+      <p class="muted small" id="edHelp" hidden data-i18n="po.ed.help">Drag to move. Drag the square corner to resize and the round handle to turn. Only what's inside the dotted box prints.</p>
+      <p class="po-sharp" id="edSharp" aria-live="polite"></p>
       <p class="muted small" data-i18n="po.previewnote">Colors on paper and fabric look a little darker than on a screen.</p>
       <div id="poQuote" class="po-quote"></div>
       {me
@@ -89,26 +111,36 @@ const want = Astro.url.searchParams.get('product') ?? '';
 
   <script>
     import { t, tf } from '../../i18n';
+    import { FONTS, fontCss, emptyDesign, newId, placeImage, placeText, preset, scaleEl, clampEl, topAt, corner, lowestDpi, spotsFor, outside, History, type Design, type El, type Side, type TextEl, type ImageEl } from '../../lib/shirtDesign';
     const $ = (id: string) => document.getElementById(id)!;
     const usd = (n: number) => `$${n.toFixed(2)}`;
     let cat: any = null; let product: any = null;
-    const imgs: Record<string, HTMLImageElement | null> = { front: null, back: null };
     const msg = $('poMsg');
     const say = (text: string, err = false) => { msg.className = err ? 'err' : 'ok-msg'; msg.textContent = text; };
     const post = async (body: any) => { const r = await fetch('/api/print-orders', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); const j = await r.json().catch(() => ({})); return { ok: r.ok, status: r.status, j }; };
+    const isShirt = () => product?.kind === 'apparel';
+
+    // ---- the shirt design (front and back), and the pictures it uses ---------------------------------------
+    let design: Design = emptyDesign(); let side: Side = 'front'; let sel: string | null = null;
+    const pics = new Map<string, HTMLImageElement>(); // picture id → the loaded picture (kept out of the undo snapshots)
+    const hist = new History();
+    let flatImg: HTMLImageElement | null = null;        // posters and flyers: one picture, cropped to the paper
+    const areaIn = () => { const s = product?.spots?.find((x: any) => x.id === 'front'); return { w: s?.w_in ?? 11, h: s?.h_in ?? 14 }; };
+    const selected = (): El | null => design[side].find((e) => e.id === sel) ?? null;
+    function commit() { for (const sd of ['front', 'back'] as const) design[sd] = design[sd].map((e) => clampEl(e, areaIn())); hist.push(design); ($('edUndo') as HTMLButtonElement).disabled = !hist.canUndo; onChange(); }
 
     // ---- the choices ---------------------------------------------------------------------------------------
     function picks(): any {
       if (product.kind === 'flat') return { size: ($('poSize') as HTMLSelectElement).value, quantity: Number(($('poQty') as HTMLSelectElement).value) };
-      const fs = (document.querySelector('input[name=frontspot]:checked') as HTMLInputElement).value;
-      const spots = [...(fs === 'none' ? [] : [fs]), ...(($('poBack') as HTMLInputElement).checked ? ['back'] : [])];
       const sizes: Record<string, number> = {};
       document.querySelectorAll<HTMLInputElement>('#poSizes input').forEach((i) => { const n = Number(i.value); if (n > 0) sizes[i.dataset.size!] = n; });
-      return { color: (document.querySelector('input[name=color]:checked') as HTMLInputElement)?.value, spots, sizes };
+      const spots = spotsFor(design);
+      return { color: (document.querySelector('input[name=color]:checked') as HTMLInputElement)?.value, spots: spots.length ? spots : ['front'], sizes };
     }
     function paintProduct() {
-      $('poApparel').hidden = product.kind !== 'apparel'; $('poFlat').hidden = product.kind !== 'flat';
-      if (product.kind === 'apparel') {
+      $('poApparel').hidden = !isShirt(); $('poFlat').hidden = isShirt(); $('poFlatArt').hidden = isShirt();
+      $('edBar').hidden = !isShirt(); $('edTools').hidden = !isShirt(); $('edHelp').hidden = !isShirt();
+      if (isShirt()) {
         const sw = $('poColors'); sw.innerHTML = '';
         product.colors.forEach((c: any, i: number) => {
           const l = document.createElement('label'); l.className = 'po-swatch'; l.title = c.name;
@@ -124,14 +156,17 @@ const want = Astro.url.searchParams.get('product') ?? '';
           const l = document.createElement('label'); l.innerHTML = `<span></span> <input type="number" min="0" max="${cat.max_quantity_online}" value="0" inputmode="numeric" data-size="${s.id}" />`;
           l.querySelector('span')!.textContent = s.big && product.big_size_extra ? `${s.name} (+${usd(product.big_size_extra)})` : s.name; sz.appendChild(l);
         }
-        $('poBackExtra').textContent = product.extra_spot ? tf('po.extra', { amount: usd(product.extra_spot) }) : '';
         $('poMax').textContent = tf('po.max', { n: cat.max_quantity_online });
+        // A new product starts a fresh design (its print area may differ: kids' shirts are smaller).
+        design = emptyDesign(); sel = null; side = 'front'; hist.reset(design); ($('edUndo') as HTMLButtonElement).disabled = true;
+        document.querySelectorAll<HTMLButtonElement>('.ed-sides button').forEach((b) => b.classList.toggle('on', b.dataset.side === 'front'));
+        const back = document.querySelector<HTMLButtonElement>('.ed-sides button[data-side=back]')!;
+        back.textContent = product.extra_spot ? `${t('po.ed.back')} (+${usd(product.extra_spot)})` : t('po.ed.back');
       } else {
         const s = $('poSize') as HTMLSelectElement; s.innerHTML = '';
         for (const z of product.sizes) { const o = document.createElement('option'); o.value = z.id; o.textContent = z.name; s.appendChild(o); }
         paintQty();
       }
-      $('poArtFrontLabel').textContent = product.kind === 'apparel' ? t('po.artfront') : t('po.artfile');
       onChange();
     }
     function paintQty() {
@@ -140,36 +175,24 @@ const want = Astro.url.searchParams.get('product') ?? '';
       for (const [n, price] of Object.entries(z.prices)) { const o = document.createElement('option'); o.value = n; o.textContent = `${n} · ${usd(price as number)}`; q.appendChild(o); }
     }
 
-    // ---- sharpness and the print file ----------------------------------------------------------------------
-    const spotOf = (id: string) => product.spots.find((s: any) => s.id === id);
-    /** Where a picture lands in a spot's print area, in inches, fitted inside the spot's box and kept in proportion. */
-    function placed(img: HTMLImageElement, spot: any) {
-      const [cx, top, bw, bh] = spot.box; const W = spot.w_in * bw, H = spot.h_in * bh;
-      const s = Math.min(W / img.naturalWidth, H / img.naturalHeight);
-      const w = img.naturalWidth * s, h = img.naturalHeight * s;
-      return { x: spot.w_in * cx - w / 2, y: spot.h_in * top, w, h };
-    }
-    function sharp(px: number, inches: number) { const dpi = Math.floor(px / inches); return { dpi, level: dpi >= cat.good_dpi ? 'good' : dpi >= cat.min_dpi ? 'ok' : 'low' }; }
-    function sharpLine(el: HTMLElement, s: { dpi: number; level: string } | null) {
-      el.className = `po-sharp ${s?.level ?? ''}`;
-      el.textContent = !s ? '' : s.level === 'good' ? t('po.sharp.good') : s.level === 'ok' ? tf('po.sharp.ok', { dpi: s.dpi }) : tf('po.sharp.low', { dpi: s.dpi, min: cat.min_dpi });
+    // ---- sharpness ------------------------------------------------------------------------------------------
+    function sharpLine(el: HTMLElement, dpi: number | null) {
+      const level = dpi == null ? '' : dpi >= cat.good_dpi ? 'good' : dpi >= cat.min_dpi ? 'ok' : 'low';
+      el.className = `po-sharp ${level}`;
+      el.textContent = dpi == null ? '' : level === 'good' ? t('po.sharp.good') : level === 'ok' ? tf('po.sharp.ok', { dpi }) : tf('po.sharp.low', { dpi, min: cat.min_dpi });
     }
     function checks(): string | null { // null when the artwork is fine to order
       if (product.kind === 'flat') {
-        const img = imgs.front; const z = product.sizes.find((x: any) => x.id === ($('poSize') as HTMLSelectElement).value);
-        if (!img) { sharpLine($('poSharpFront'), null); return t('po.need.art'); }
-        const crop = cropFor(img, z); const s = sharp(crop.sw, z.w_in); sharpLine($('poSharpFront'), s);
-        return s.level === 'low' ? t('po.need.sharper') : null;
+        const z = product.sizes.find((x: any) => x.id === ($('poSize') as HTMLSelectElement).value);
+        if (!flatImg) { sharpLine($('poSharpFront'), null); return t('po.need.art'); }
+        const c = cropFor(flatImg, z); const dpi = Math.floor(c.sw / z.w_in); sharpLine($('poSharpFront'), dpi);
+        return dpi < cat.min_dpi ? t('po.need.sharper') : null;
       }
-      const p = picks(); let problem: string | null = null;
-      const fs = p.spots.find((x: string) => x !== 'back');
-      for (const [side, spotId, el] of [['front', fs, $('poSharpFront')], ['back', p.spots.includes('back') ? 'back' : null, $('poSharpBack')]] as const) {
-        if (!spotId) { sharpLine(el as HTMLElement, null); continue; }
-        const img = imgs[side]; if (!img) { sharpLine(el as HTMLElement, null); problem ??= side === 'back' ? t('po.need.back') : t('po.need.art'); continue; }
-        const pl = placed(img, spotOf(spotId)); const s = sharp(img.naturalWidth, pl.w); sharpLine(el as HTMLElement, s);
-        if (s.level === 'low') problem ??= t('po.need.sharper');
-      }
-      return problem;
+      const here = lowestDpi(design[side]); sharpLine($('edSharp'), here);
+      if (!design.front.length && !design.back.length) return t('po.ed.empty');
+      for (const sd of ['front', 'back'] as const) { const d = lowestDpi(design[sd]); if (d != null && d < cat.min_dpi) return t('po.need.sharper'); }
+      if ([...design.front, ...design.back].some((e) => outside(e, areaIn()))) { const w = $('edSharp'); w.className = 'po-sharp ok'; w.textContent = t('po.ed.outside'); }
+      return null;
     }
     /** Poster and flyer: the middle of the picture cropped to the paper's shape. */
     function cropFor(img: HTMLImageElement, z: any) {
@@ -177,54 +200,197 @@ const want = Astro.url.searchParams.get('product') ?? '';
       if (sw / sh > r) sw = Math.round(sh * r); else sh = Math.round(sw / r);
       return { sx: Math.round((img.naturalWidth - sw) / 2), sy: Math.round((img.naturalHeight - sh) / 2), sw, sh };
     }
-    /** The files the printer gets: each shirt side's whole print area at 150 dots per inch, or the cropped page. */
+
+    // ---- drawing --------------------------------------------------------------------------------------------
+    const cv = $('poCanvas') as HTMLCanvasElement; const W = 480, H = 560;
+    const dpr = Math.min(2, window.devicePixelRatio || 1); cv.width = W * dpr; cv.height = H * dpr;
+    const g = cv.getContext('2d')!;
+    /** Where the print area sits on the drawing, and how many drawing pixels make an inch. */
+    function areaPx() { const a = areaIn(); const k = 190 / 11; const w = a.w * k, h = a.h * k; return { x: (W - w) / 2, y: garment() === 'hoodie' ? 135 : 120, w, h, k }; }
+    function garment(): string {
+      const u = String(product?.gelato_uid ?? '');
+      if (u.includes('_gca_hoodie_')) return 'hoodie';
+      if (u.includes('_gca_sweatshirt_') || u.includes('longsleeve') || product?.sku === '5400b') return 'longsleeve';
+      if (u.includes('tank-top')) return 'tank';
+      if (u.includes('_gca_polo_')) return 'polo';
+      return u.includes('v-neck') ? 'vneck' : 'tee';
+    }
+    function shade(hex: string, f: number) { const n = parseInt(hex.slice(1), 16); const c = [n >> 16, (n >> 8) & 255, n & 255].map((v) => Math.round(Math.min(255, Math.max(0, v * f)))); return `rgb(${c.join(',')})`; }
+    /** A plain drawing of the garment in its color (swapped for a photo of the exact blank once we have them). */
+    function drawGarment(color: string) {
+      const kind = garment(); const back = side === 'back';
+      g.fillStyle = color; g.strokeStyle = '#7a7a7a'; g.lineWidth = 2; g.lineJoin = 'round';
+      const p = new Path2D();
+      if (kind === 'tank') {
+        p.moveTo(160, 40); p.lineTo(130, 150); p.lineTo(110, 200); p.lineTo(110, 540); p.lineTo(370, 540); p.lineTo(370, 200); p.lineTo(350, 150); p.lineTo(320, 40);
+        p.quadraticCurveTo(240, back ? 70 : 150, 160, 40);
+      } else {
+        const long = kind === 'longsleeve' || kind === 'hoodie';
+        p.moveTo(150, 40); p.lineTo(70, 80);
+        if (long) { p.lineTo(28, 470); p.lineTo(82, 482); p.lineTo(110, 230); } else { p.lineTo(20, 190); p.lineTo(90, 220); p.lineTo(110, 170); }
+        p.lineTo(110, 540); p.lineTo(370, 540);
+        if (long) { p.lineTo(370, 230); p.lineTo(398, 482); p.lineTo(452, 470); } else { p.lineTo(370, 170); p.lineTo(390, 220); p.lineTo(460, 190); }
+        p.lineTo(410, 80); p.lineTo(330, 40);
+        if (kind === 'vneck' && !back) { p.lineTo(240, 125); p.lineTo(150, 40); } else p.quadraticCurveTo(240, back ? 62 : 110, 150, 40);
+      }
+      p.closePath(); g.fill(p); g.stroke(p);
+      g.strokeStyle = shade(color, 0.75);
+      if (kind === 'hoodie') { // the hood behind the neck, and the front pocket
+        g.beginPath(); g.moveTo(150, 40); g.quadraticCurveTo(240, back ? 150 : -20, 330, 40); g.stroke();
+        if (!back) { g.beginPath(); g.moveTo(170, 420); g.lineTo(310, 420); g.lineTo(330, 500); g.lineTo(150, 500); g.closePath(); g.stroke(); }
+      }
+      if (kind === 'polo' && !back) { g.beginPath(); g.moveTo(240, 110); g.lineTo(240, 190); g.stroke(); g.fillStyle = shade(color, 0.92); g.beginPath(); g.moveTo(150, 40); g.lineTo(240, 112); g.lineTo(205, 120); g.closePath(); g.fill(); g.stroke(); g.beginPath(); g.moveTo(330, 40); g.lineTo(240, 112); g.lineTo(275, 120); g.closePath(); g.fill(); g.stroke(); }
+    }
+    function drawEl(ctx: CanvasRenderingContext2D, e: El, k: number, ox: number, oy: number) {
+      ctx.save(); ctx.translate(ox + e.x * k, oy + e.y * k); ctx.rotate((e.rot * Math.PI) / 180);
+      if (e.type === 'image') { const im = pics.get(e.id); if (im) ctx.drawImage(im, (-e.w / 2) * k, (-e.h / 2) * k, e.w * k, e.h * k); }
+      else { ctx.fillStyle = e.color; ctx.font = `${e.bold ? '700 ' : ''}${e.size * k}px ${fontCss(e.font)}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(e.text, 0, 0, e.w * k); }
+      ctx.restore();
+    }
+    function preview() {
+      g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+      if (product.kind === 'flat') {
+        const z = product.sizes.find((x: any) => x.id === ($('poSize') as HTMLSelectElement).value);
+        const ph = 480, pw = ph * z.w_in / z.h_in; const x0 = (W - pw) / 2, y0 = 40;
+        g.fillStyle = '#fff'; g.shadowColor = 'rgba(0,0,0,.25)'; g.shadowBlur = 14; g.fillRect(x0, y0, pw, ph); g.shadowBlur = 0;
+        if (flatImg) { const c = cropFor(flatImg, z); g.drawImage(flatImg, c.sx, c.sy, c.sw, c.sh, x0, y0, pw, ph); }
+        else { g.fillStyle = '#9a9a9a'; g.font = '16px sans-serif'; g.textAlign = 'center'; g.fillText(t('po.yourpic'), W / 2, y0 + ph / 2); }
+        return;
+      }
+      const color = product.colors.find((c: any) => c.id === picks().color)?.hex ?? '#ffffff';
+      drawGarment(color);
+      const a = areaPx();
+      g.save(); g.setLineDash([6, 5]); g.strokeStyle = 'rgba(120,120,120,.85)'; g.lineWidth = 1; g.strokeRect(a.x, a.y, a.w, a.h); g.restore();
+      for (const e of design[side]) drawEl(g, e, a.k, a.x, a.y);
+      const s = selected();
+      if (s) {
+        g.save(); g.translate(a.x + s.x * a.k, a.y + s.y * a.k); g.rotate((s.rot * Math.PI) / 180);
+        g.strokeStyle = '#1d4ed8'; g.lineWidth = 1.5; g.setLineDash([4, 3]); g.strokeRect((-s.w / 2) * a.k, (-s.h / 2) * a.k, s.w * a.k, s.h * a.k); g.setLineDash([]);
+        g.fillStyle = '#1d4ed8'; g.fillRect((s.w / 2) * a.k - 7, (s.h / 2) * a.k - 7, 14, 14); // resize
+        g.beginPath(); g.moveTo(0, (-s.h / 2) * a.k); g.lineTo(0, (-s.h / 2) * a.k - 22); g.stroke();
+        g.beginPath(); g.arc(0, (-s.h / 2) * a.k - 28, 7, 0, Math.PI * 2); g.fill(); // turn
+        g.restore();
+      }
+      if (!design[side].length) { g.fillStyle = 'rgba(90,90,90,.85)'; g.font = '15px sans-serif'; g.textAlign = 'center'; g.fillText(t('po.ed.empty'), W / 2, a.y + a.h / 2, a.w - 10); }
+    }
+
+    // ---- dragging, resizing and turning (mouse, finger or pen) -----------------------------------------------
+    let drag: null | { mode: 'move' | 'size' | 'turn'; id: string; sx: number; sy: number; start: El } = null;
+    const toIn = (ev: PointerEvent) => { const r = cv.getBoundingClientRect(); const a = areaPx(); const x = ((ev.clientX - r.left) / r.width) * W, y = ((ev.clientY - r.top) / r.height) * H; return { x: (x - a.x) / a.k, y: (y - a.y) / a.k }; };
+    cv.addEventListener('pointerdown', (ev) => {
+      if (!isShirt()) return;
+      const p = toIn(ev); const a = areaPx(); const s = selected(); const tol = 12 / a.k;
+      if (s) {
+        const c = corner(s, 1, 1); const t0 = (s.rot * Math.PI) / 180; const top = { x: s.x + Math.sin(t0) * (s.h / 2 + 28 / a.k), y: s.y - Math.cos(t0) * (s.h / 2 + 28 / a.k) };
+        if (Math.hypot(p.x - c.x, p.y - c.y) < tol) drag = { mode: 'size', id: s.id, sx: p.x, sy: p.y, start: { ...s } };
+        else if (Math.hypot(p.x - top.x, p.y - top.y) < tol) drag = { mode: 'turn', id: s.id, sx: p.x, sy: p.y, start: { ...s } };
+      }
+      if (!drag) {
+        const hit = topAt(design[side], p.x, p.y);
+        sel = hit?.id ?? null;
+        if (hit) drag = { mode: 'move', id: hit.id, sx: p.x, sy: p.y, start: { ...hit } };
+        paintSel();
+      }
+      if (drag) { cv.setPointerCapture(ev.pointerId); ev.preventDefault(); }
+      preview();
+    });
+    cv.addEventListener('pointermove', (ev) => {
+      if (!drag) return;
+      const p = toIn(ev); const i = design[side].findIndex((e) => e.id === drag!.id); if (i < 0) return;
+      const st = drag.start; let e: El = { ...design[side][i] };
+      if (drag.mode === 'move') e = { ...e, x: st.x + p.x - drag.sx, y: st.y + p.y - drag.sy };
+      else if (drag.mode === 'size') {
+        const d0 = Math.hypot(drag.sx - st.x, drag.sy - st.y), d1 = Math.hypot(p.x - st.x, p.y - st.y);
+        e = scaleEl(st, Math.max(0.05, d1 / Math.max(0.01, d0)), areaIn());
+      } else {
+        let deg = (Math.atan2(p.x - st.x, -(p.y - st.y)) * 180) / Math.PI;
+        for (const snap of [0, 90, 180, 270, 360, -90, -180]) if (Math.abs(deg - snap) < 4) deg = snap; // snaps straight
+        e = { ...e, rot: deg };
+      }
+      design[side][i] = e; preview();
+    });
+    const endDrag = () => { if (!drag) return; drag = null; commit(); };
+    cv.addEventListener('pointerup', endDrag); cv.addEventListener('pointercancel', endDrag);
+    document.addEventListener('keydown', (ev) => {
+      const s = selected(); if (!s || !isShirt() || (ev.target as HTMLElement)?.closest('input,select,textarea')) return;
+      const i = design[side].findIndex((e) => e.id === s.id); const step = ev.shiftKey ? 0.5 : 0.1;
+      const mv: Record<string, [number, number]> = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
+      if (mv[ev.key]) { ev.preventDefault(); design[side][i] = { ...s, x: s.x + mv[ev.key][0], y: s.y + mv[ev.key][1] }; commit(); }
+      else if (ev.key === 'Delete' || ev.key === 'Backspace') { ev.preventDefault(); act('delete'); }
+    });
+
+    // ---- the toolbar ------------------------------------------------------------------------------------------
+    function paintSel() {
+      const s = selected(); $('edSel').hidden = !s; $('edText').hidden = s?.type !== 'text';
+      if (s?.type === 'text') { ($('edTextVal') as HTMLInputElement).value = s.text; ($('edFont') as HTMLSelectElement).value = s.font; ($('edColor') as HTMLInputElement).value = s.color; ($('edBold') as HTMLInputElement).checked = s.bold; }
+    }
+    function act(what: string) {
+      const s = selected(); if (!s) return; const i = design[side].findIndex((e) => e.id === s.id); const a = areaIn();
+      if (what === 'delete') { design[side].splice(i, 1); sel = null; }
+      else if (what === 'center' || what === 'chest') design[side][i] = preset(s, what, a);
+      else if (what === 'bigger' || what === 'smaller') design[side][i] = scaleEl(s, what === 'bigger' ? 1.1 : 1 / 1.1, a);
+      else if (what === 'turn') design[side][i] = { ...s, rot: (s.rot + 15) % 360 };
+      paintSel(); commit();
+    }
+    document.querySelectorAll<HTMLButtonElement>('#edSel [data-act]').forEach((b) => b.addEventListener('click', () => act(b.dataset.act!)));
+    document.querySelectorAll<HTMLButtonElement>('.ed-sides button').forEach((b) => b.addEventListener('click', () => {
+      side = b.dataset.side as Side; sel = null; paintSel();
+      document.querySelectorAll('.ed-sides button').forEach((x) => x.classList.toggle('on', x === b)); onChange();
+    }));
+    /** Width per inch of letter height, for sizing a text box. */
+    function aspectOf(e: Pick<TextEl, 'text' | 'font' | 'bold'>) { g.save(); g.font = `${e.bold ? '700 ' : ''}100px ${fontCss(e.font)}`; const w = g.measureText(e.text || ' ').width / 100; g.restore(); return Math.max(0.3, w); }
+    function retext(patch: Partial<TextEl>) {
+      const s = selected(); if (!s || s.type !== 'text') return; const i = design[side].findIndex((e) => e.id === s.id);
+      const n = { ...s, ...patch } as TextEl; const w = aspectOf(n) * n.size;
+      design[side][i] = { ...n, w: Math.max(0.5, w), h: n.size * 1.25 }; preview();
+    }
+    $('edAddText').addEventListener('click', () => {
+      const text = t('po.ed.newtext'); const e = placeText(newId(), text, aspectOf({ text, font: 'block', bold: false }), areaIn(), design[side].length);
+      const color = product.colors.find((c: any) => c.id === picks().color)?.hex ?? '#ffffff';
+      const light = parseInt(color.slice(1, 3), 16) + parseInt(color.slice(3, 5), 16) + parseInt(color.slice(5, 7), 16) > 380;
+      design[side].push({ ...e, color: light ? '#1b1b1b' : '#ffffff' }); sel = e.id; paintSel(); commit();
+      ($('edTextVal') as HTMLInputElement).select();
+    });
+    $('edTextVal').addEventListener('input', () => retext({ text: ($('edTextVal') as HTMLInputElement).value }));
+    $('edFont').addEventListener('change', () => { retext({ font: ($('edFont') as HTMLSelectElement).value }); commit(); });
+    $('edColor').addEventListener('input', () => retext({ color: ($('edColor') as HTMLInputElement).value }));
+    $('edBold').addEventListener('change', () => { retext({ bold: ($('edBold') as HTMLInputElement).checked }); commit(); });
+    for (const id of ['edTextVal', 'edColor']) $(id).addEventListener('change', commit);
+    for (const f of FONTS) { const o = document.createElement('option'); o.value = f.id; o.textContent = f.name; o.style.fontFamily = f.css; ($('edFont') as HTMLSelectElement).appendChild(o); }
+    $('edUndo').addEventListener('click', () => { const d = hist.undo(); if (d) { design = d; sel = null; paintSel(); ($('edUndo') as HTMLButtonElement).disabled = !hist.canUndo; onChange(); } });
+    $('edReset').addEventListener('click', () => { if (!confirm(t('po.ed.confirm'))) return; design = emptyDesign(); sel = null; paintSel(); commit(); });
+    $('edFile').addEventListener('change', () => {
+      const input = $('edFile') as HTMLInputElement; const f = input.files?.[0]; input.value = ''; if (!f) return;
+      if (!/^image\/(png|jpeg)$/.test(f.type)) { say(t('po.need.type'), true); return; }
+      const img = new Image();
+      img.onload = () => { const id = newId(); pics.set(id, img); design[side].push(placeImage(id, img.naturalWidth, img.naturalHeight, areaIn())); sel = id; paintSel(); commit(); };
+      img.src = URL.createObjectURL(f);
+    });
+
+    // ---- the files the printer gets -----------------------------------------------------------------------------
+    /** Each printed side: the whole print area at 150 dots per inch, clear where there's no design; a poster or flyer: the cropped page. */
     async function printFiles(): Promise<{ file: string; data: string }[]> {
       const DPI = 150; const out: { file: string; data: string }[] = [];
       if (product.kind === 'flat') {
-        const img = imgs.front!; const z = product.sizes.find((x: any) => x.id === ($('poSize') as HTMLSelectElement).value);
-        const c = cropFor(img, z); const dpi = Math.min(DPI, c.sw / z.w_in);
-        const cv = document.createElement('canvas'); cv.width = Math.round(z.w_in * dpi); cv.height = Math.round(cv.width * z.h_in / z.w_in);
-        cv.getContext('2d')!.drawImage(img, c.sx, c.sy, c.sw, c.sh, 0, 0, cv.width, cv.height);
-        out.push({ file: 'default', data: cv.toDataURL('image/jpeg', 0.92) }); return out;
+        const z = product.sizes.find((x: any) => x.id === ($('poSize') as HTMLSelectElement).value);
+        const c = cropFor(flatImg!, z); const dpi = Math.min(DPI, c.sw / z.w_in);
+        const pc = document.createElement('canvas'); pc.width = Math.round(z.w_in * dpi); pc.height = Math.round(pc.width * z.h_in / z.w_in);
+        pc.getContext('2d')!.drawImage(flatImg!, c.sx, c.sy, c.sw, c.sh, 0, 0, pc.width, pc.height);
+        out.push({ file: 'default', data: pc.toDataURL('image/jpeg', 0.92) }); return out;
       }
-      const p = picks();
-      for (const spotId of p.spots) {
-        const spot = spotOf(spotId); const img = imgs[spot.file]!;
-        const cv = document.createElement('canvas'); cv.width = spot.w_in * DPI; cv.height = spot.h_in * DPI;
-        const pl = placed(img, spot); cv.getContext('2d')!.drawImage(img, pl.x * DPI, pl.y * DPI, pl.w * DPI, pl.h * DPI);
-        out.push({ file: spot.file, data: cv.toDataURL('image/png') });
+      const a = areaIn();
+      for (const sd of ['front', 'back'] as const) {
+        if (!design[sd].length) continue;
+        const pc = document.createElement('canvas'); pc.width = Math.round(a.w * DPI); pc.height = Math.round(a.h * DPI);
+        const ctx = pc.getContext('2d')!; for (const e of design[sd]) drawEl(ctx, e, DPI, 0, 0);
+        out.push({ file: sd, data: pc.toDataURL('image/png') });
       }
       return out;
-    }
-
-    // ---- the preview --------------------------------------------------------------------------------------
-    function preview() {
-      const cv = $('poCanvas') as HTMLCanvasElement; const g = cv.getContext('2d')!; g.clearRect(0, 0, cv.width, cv.height);
-      if (product.kind === 'flat') {
-        const z = product.sizes.find((x: any) => x.id === ($('poSize') as HTMLSelectElement).value);
-        const H = 480, W = H * z.w_in / z.h_in; const x0 = (cv.width - W) / 2, y0 = 40;
-        g.fillStyle = '#fff'; g.shadowColor = 'rgba(0,0,0,.25)'; g.shadowBlur = 14; g.fillRect(x0, y0, W, H); g.shadowBlur = 0;
-        if (imgs.front) { const c = cropFor(imgs.front, z); g.drawImage(imgs.front, c.sx, c.sy, c.sw, c.sh, x0, y0, W, H); }
-        else { g.fillStyle = '#9a9a9a'; g.font = '16px sans-serif'; g.textAlign = 'center'; g.fillText(t('po.yourpic'), cv.width / 2, y0 + H / 2); }
-        return;
-      }
-      const color = product.colors.find((c: any) => c.id === picks().color)?.hex ?? '#fff';
-      // A plain shirt: body, sleeves and collar, with the front print area (11 × 14 in) drawn on its chest.
-      g.fillStyle = color; g.strokeStyle = '#7a7a7a'; g.lineWidth = 2; g.beginPath();
-      g.moveTo(150, 40); g.lineTo(70, 80); g.lineTo(20, 190); g.lineTo(90, 220); g.lineTo(110, 170); g.lineTo(110, 540); g.lineTo(370, 540);
-      g.lineTo(370, 170); g.lineTo(390, 220); g.lineTo(460, 190); g.lineTo(410, 80); g.lineTo(330, 40); g.quadraticCurveTo(240, 110, 150, 40); g.closePath(); g.fill(); g.stroke();
-      const area = { x: 145, y: 120, w: 190, h: 242 }; // 11 × 14 in on screen
-      const p = picks(); const fs = p.spots.find((x: string) => x !== 'back');
-      if (fs && imgs.front) { const pl = placed(imgs.front, spotOf(fs)); const k = area.w / 11; g.drawImage(imgs.front, area.x + pl.x * k, area.y + pl.y * k, pl.w * k, pl.h * k); }
-      else if (fs) { g.setLineDash([6, 5]); g.strokeStyle = '#999'; const sp = spotOf(fs); const [cx, top, bw, bh] = sp.box; const k = area.w / 11; g.strokeRect(area.x + (11 * cx - 11 * bw / 2) * k, area.y + 14 * top * k, 11 * bw * k, 14 * bh * k); g.setLineDash([]); }
-      if (p.spots.includes('back')) { g.fillStyle = '#555'; g.font = '14px sans-serif'; g.textAlign = 'center'; g.fillText(t('po.plusback'), 240, 520); }
     }
 
     // ---- price ----------------------------------------------------------------------------------------------
     let quoteTimer = 0;
     function onChange() {
-      $('poArtBack').hidden = !(product.kind === 'apparel' && ($('poBack') as HTMLInputElement).checked);
-      $('poArtFront').hidden = product.kind === 'apparel' && (document.querySelector('input[name=frontspot]:checked') as HTMLInputElement).value === 'none';
       $('poAddr').hidden = (document.querySelector('input[name=shipto]:checked') as HTMLInputElement).value !== 'home';
       if (msg.classList.contains('err')) { msg.textContent = ''; msg.className = ''; } // an old warning goes once anything changes
       const cn = document.getElementById('poColorName'); if (cn) cn.textContent = product.colors?.find((c: any) => c.id === picks().color)?.name ?? '';
@@ -241,16 +407,14 @@ const want = Astro.url.searchParams.get('product') ?? '';
       const rows = [...r.j.lines.map((l: any) => [`${l.qty} × ${l.name}`, l.amount]), [r.j.shipping_source === 'flat' ? t('po.shipest') : r.j.shipping_days ? tf('po.shipdays', { min: r.j.shipping_days[0], max: r.j.shipping_days[1] }) : t('po.shipping'), r.j.shipping], ...(r.j.tax ? [[tf('po.tax', { pct: r.j.tax.percent }), r.j.tax.amount]] : []), ...(r.j.fee ? [[t('po.fee'), r.j.fee.amount]] : [])];
       box.innerHTML = '<table class="list po-total"><tbody></tbody><tfoot><tr><th></th><th></th></tr></tfoot></table>';
       const tb = box.querySelector('tbody')!;
-      for (const [k, v] of rows) { const tr = document.createElement('tr'); const a = document.createElement('td'); a.textContent = String(k); const b = document.createElement('td'); b.textContent = usd(Number(v)); tr.append(a, b); tb.appendChild(tr); }
+      for (const [k, val] of rows) { const tr = document.createElement('tr'); const a = document.createElement('td'); a.textContent = String(k); const b = document.createElement('td'); b.textContent = usd(Number(val)); tr.append(a, b); tb.appendChild(tr); }
       const th = box.querySelectorAll('tfoot th'); th[0].textContent = t('po.total'); th[1].textContent = usd(r.j.total);
     }
-    function loadFile(input: HTMLInputElement, side: 'front' | 'back') {
-      input.addEventListener('change', () => {
-        const f = input.files?.[0]; if (!f) return;
-        if (!/^image\/(png|jpeg)$/.test(f.type)) { say(t('po.need.type'), true); input.value = ''; return; }
-        const img = new Image(); img.onload = () => { imgs[side] = img; onChange(); }; img.src = URL.createObjectURL(f);
-      });
-    }
+    ($('poFileFront') as HTMLInputElement).addEventListener('change', () => {
+      const input = $('poFileFront') as HTMLInputElement; const f = input.files?.[0]; if (!f) return;
+      if (!/^image\/(png|jpeg)$/.test(f.type)) { say(t('po.need.type'), true); input.value = ''; return; }
+      const img = new Image(); img.onload = () => { flatImg = img; onChange(); }; img.src = URL.createObjectURL(f);
+    });
 
     // ---- check out ------------------------------------------------------------------------------------------
     async function order() {
@@ -274,13 +438,12 @@ const want = Astro.url.searchParams.get('product') ?? '';
       const tabbed = cat.products.filter((p: any) => p.kind === 'flat' || p.id === product.id);
       for (const p of tabbed) {
         const b = document.createElement('button'); b.type = 'button'; b.className = `vm-tab${p.id === product.id ? ' on' : ''}`; b.textContent = p.name; b.setAttribute('role', 'tab');
-        b.addEventListener('click', () => { product = p; imgs.front = imgs.back = null; ($('poFileFront') as HTMLInputElement).value = ''; ($('poFileBack') as HTMLInputElement).value = ''; tabs.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); history.replaceState(null, '', `?product=${p.id}`); paintProduct(); });
+        b.addEventListener('click', () => { product = p; flatImg = null; ($('poFileFront') as HTMLInputElement).value = ''; tabs.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); history.replaceState(null, '', `?product=${p.id}`); paintProduct(); });
         tabs.appendChild(b);
       }
       paintProduct();
       $('poForm').addEventListener('input', onChange); $('poForm').addEventListener('change', onChange);
       $('poSize').addEventListener('change', () => { paintQty(); onChange(); });
-      loadFile($('poFileFront') as HTMLInputElement, 'front'); loadFile($('poFileBack') as HTMLInputElement, 'back');
       document.getElementById('poOrder')?.addEventListener('click', order);
       if (new URLSearchParams(location.search).has('cancelled')) say(t('po.cancelled'));
     })();

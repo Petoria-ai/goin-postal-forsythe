@@ -1,0 +1,61 @@
+import { describe, it, expect } from 'vitest';
+import { emptyDesign, placeImage, placeText, preset, scaleEl, hits, topAt, dpiOf, lowestDpi, spotsFor, outside, clampEl, History, corner, fontCss } from '../src/lib/shirtDesign';
+
+// The shirt design editor (Peter, Nov 29 2026): free placement on the front and back, text, sharpness, undo.
+const A = { w: 11, h: 14 };
+
+describe('shirt design editor', () => {
+  it('fits a new picture to the area and works out how sharp it prints', () => {
+    const e = placeImage('a', 3000, 3000, A);
+    expect(e.w).toBeCloseTo(7.7, 2);
+    expect(e.x).toBe(5.5);
+    expect(dpiOf(e)).toBe(389);
+    const small = placeImage('b', 600, 600, A);
+    expect(dpiOf(small)).toBeLessThan(100);
+    expect(lowestDpi([e, small])).toBe(dpiOf(small));
+    expect(lowestDpi([])).toBeNull();
+  });
+
+  it('places presets, scales, and keeps things inside the area', () => {
+    const e = placeImage('a', 2000, 1000, A);
+    const chest = preset(e, 'chest', A);
+    expect(chest.w).toBeLessThanOrEqual(3.5);
+    expect(chest.x).toBeGreaterThan(A.w / 2);
+    const big = scaleEl(e, 1.25, A);
+    expect(big.w).toBeCloseTo(e.w * 1.25, 2);
+    expect(big.h / big.w).toBeCloseTo(e.h / e.w, 3);
+    const t = placeText('t', 'GO TEAM', 4, A);
+    const t2 = scaleEl(t, 0.5, A);
+    expect(t2.size).toBeCloseTo(t.size * 0.5, 2);
+    const moved = clampEl({ ...e, x: 40, y: -3, rot: 370 }, A);
+    expect([moved.x, moved.y, moved.rot]).toEqual([11, 0, 10]);
+    expect(outside({ ...e, x: 0.5 }, A)).toBe(true);
+    expect(outside(e, A)).toBe(false);
+    expect(fontCss('nope')).toContain('Arial');
+  });
+
+  it('finds what was tapped, even when turned', () => {
+    const e = { ...placeImage('a', 1000, 200, A), rot: 90 };
+    expect(hits(e, e.x, e.y + e.w / 2 - 0.1)).toBe(true);  // along the turned long side
+    expect(hits(e, e.x + e.w / 2 - 0.1, e.y)).toBe(false);
+    const c = corner({ ...e, rot: 0 }, 1, 1);
+    expect(c).toEqual({ x: e.x + e.w / 2, y: e.y + e.h / 2 });
+    const top = placeImage('b', 1000, 1000, A);
+    expect(topAt([e, top], top.x, top.y)?.id).toBe('b');
+    expect(topAt([e], 0.1, 13.9)).toBeNull();
+  });
+
+  it('knows which sides print, and undoes changes', () => {
+    const d = emptyDesign();
+    expect(spotsFor(d)).toEqual([]);
+    const h = new History(); h.reset(d);
+    d.front.push(placeImage('a', 1000, 1000, A)); h.push(d);
+    d.back.push(placeText('t', 'MONROE', 5, A)); h.push(d);
+    expect(spotsFor(d)).toEqual(['front', 'back']);
+    const was = h.undo()!;
+    expect(spotsFor(was)).toEqual(['front']);
+    expect(h.undo()!.front).toEqual([]);
+    expect(h.undo()).toBeNull();
+    expect(h.canUndo).toBe(false);
+  });
+});
