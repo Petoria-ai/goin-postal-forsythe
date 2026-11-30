@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Agent Ops</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion-like play on work: a game screen that is really an ops board
+   IDEA an arcade of pixel-art rooms, one per money idea, each a team of bots with a neon frame
+   PICTURE the 3×3 grid of live rooms; bots type, sleep when idle, people wave at gates
+   COLOUR near-black ground; each room its own neon; green money, amber approvals
+   TYPE Pixelify Sans for numbers and names + Inter for reading
+   LAYOUT laptop: stat bar, rooms grid left, approvals and log right; phone: stat bar, rooms one column, approvals, log */
+:root{color-scheme:dark;--bg:#07080f;--panel:#10131f;--edge:#262c44;--ink:#eef1fa;--dim:#9aa3bd;--money:#45e08a;--amber:#ffb627;--you:#e8f1fb}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:18px 40px;padding-left:max(3vw,16px,env(safe-area-inset-left,0px));padding-right:max(3vw,16px,env(safe-area-inset-right,0px));max-width:1600px;margin:0 auto}
+.px{font-family:"Pixelify Sans",system-ui,sans-serif}
+.top{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center;justify-content:space-between;background:var(--panel);border:1px solid var(--edge);border-radius:12px;padding:12px 16px;margin-bottom:16px}
+h1{margin:0;font:700 clamp(28px,3.4vw,40px)/1.05 "Pixelify Sans",system-ui,sans-serif}
+h1 small{display:block;font:500 14px Inter,system-ui,sans-serif;color:var(--dim);margin-top:4px}
+.kpis{display:flex;flex-wrap:wrap;gap:8px 22px}
+.kpi{white-space:nowrap}
+.kpi span{display:block;font-size:13px;color:var(--dim)}
+.kpi b{font:700 24px/1.1 "Pixelify Sans",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button,select,input[type=text]{font:600 14px Inter,system-ui,sans-serif;color:var(--ink);background:#1a1f33;border:1px solid var(--edge);border-radius:8px;padding:8px 12px;min-height:40px}
+button{cursor:pointer}
+button:hover{background:#242a44}
+button:focus-visible,select:focus-visible,input:focus-visible,.room:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+button[aria-pressed=true]{background:var(--amber);color:#2a1a00;border-color:var(--amber)}
+.seg{display:inline-flex;border:1px solid var(--edge);border-radius:9px;overflow:hidden}
+.seg button{border:0;border-radius:0;min-width:44px}
+label.tog{display:inline-flex;gap:8px;align-items:center;color:var(--dim);font-weight:500}
+label.tog input{width:18px;height:18px;accent-color:var(--amber)}
+.layout{display:grid;gap:16px}
+@media(min-width:1180px){.layout{grid-template-columns:minmax(0,1fr) 340px}}
+.rooms{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr));gap:14px;grid-auto-flow:dense}
+.room{--c:#fff;background:#0b0d16;border:3px solid var(--c);border-radius:10px;box-shadow:0 0 14px color-mix(in srgb,var(--c) 45%,transparent);overflow:hidden;cursor:pointer;display:flex;flex-direction:column}
+.room.big{grid-column:span 2;grid-row:span 2}
+@media(max-width:640px){.room.big{grid-column:auto;grid-row:auto}}
+.room canvas{display:block;width:100%;aspect-ratio:16/10;image-rendering:pixelated;background:#000}
+.rh{display:flex;justify-content:space-between;gap:8px;align-items:baseline;padding:8px 10px 2px}
+.rh b{font:700 17px "Pixelify Sans",system-ui,sans-serif;color:var(--c)}
+.rh .m{font:700 15px "Pixelify Sans",system-ui,sans-serif;color:var(--money);white-space:nowrap}
+.rs{padding:0 10px 9px;color:var(--dim);font-size:13px}
+.rs .w{color:var(--amber);font-weight:600}
+.detail{display:none;padding:0 10px 12px;font-size:14px}
+.room.big .detail{display:block}
+.detail ol{margin:4px 0 8px;padding-left:20px;columns:2;column-gap:20px}
+.detail li{break-inside:avoid}
+.detail a{color:var(--c)}
+.st-work{color:var(--money)}.st-wait{color:var(--amber)}.st-idle{color:var(--dim)}
+.lab{padding:10px;display:grid;gap:8px}
+.lab p{margin:0;color:var(--dim);font-size:13px}
+.lab input,.lab select{width:100%;font-size:16px}
+.side{display:grid;gap:14px;align-content:start}
+@media(min-width:700px) and (max-width:1179px){.side{grid-template-columns:1fr 1fr}}
+.card{background:var(--panel);border:1px solid var(--edge);border-radius:12px;padding:14px 16px}
+.card h2{font:700 18px "Pixelify Sans",system-ui,sans-serif;margin:0 0 10px}
+.card h2 em{font-style:normal;color:var(--amber)}
+.ap{list-style:none;margin:0;padding:0;display:grid;gap:8px;max-height:430px;overflow:auto}
+.ap li{border-left:4px solid var(--c);background:#161a2b;border-radius:8px;padding:9px 11px}
+.ap .r{font-size:13px;color:var(--c);font-weight:600}
+.ap .t{font-weight:600}
+.ap .b{display:flex;gap:8px;margin-top:7px}
+.ap .b button{flex:1;min-height:36px;padding:5px 8px}
+.ap .yes{background:var(--you);color:#17202d;border-color:var(--you)}
+.empty{color:var(--dim);margin:0}
+.log{list-style:none;margin:0;padding:0;font-size:14px;max-height:360px;overflow:auto}
+.log li{display:grid;grid-template-columns:auto 1fr;gap:10px;padding:5px 0;border-top:1px solid #1c2136}
+.log li:first-child{border-top:0}
+.log time{color:var(--dim);font-variant-numeric:tabular-nums;white-space:nowrap}
+.log i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:6px;background:var(--c)}
+.note{color:var(--dim);font-size:13px;margin:14px 0 0;max-width:110ch}
+</style>
+</head>
+<body>
+<div class="band">
+  <div class="top">
+    <h1>Agent ops<small id="clock">Day 30 · 9:00</small></h1>
+    <div class="kpis" id="kpis"></div>
+    <div class="controls">
+      <button id="play" aria-pressed="false">Pause</button>
+      <div class="seg" role="group" aria-label="Speed"><button data-sp="1" aria-pressed="true">1×</button><button data-sp="3" aria-pressed="false">3×</button><button data-sp="8" aria-pressed="false">8×</button></div>
+      <label class="tog"><input type="checkbox" id="auto"> Approve for me</label>
+    </div>
+  </div>
+  <div class="layout">
+    <div class="rooms" id="rooms"></div>
+    <aside class="side">
+      <div class="card"><h2>Approvals <em id="apn">0</em></h2><ul class="ap" id="ap"></ul></div>
+      <div class="card"><h2>What just happened</h2><ul class="log" id="log"></ul></div>
+    </aside>
+  </div>
+  <p class="note">Demo: every job, sale and dollar here is a made-up sample shaped by the plans in this folder, and the page talks to nothing. Yellow H bots are Claude Haiku, orange S is Sonnet on flagged work, grey boxes are plain scripts, and the light-blue people are you. Bots sleep (zzz) when they have nothing to do. Tap a room to open it.</p>
+</div>
+<script>
+{
+const R=[
+ {id:'etsy',name:'Etsy design studio',c:'#ff8a3d',th:'studio',earn:[8,11],done:'is live on Etsy',plan:'resale-macmini/dropship/README.md#14-trend-bots-a-boss-and-its-helpers',more:['Open the detailed bot office','resale-macmini/dropship/bot-office.html'],
+  st:[['Trend scout','H'],['You: pick','G'],['Idea sketcher','S'],['You: final art','G'],['Word check','X'],['You: USPTO','G'],['Listing writer','H'],['You: publish','G']],
+  jobs:['Sent with love from Monroe','Ouachita River sweetheart','Purple, green and gold parade','Crawfish boil season','Louisiana raised','Postal Santa mug'],mtd:184},
+ {id:'resale',name:'Resale workroom',c:'#35c4e8',th:'shelves',earn:[9,34],done:'sold',plan:'resale-macmini/README.md',more:['Open the resale tornado','resale-macmini/tornado.html'],
+  st:[['Photo job','X'],['Drafter','H'],['Check script','X'],['You: approve','G'],['Publisher','X'],['Sold-sync','X']],
+  jobs:['Vintage Pyrex bowl','Sony Walkman WM-2','Lot of 1990s cards','Craftsman socket set','Levi\'s denim jacket','Cast iron skillet'],mtd:612},
+ {id:'drop',name:'Dropship desk',c:'#45d36b',th:'dock',earn:[6,13],done:'shipped by the supplier',plan:'resale-macmini/dropship/README.md',
+  st:[['Feed reader','X'],['Drafter','H'],['Margin floor','X'],['You: approve','G'],['Order job','X'],['Tracking','X']],
+  jobs:['LED desk lamp','Insulated tumbler','Dog cooling mat','Phone tripod','Label maker'],mtd:96},
+ {id:'ship',name:'Shipping counter',c:'#f2b705',th:'counter',earn:[2,6],done:'is printed and on the way',plan:'../shipping-client/README.md',
+  st:[['Order import','X'],['Rate shopper','X'],['Address check','X'],['Label buyer','X'],['Printer agent','X'],['Tracker','X']],
+  jobs:['Etsy order #4471','eBay order 12-0931','Walk-in label','Business account batch','Shopify order #1093','Return drop-off'],mtd:431},
+ {id:'print',name:'Print shop',c:'#a970ff',th:'press',earn:[25,130],done:'ready for pickup',plan:'business-cards/README.md',
+  st:[['Order intake','X'],['Proof maker','X'],['You: proof OK','G'],['Router','X'],['Pickup texter','X']],
+  jobs:['500 linen cards','Yard signs ×10','24 shirts, one color','Postcards ×200','Banner 3 × 6 ft'],mtd:540},
+ {id:'mail',name:'Mailbox room',c:'#5b8def',th:'boxes',earn:[15,30],done:'renewed',plan:'../physical-mailbox/tools/calc/README.md',
+  st:[['Renewal watcher','X'],['Reminder writer','H'],['You: send','G'],['Payment check','X']],
+  jobs:['Box 112 renewal','Box 087 Form 1583','Box 140 renewal','Box 023 key reissue'],mtd:315},
+ {id:'cash',name:'Cash station',c:'#ff4d5e',th:'vault',earn:[18,45],done:'closed and logged',plan:'cash-services/README.md',
+  st:[['Drawer count','X'],['Close writer','H'],['You: sign the close','G'],['Deposit log','X']],
+  jobs:['Tuesday close','Wednesday close','Thursday close','Friday close'],mtd:128},
+ {id:'stores',name:'PeterShip for stores',c:'#ff5fc8',th:'map',earn:[49,99],done:'signed up',plan:'../shipping-client/for-other-stores/README.md',
+  st:[['Lead finder','H'],['You: call','G'],['Setup script','X'],['Support drafter','H'],['You: reply','G']],
+  jobs:['Store in Ruston','Store in Shreveport','Store in Jackson, MS','Store in Little Rock'],mtd:158}
+];
+const RECIPES={designs:[['Trend scout','H'],['You: pick','G'],['Maker','S'],['You: final OK','G'],['Listing writer','H'],['You: publish','G']],
+ items:[['Photo job','X'],['Drafter','H'],['Check script','X'],['You: approve','G'],['Publisher','X']],
+ service:[['Lead finder','H'],['You: call','G'],['Setup script','X'],['Follow-up writer','H'],['You: send','G']]};
+const NEON=['#00e5d4','#ffe14d','#ff7ab6','#8cff5a','#7fb2ff','#ffa04d'];
+const COL={H:'#f2b705',S:'#ff9f45',X:'#a8a8b8'};
+const PW=160,PH=100;
+let speed=1,run=true,auto=false,simT=9*60,uid=0,dirty=true,nn=0;
+const logs=[];
+const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const rnd=(a,b)=>a+Math.random()*(b-a);
+const clockTxt=()=>{const m=Math.floor(simT)%1440;return `Day 30 · ${Math.floor(m/60)}:${String(m%60).padStart(2,'0')}`;};
+function mix(h,k){const n=parseInt(h.slice(1),16);const r=n>>16,g=n>>8&255,b=n&255;const f=v=>Math.round(v*k+8*(1-k));return `rgb(${f(r)},${f(g)},${f(b+6)})`;}
+function setup(r){r.jobs=r.jobs||[];r.act=[];r.pi=0;r.spawn=rnd(1,4);r.earned=r.mtd||0;r.count=0;
+ const n=r.st.length,top=Math.ceil(n/2);r.pos=r.st.map((s,i)=>{const row=i<top?0:1,k=row?n-1-i:i,cnt=row?n-top:top;return {x:Math.round((k+.5)*PW/cnt),y:row?84:52};});}
+R.forEach(setup);
+function log(r,m){logs.unshift({t:clockTxt(),c:r.c,m});if(logs.length>50)logs.length=50;dirty=true;}
+function busyAt(r,i){return r.act.some(j=>j.st===i&&j.ph==='work');}
+function go(r,j,i){const a=j.st<0?{x:2,y:40}:r.pos[j.st];j.fx=a.x;j.fy=a.y;j.st=i;j.ph='move';j.p=0;}
+function arrive(r,j){const s=r.st[j.st];if(s[1]==='G'){j.ph='wait';j.t=1.5;dirty=true;}else j.ph='q';}
+function finish(r,j){const last=j.st===r.st.length-1;if(!last){go(r,j,j.st+1);return;}
+ const e=rnd(r.earn[0],r.earn[1]);r.earned+=e;r.count++;r.act.splice(r.act.indexOf(j),1);log(r,`${j.name} ${r.done}. +$${e.toFixed(2)}`);}
+function approve(r,j,yes){if(j.ph!=='wait')return;const g=r.st[j.st][0].replace('You: ','');
+ if(yes){log(r,`You OK'd "${j.name}" (${g}).`);finish(r,j);}else{log(r,`You sent back "${j.name}" (${g}).`);r.act.splice(r.act.indexOf(j),1);}dirty=true;}
+function step(dt){simT+=dt*.5;
+ for(const r of R){if(!r.st.length)continue;
+  r.spawn-=dt;if(r.spawn<=0&&r.act.length<3&&r.jobs.length){const name=r.jobs[r.pi++%r.jobs.length];const j={id:++uid,name,st:-1,ph:'move',p:0,col:NEON[uid%NEON.length]};r.act.push(j);go(r,j,0);r.spawn=rnd(5,10);}
+  for(const j of [...r.act]){
+   if(j.ph==='move'){const b=r.pos[j.st];const d=Math.hypot(b.x-j.fx,b.y-j.fy)||1;j.p+=dt*40/d;if(j.p>=1){j.p=1;arrive(r,j);}}
+   else if(j.ph==='q'){if(!busyAt(r,j.st)){j.ph='work';j.t=rnd(2,4.5)*(r.st[j.st][1]==='S'?1.4:1);}}
+   else if(j.ph==='work'){j.t-=dt;if(j.t<=0)finish(r,j);}
+   else if(j.ph==='wait'&&auto){j.t-=dt;if(j.t<=0)approve(r,j,true);}
+  }}}
+/* ---------- pixel drawing ---------- */
+function P(x,y,w,h,c){this.fillStyle=c;this.fillRect(Math.round(x),Math.round(y),w,h);}
+function props(g,r,f){const c=r.c;
+ if(r.th==='studio'){g.p(12,8,58,1,'#888');[[14,'#ff6b6b'],[24,'#ffd166'],[34,'#4fc1c6'],[44,'#a970ff'],[54,'#ff8a3d']].forEach(([x,k])=>{g.p(x,9,8,9,k);g.p(x-1,10,10,3,k);});g.p(126,4,18,14,'#e8e1cf');g.p(128,6,14,10,c);g.p(132,8,6,6,'#fff');g.p(124,18,2,4,'#7a5a3a');g.p(142,18,2,4,'#7a5a3a');}
+ if(r.th==='shelves'){for(let s=0;s<3;s++){const x=8+s*52;g.p(x,4,40,18,'#3a2c1e');for(let k=0;k<2;k++){g.p(x,12+k*9,40,1,'#6b4f33');for(let b=0;b<4;b++)g.p(x+3+b*9,5+k*9,7,7,['#c9a46b','#8e6b45','#d8b98a','#b0885a'][(b+k+s)%4]);}}}
+ if(r.th==='dock'){g.p(54,3,52,19,'#5c6270');for(let k=0;k<6;k++)g.p(54,4+k*3,52,1,'#454a55');g.p(54,19,52,3,'#ffcc00');for(let k=0;k<7;k++)g.p(56+k*7,19,3,3,'#222');g.p(10,8,16,10,'#c9a46b');g.p(128,8,16,10,'#c9a46b');g.p(132,4,9,4,'#b0885a');}
+ if(r.th==='counter'){g.p(0,18,PW,5,'#6b4f33');g.p(0,17,PW,1,'#a77c4f');g.p(20,12,12,5,'#cfd3dc');g.p(22,10,8,2,'#9aa0ad');g.p(120,10,14,7,'#e8e8ee');g.p(122,9,10,2,'#fff');g.p(70,4,20,8,'#1d2b4f');g.p(72,6,16,4,c);}
+ if(r.th==='press'){g.p(46,3,68,19,'#4b4f5c');g.p(50,6,60,6,'#2b2e36');const s=f%4;for(let k=0;k<6;k++)g.p(52+k*10+s,8,4,2,'#9aa0ad');g.p(60,14,40,3,'#fff');g.p(62,15,12,1,c);g.p(78,15,16,1,'#ff5fc8');}
+ if(r.th==='boxes'){for(let y=0;y<3;y++)for(let x=0;x<14;x++){g.p(10+x*10,3+y*6,9,5,'#b08d3c');g.p(16+x*10,5+y*6,2,1,'#3a2c10');}}
+ if(r.th==='vault'){g.p(62,2,36,20,'#5c6270');g.p(66,4,28,16,'#8a909c');g.p(78,8,4,8,'#cfd3dc');g.p(74,11,12,2,'#cfd3dc');g.p(14,6,14,14,'#2b2e36');g.p(16,8,10,4,c);g.p(16,14,10,2,'#45e08a');}
+ if(r.th==='map'){g.p(30,3,100,19,'#1f4a6b');g.p(44,7,30,10,'#3d7a4f');g.p(86,6,28,12,'#3d7a4f');[[52,10],[64,13],[94,9],[104,14]].forEach(([x,y],i)=>{if((f+i)%4<3)g.p(x,y,2,2,c);});g.p(58,12,3,3,'#f2b705');}
+ if(r.th==='lab'){g.p(30,3,70,17,'#e8e8ee');g.p(34,7,20,1,'#4a6cd4');g.p(34,10,32,1,'#d44a4a');g.p(34,13,14,1,'#4a6cd4');g.p(70,6,20,10,'#fff');g.p(72,8,4,4,c);g.p(80,8,8,1,'#888');g.p(80,11,6,1,'#888');g.p(126,8,8,12,'#3d7a4f');g.p(124,6,12,4,'#5bbd6e');}
+}
+function bot(g,x,y,k,work,f){const c=COL[k];if(k==='X'){g.p(x-4,y-11,8,9,c);g.p(x-3,y-10,6,2,'#1a1a22');g.p(x-2,y-10,4,1,work&&f%2?'#ffe14d':'#7ff7ff');g.p(x-2,y-6,4,3,'#6b6b78');return;}
+ g.p(x,y-14,1,2,'#aaa');g.p(x,y-15,1,1,c);g.p(x-4,y-12,8,6,c);g.p(x-3,y-10,6,2,'#1a1406');g.p(x-2,y-10,1,1,'#7ff7ff');g.p(x+1,y-10,1,1,'#7ff7ff');g.p(x-3,y-6,6,4,'#3a3f52');g.p(x-1,y-5,2,2,c);
+ if(work){g.p(x-5,y-(f%2?4:5),2,2,'#3a3f52');g.p(x+3,y-(f%2?5:4),2,2,'#3a3f52');}}
+function person(g,x,y,wait,f){g.p(x-3,y-13,6,2,'#2b1a10');g.p(x-3,y-11,6,4,'#c58c5c');g.p(x-2,y-10,1,1,'#222');g.p(x+1,y-10,1,1,'#222');g.p(x-4,y-7,8,5,'#e8f1fb');if(wait){g.p(x+4,y-(f%2?11:9),2,4,'#e8f1fb');if(f%2)g.p(x+1,y-19,2,4,'#ffb627'),g.p(x+1,y-14,2,1,'#ffb627');}}
+function drawRoom(r,f){const g=r.g;if(!g)return;
+ for(let y=0;y<PH;y+=8)for(let x=0;x<PW;x+=8)g.p(x,y,8,8,((x+y)/8)%2?mix(r.c,.16):mix(r.c,.11));
+ g.p(0,0,PW,24,mix(r.c,.07));g.p(0,23,PW,1,mix(r.c,.4));g.p(0,38,3,12,'#000');
+ props(g,r,f);
+ r.st.forEach((s,i)=>{const p=r.pos[i],work=busyAt(r,i),wait=r.act.some(j=>j.st===i&&j.ph==='wait');
+  if(s[1]==='G')person(g,p.x,p.y,wait,f);else bot(g,p.x,p.y,s[1],work,f);
+  g.p(p.x-9,p.y-3,18,6,s[1]==='G'?'#2c4a86':'#5a3f26');g.p(p.x-9,p.y+3,2,3,'#2a1e12');g.p(p.x+7,p.y+3,2,3,'#2a1e12');
+  g.p(p.x+2,p.y-7,6,4,'#111');g.p(p.x+3,p.y-6,4,2,work?r.c:'#26304a');
+  if(s[1]!=='G'&&!work&&!r.act.some(j=>j.st===i)){const z=(f+i)%6;if(z<4)g.p(p.x-6,p.y-16-z,3,1,'#cfd6ea'),g.p(p.x-5,p.y-17-z,1,1,'#cfd6ea'),g.p(p.x-6,p.y-18-z,3,1,'#cfd6ea');}});
+ r.act.forEach(j=>{let x,y;const b=r.pos[j.st];if(j.ph==='move'){x=j.fx+(b.x-j.fx)*j.p;y=j.fy+(b.y-j.fy)*j.p;}else{const same=r.act.filter(o=>o.st===j.st&&o.ph!=='move');const k=same.indexOf(j);x=b.x-14-k*4;y=b.y-6;}
+  g.p(x-2,y-3,5,6,'#fff');g.p(x-1,y-2,3,2,j.col);if(j.ph==='wait'&&f%2)g.p(x-3,y-4,7,1,'#ffb627');});}
+/* ---------- DOM ---------- */
+const roomsEl=document.getElementById('rooms');
+function roomHTML(r){if(r.lab)return `<div class="room" style="--c:${r.c}" data-id="lab"><canvas width="${PW}" height="${PH}" aria-label="Idea lab"></canvas><div class="rh"><b>Idea lab</b></div><form class="lab" id="labf"><p>Give one of your money ideas its own room of bots.</p><input type="text" id="labn" maxlength="28" placeholder="Name it, e.g. Custom mugs" required><select id="labr"><option value="designs">It sells designs I make</option><option value="items">It sells items I have</option><option value="service">It's a service I sell</option></select><button>Open a room</button></form></div>`;
+ return `<div class="room" tabindex="0" style="--c:${r.c}" data-id="${r.id}"><canvas width="${PW}" height="${PH}" aria-label="${esc(r.name)} room"></canvas><div class="rh"><b>${esc(r.name)}</b><span class="m" data-m></span></div><div class="rs" data-s></div><div class="detail" data-d></div></div>`;}
+const LAB={id:'lab',name:'Idea lab',c:'#e8f1fb',th:'lab',st:[],lab:true,act:[]};
+function build(){roomsEl.innerHTML=[...R,LAB].map(roomHTML).join('');
+ roomsEl.querySelectorAll('.room').forEach(el=>{const r=el.dataset.id==='lab'?LAB:R.find(x=>x.id===el.dataset.id);const cv=el.querySelector('canvas');const g=cv.getContext('2d');g.imageSmoothingEnabled=false;g.p=P;r.g=g;r.el=el;});
+ const f=document.getElementById('labf');f.onsubmit=e=>{e.preventDefault();const n=document.getElementById('labn').value.trim();if(!n)return;const rec=document.getElementById('labr').value;
+  const r={id:'u'+(++nn),name:n,c:NEON[nn%NEON.length],th:'lab',earn:rec==='service'?[30,90]:[6,25],done:rec==='service'?'signed up':'sold',st:RECIPES[rec],jobs:[1,2,3,4].map(k=>`${n} #${k}`),mtd:0};setup(r);R.push(r);build();log(r,`New room: ${n}. Its bots start work.`);};
+ dirty=true;}
+roomsEl.addEventListener('click',e=>{if(e.target.closest('a,form'))return;const el=e.target.closest('.room');if(!el||el.dataset.id==='lab')return;el.classList.toggle('big');dirty=true;});
+roomsEl.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.classList.contains('room')&&e.target.dataset.id!=='lab'){e.target.classList.toggle('big');dirty=true;}});
+const apEl=document.getElementById('ap');
+apEl.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const r=R.find(x=>x.id===b.dataset.r);const j=r&&r.act.find(x=>x.id===+b.dataset.j);if(j)approve(r,j,b.dataset.y==='1');});
+function render(){
+ let work=0,idle=0,waits=[],money=0,live=0;
+ R.forEach(r=>{let w=0,i=0;r.st.forEach((s,k)=>{if(s[1]==='G')return;busyAt(r,k)?w++:i++;});work+=w;idle+=i;money+=r.earned;live+=r.count;
+  const rw=r.act.filter(j=>j.ph==='wait');rw.forEach(j=>waits.push([r,j]));
+  if(!r.el)return;const put=(sel,h)=>{const n=r.el.querySelector(sel);if(n.innerHTML!==h)n.innerHTML=h;};r.el.querySelector('[data-m]').textContent='$'+Math.round(r.earned).toLocaleString();
+  put('[data-s]',`${w} working · ${i} idle${rw.length?` · <span class="w">${rw.length} need${rw.length>1?'':'s'} you</span>`:''}`);
+  if(r.el.classList.contains('big')){put('[data-d]',`<ol>${r.st.map((s,k)=>{const st=s[1]==='G'?(r.act.some(j=>j.st===k&&j.ph==='wait')?'<span class="st-wait">waiting for you</span>':'<span class="st-idle">clear</span>'):busyAt(r,k)?'<span class="st-work">working</span>':'<span class="st-idle">idle</span>';return `<li>${esc(s[0])} <small>(${s[1]==='H'?'Haiku':s[1]==='S'?'Sonnet':s[1]==='X'?'script':'you'})</small>: ${st}</li>`}).join('')}</ol>${r.plan?`<a href="${r.plan}">The plan</a>`:''}${r.more?` · <a href="${r.more[1]}">${esc(r.more[0])}</a>`:''}`);}});
+ document.getElementById('kpis').innerHTML=[['Month to date (sample)','$'+Math.round(money).toLocaleString(),'var(--money)'],['Agents',`${work} working · ${idle} idle`,'var(--ink)'],['Done today',live,'var(--ink)'],['Approvals',waits.length,'var(--amber)']].map(([l,v,c])=>`<div class="kpi"><span>${l}</span><b style="color:${c}">${v}</b></div>`).join('');
+ document.getElementById('clock').textContent=clockTxt();
+ if(dirty){document.getElementById('apn').textContent=waits.length;
+  apEl.innerHTML=waits.length&&!auto?waits.map(([r,j])=>`<li style="--c:${r.c}"><div class="r">${esc(r.name)} · ${esc(r.st[j.st][0].replace('You: ',''))}</div><div class="t">${esc(j.name)}</div><div class="b"><button class="yes" data-r="${r.id}" data-j="${j.id}" data-y="1">Approve</button><button data-r="${r.id}" data-j="${j.id}" data-y="0">Send back</button></div></li>`).join(''):`<p class="empty">${auto?'Approving for you (demo).':'Nothing waiting. The bots are working.'}</p>`;
+  document.getElementById('log').innerHTML=logs.slice(0,30).map(l=>`<li style="--c:${l.c}"><time>${l.t}</time><span><i></i>${esc(l.m)}</span></li>`).join('');dirty=false;}}
+document.getElementById('play').onclick=e=>{run=!run;e.target.textContent=run?'Pause':'Play';e.target.setAttribute('aria-pressed',String(!run));};
+document.querySelectorAll('[data-sp]').forEach(b=>b.onclick=()=>{speed=+b.dataset.sp;document.querySelectorAll('[data-sp]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));});
+document.getElementById('auto').onchange=e=>{auto=e.target.checked;dirty=true;};
+build();
+auto=true;for(let i=0;i<300;i++)step(.1);auto=false;for(let i=0;i<45;i++)step(.1);dirty=true;
+let last=performance.now(),fr=0,acc=0;
+function frame(now){const dt=Math.min(.1,(now-last)/1000);last=now;if(run)step(dt*speed);acc+=dt;if(acc>.25){acc=0;fr++;}
+ [...R,LAB].forEach(r=>drawRoom(r,run?fr:0));render();requestAnimationFrame(frame);}
+if(matchMedia('(prefers-reduced-motion: reduce)').matches){run=false;const b=document.getElementById('play');b.textContent='Play';b.setAttribute('aria-pressed','true');}
+requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>

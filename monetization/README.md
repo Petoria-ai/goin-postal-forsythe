@@ -31,6 +31,12 @@ flowchart LR
 
 Other chart kinds you will meet: a **state diagram** shows the statuses one thing passes through, read along the arrows. A **sequence diagram** reads top to bottom, each vertical line is one party and each arrow is one message. A **gantt** is a calendar of who does what when. A **mindmap** is a topic in the middle with its parts around it. A **pie** or **bar chart** is just numbers. GitHub draws all of these on its own; if a chart shows as plain text, you are viewing the file somewhere that does not render Mermaid, and the raw text still reads top to bottom.
 
+## See every idea run: the agent ops board
+
+[`agent-ops.html`](agent-ops.html) shows the money ideas in this folder as a wall of pixel-art rooms, one neon room per idea, each with its own team of bots: the Etsy design studio, the resale workroom, the dropship desk, the shipping counter, the print shop, the mailbox room, the cash station and PeterShip for other stores. Yellow H bots are Claude Haiku, orange S is Sonnet on flagged work, grey boxes are plain scripts, and the light-blue people are the owners at their approval gates. Bots type when they work and sleep when they don't. Every approval from every room lands in one **Approvals** queue with **Approve** and **Send back**, and the bar at the top adds up the month's money (a sample), the agents working and idle, what got done today and what's waiting. Tap a room to open it: its steps, which model runs each, and a link to its plan. In the **Idea lab**, name a new idea and pick whether it sells designs, sells items or is a service, and it gets a room of bots of its own.
+
+It came from Peter's ask on November 30, 2026, after a reel of an "agent ops dashboard" running an Etsy shop. **Every job, sale and dollar on it is made up**, and it talks to nothing. The money comes from what the plans sell, not from the screen; once bots exist on the Mac mini, each room can read a small status file instead. Hosted copy: [https://claude.ai/artifact/MSe76B5WYMjQkSdQut4MQq](https://claude.ai/artifact/MSe76B5WYMjQkSdQut4MQq) (private until shared from its **Share** menu). From a clone, open the file in Chrome the same ways as the [resale tornado](resale-macmini/README.md#how-to-open-it). Republish the hosted copy when the file changes.
+
 ## The ideas, ranked
 
 ```mermaid
