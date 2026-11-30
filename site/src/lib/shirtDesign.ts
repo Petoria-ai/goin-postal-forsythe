@@ -94,13 +94,25 @@ export function outside(e: El, a: Area): boolean {
   return [[-1, -1], [1, -1], [1, 1], [-1, 1]].some(([dx, dy]) => { const c = corner(e, dx, dy); return c.x < -0.05 || c.y < -0.05 || c.x > a.w + 0.05 || c.y > a.h + 0.05; });
 }
 
-/** Undo: snapshots of the design (pictures are kept by id outside the snapshots, so they cost nothing). */
+/** Undo and redo: snapshots of the design (pictures are kept by id outside the snapshots, so they cost nothing). */
 export class History {
   private stack: string[] = [];
+  private ahead: string[] = [];
   constructor(private max = 60) {}
-  push(d: Design) { const s = JSON.stringify(d); if (this.stack[this.stack.length - 1] !== s) { this.stack.push(s); if (this.stack.length > this.max) this.stack.shift(); } }
+  push(d: Design) { const s = JSON.stringify(d); if (this.stack[this.stack.length - 1] !== s) { this.stack.push(s); this.ahead = []; if (this.stack.length > this.max) this.stack.shift(); } }
   /** The design before the last change, or null when there's nothing to undo. */
-  undo(): Design | null { if (this.stack.length < 2) return null; this.stack.pop(); return JSON.parse(this.stack[this.stack.length - 1]); }
+  undo(): Design | null { if (this.stack.length < 2) return null; this.ahead.push(this.stack.pop()!); return JSON.parse(this.stack[this.stack.length - 1]); }
+  /** The change that was undone, again. */
+  redo(): Design | null { const s = this.ahead.pop(); if (!s) return null; this.stack.push(s); return JSON.parse(s); }
   get canUndo() { return this.stack.length > 1; }
-  reset(d: Design) { this.stack = [JSON.stringify(d)]; }
+  get canRedo() { return this.ahead.length > 0; }
+  reset(d: Design) { this.stack = [JSON.stringify(d)]; this.ahead = []; }
+}
+
+/** One element moved up or down the stack (up = drawn later, on top). */
+export function restack(els: El[], id: string, dir: 'up' | 'down' | 'top' | 'bottom'): El[] {
+  const i = els.findIndex((e) => e.id === id); if (i < 0) return els;
+  const out = [...els]; const [e] = out.splice(i, 1);
+  const j = dir === 'top' ? out.length : dir === 'bottom' ? 0 : Math.max(0, Math.min(out.length, i + (dir === 'up' ? 1 : -1)));
+  out.splice(j, 0, e); return out;
 }

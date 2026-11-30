@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { emptyDesign, placeImage, placeText, preset, scaleEl, hits, topAt, dpiOf, lowestDpi, spotsFor, outside, clampEl, History, corner, fontCss } from '../src/lib/shirtDesign';
+import { emptyDesign, placeImage, placeText, preset, scaleEl, hits, topAt, dpiOf, lowestDpi, spotsFor, outside, clampEl, History, corner, fontCss, restack } from '../src/lib/shirtDesign';
 
 // The shirt design editor (Peter, Nov 29 2026): free placement on the front and back, text, sharpness, undo.
 const A = { w: 11, h: 14 };
@@ -57,5 +57,13 @@ describe('shirt design editor', () => {
     expect(h.undo()!.front).toEqual([]);
     expect(h.undo()).toBeNull();
     expect(h.canUndo).toBe(false);
+    expect(h.canRedo).toBe(true);
+    expect(spotsFor(h.redo()!)).toEqual(['front']);
+    expect(spotsFor(h.redo()!)).toEqual(['front', 'back']);
+    expect(h.redo()).toBeNull();
+    const els = [placeImage('a', 10, 10, A), placeImage('b', 10, 10, A), placeImage('c', 10, 10, A)];
+    expect(restack(els, 'a', 'up').map((e) => e.id)).toEqual(['b', 'a', 'c']);
+    expect(restack(els, 'a', 'top').map((e) => e.id)).toEqual(['b', 'c', 'a']);
+    expect(restack(els, 'c', 'bottom').map((e) => e.id)).toEqual(['c', 'a', 'b']);
   });
 });

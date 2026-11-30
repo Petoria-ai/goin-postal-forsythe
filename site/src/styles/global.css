@@ -1574,13 +1574,3 @@ main .svc-cards a { color: var(--ink); text-decoration: none; }
 .pcat-card[hidden] { display: none; }
 .po-swatch.po-swatch-small { font-size: 0; gap: 0; }
 
-/* Shirt design editor (Nov 29 2026): toolbar above the drawing; the drawing takes touches (no page scroll while dragging). */
-.ed-bar { display: grid; gap: .6rem; margin-bottom: .6rem; }
-.ed-sides { display: flex; gap: .4rem; }
-.ed-tools, .ed-sel { display: flex; flex-wrap: wrap; gap: .4rem; }
-.ed-file { position: relative; overflow: hidden; cursor: pointer; }
-.ed-file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
-.ed-text { display: flex; flex-wrap: wrap; gap: .5rem; align-items: end; }
-.ed-text input[type=color] { width: 3rem; height: 2.2rem; padding: 0; }
-#poCanvas { touch-action: none; width: 100%; max-width: 480px; height: auto; aspect-ratio: 480 / 560; }
-@media (max-width: 800px) { .po-grid .po-side { order: -1; } } /* phones: design first, then sizes and delivery */
