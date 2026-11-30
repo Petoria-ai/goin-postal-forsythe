@@ -121,6 +121,10 @@ const R=[
  {id:'mail',name:'Mailbox room',c:'#5b8def',th:'boxes',earn:[15,30],done:'renewed',plan:'../physical-mailbox/tools/calc/README.md',
   st:[['Renewal watcher','X'],['Reminder writer','H'],['You: send','G'],['Payment check','X']],
   jobs:['Box 112 renewal','Box 087 Form 1583','Box 140 renewal','Box 023 key reissue'],mtd:315},
+ {id:'sort',name:'Mail sorting room',c:'#7ff0ff',th:'sort',earn:null,plan:'../AGENDA.md',
+  done:j=>({'Letter for Box 112':'goes in box 112','Package for J. Ramos':'goes in box 140 (she is on its 1583)','Letter, no box number':'is held: no PMB or # on it, ask the customer','Magazine for Box 087':'goes in box 087','Letter for a closed box':'is remailed to the forwarding address (box closed 2 months ago)','Package for R. Diaz':'goes back to the carrier: not on any open 1583','Letter for Box 023':'is held: box 023 is 20 days overdue'})[j.name]||'goes in its box',
+  st:[['Photo job','X'],['Mail reader','H'],['Register check','X'],['You: confirm','G'],['Sort log','X']],
+  jobs:['Letter for Box 112','Package for J. Ramos','Letter, no box number','Magazine for Box 087','Letter for a closed box','Package for R. Diaz','Letter for Box 023'],mtd:0},
  {id:'cash',name:'Cash station',c:'#ff4d5e',th:'vault',earn:[18,45],done:'closed and logged',plan:'cash-services/README.md',
   st:[['Drawer count','X'],['Close writer','H'],['You: sign the close','G'],['Deposit log','X']],
   jobs:['Tuesday close','Wednesday close','Thursday close','Friday close'],mtd:128},
@@ -148,7 +152,7 @@ function busyAt(r,i){return r.act.some(j=>j.st===i&&j.ph==='work');}
 function go(r,j,i){const a=j.st<0?{x:2,y:40}:r.pos[j.st];j.fx=a.x;j.fy=a.y;j.st=i;j.ph='move';j.p=0;}
 function arrive(r,j){const s=r.st[j.st];if(s[1]==='G'){j.ph='wait';j.t=1.5;dirty=true;}else j.ph='q';}
 function finish(r,j){const last=j.st===r.st.length-1;if(!last){go(r,j,j.st+1);return;}
- const e=rnd(r.earn[0],r.earn[1]);r.earned+=e;r.count++;r.act.splice(r.act.indexOf(j),1);log(r,`${j.name} ${r.done}. +$${e.toFixed(2)}`);}
+ const e=r.earn?rnd(r.earn[0],r.earn[1]):0;const d=typeof r.done==='function'?r.done(j):r.done;r.earned+=e;r.count++;r.act.splice(r.act.indexOf(j),1);log(r,`${j.name} ${d}.${e?` +$${e.toFixed(2)}`:''}`);}
 function approve(r,j,yes){if(j.ph!=='wait')return;const g=r.st[j.st][0].replace('You: ','');
  if(yes){log(r,`You OK'd "${j.name}" (${g}).`);finish(r,j);}else{log(r,`You sent back "${j.name}" (${g}).`);r.act.splice(r.act.indexOf(j),1);}dirty=true;}
 function step(dt){simT+=dt*.5;
@@ -169,6 +173,7 @@ function props(g,r,f){const c=r.c;
  if(r.th==='counter'){g.p(0,18,PW,5,'#6b4f33');g.p(0,17,PW,1,'#a77c4f');g.p(20,12,12,5,'#cfd3dc');g.p(22,10,8,2,'#9aa0ad');g.p(120,10,14,7,'#e8e8ee');g.p(122,9,10,2,'#fff');g.p(70,4,20,8,'#1d2b4f');g.p(72,6,16,4,c);}
  if(r.th==='press'){g.p(46,3,68,19,'#4b4f5c');g.p(50,6,60,6,'#2b2e36');const s=f%4;for(let k=0;k<6;k++)g.p(52+k*10+s,8,4,2,'#9aa0ad');g.p(60,14,40,3,'#fff');g.p(62,15,12,1,c);g.p(78,15,16,1,'#ff5fc8');}
  if(r.th==='boxes'){for(let y=0;y<3;y++)for(let x=0;x<14;x++){g.p(10+x*10,3+y*6,9,5,'#b08d3c');g.p(16+x*10,5+y*6,2,1,'#3a2c10');}}
+ if(r.th==='sort'){for(let y=0;y<3;y++)for(let x=0;x<10;x++){g.p(8+x*9,3+y*6,8,5,'#3a2c1e');if((x*7+y*3)%4)g.p(9+x*9,5+y*6,6,2,['#fff','#e8e1cf','#cfe8ff'][(x+y)%3]);}g.p(104,6,18,15,'#c8a028');g.p(106,4,14,3,'#fff');g.p(128,6,22,15,'#c0392b');g.p(131,10,16,3,'#fff');g.p(131,14,10,2,'#fff');if(f%2)g.p(100,2,6,4,'#7ff0ff');}
  if(r.th==='vault'){g.p(62,2,36,20,'#5c6270');g.p(66,4,28,16,'#8a909c');g.p(78,8,4,8,'#cfd3dc');g.p(74,11,12,2,'#cfd3dc');g.p(14,6,14,14,'#2b2e36');g.p(16,8,10,4,c);g.p(16,14,10,2,'#45e08a');}
  if(r.th==='map'){g.p(30,3,100,19,'#1f4a6b');g.p(44,7,30,10,'#3d7a4f');g.p(86,6,28,12,'#3d7a4f');[[52,10],[64,13],[94,9],[104,14]].forEach(([x,y],i)=>{if((f+i)%4<3)g.p(x,y,2,2,c);});g.p(58,12,3,3,'#f2b705');}
  if(r.th==='lab'){g.p(30,3,70,17,'#e8e8ee');g.p(34,7,20,1,'#4a6cd4');g.p(34,10,32,1,'#d44a4a');g.p(34,13,14,1,'#4a6cd4');g.p(70,6,20,10,'#fff');g.p(72,8,4,4,c);g.p(80,8,8,1,'#888');g.p(80,11,6,1,'#888');g.p(126,8,8,12,'#3d7a4f');g.p(124,6,12,4,'#5bbd6e');}
@@ -206,7 +211,7 @@ function render(){
  let work=0,idle=0,waits=[],money=0,live=0;
  R.forEach(r=>{let w=0,i=0;r.st.forEach((s,k)=>{if(s[1]==='G')return;busyAt(r,k)?w++:i++;});work+=w;idle+=i;money+=r.earned;live+=r.count;
   const rw=r.act.filter(j=>j.ph==='wait');rw.forEach(j=>waits.push([r,j]));
-  if(!r.el)return;const put=(sel,h)=>{const n=r.el.querySelector(sel);if(n.innerHTML!==h)n.innerHTML=h;};r.el.querySelector('[data-m]').textContent='$'+Math.round(r.earned).toLocaleString();
+  if(!r.el)return;const put=(sel,h)=>{const n=r.el.querySelector(sel);if(n.innerHTML!==h)n.innerHTML=h;};r.el.querySelector('[data-m]').textContent=r.earn?'$'+Math.round(r.earned).toLocaleString():r.count+' sorted';
   put('[data-s]',`${w} working · ${i} idle${rw.length?` · <span class="w">${rw.length} need${rw.length>1?'':'s'} you</span>`:''}`);
   if(r.el.classList.contains('big')){put('[data-d]',`<ol>${r.st.map((s,k)=>{const st=s[1]==='G'?(r.act.some(j=>j.st===k&&j.ph==='wait')?'<span class="st-wait">waiting for you</span>':'<span class="st-idle">clear</span>'):busyAt(r,k)?'<span class="st-work">working</span>':'<span class="st-idle">idle</span>';return `<li>${esc(s[0])} <small>(${s[1]==='H'?'Haiku':s[1]==='S'?'Sonnet':s[1]==='X'?'script':'you'})</small>: ${st}</li>`}).join('')}</ol>${r.plan?`<a href="${r.plan}">The plan</a>`:''}${r.more?` · <a href="${r.more[1]}">${esc(r.more[0])}</a>`:''}`);}});
  document.getElementById('kpis').innerHTML=[['Month to date (sample)','$'+Math.round(money).toLocaleString(),'var(--money)'],['Agents',`${work} working · ${idle} idle`,'var(--ink)'],['Done today',live,'var(--ink)'],['Approvals',waits.length,'var(--amber)']].map(([l,v,c])=>`<div class="kpi"><span>${l}</span><b style="color:${c}">${v}</b></div>`).join('');
