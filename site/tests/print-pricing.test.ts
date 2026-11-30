@@ -116,3 +116,28 @@ describe('"From" prices follow the saved markups', () => {
     expect(j.cats.kids).toBeGreaterThan(0);
   });
 });
+
+describe('techniques: DTG, DTF and embroidery', () => {
+  it('prices, codes and files follow the technique the customer picks', async () => {
+    const { priceItem, gelatoUid, filesNeeded, techOf, fromPrice } = await import('../src/lib/printProducts');
+    const t = productById('gildan-5000')!;
+    expect(Object.keys(t.techniques!)).toEqual(['dtg', 'dtf', 'emb']);
+    const base = { color: 'black', spots: ['front'], sizes: { m: 1 } };
+    expect(priceItem(t, base).subtotal).toBe(21.99);                            // DTG, the blank's usual way
+    expect(priceItem(t, { ...base, tech: 'dtf' }).subtotal).toBe(fromPrice(t, {}, 'dtf'));
+    expect(fromPrice(t, {}, 'dtf')).toBeGreaterThan(21.99);
+    const e = priceItem(t, { ...base, tech: 'emb', emb: 'chstc' });
+    expect(e.subtotal).toBe(fromPrice(t, {}, 'emb'));
+    expect(e.picks).toMatchObject({ tech: 'emb', emb: 'chstc' });
+    expect(() => priceItem(t, { ...base, spots: ['front', 'back'], tech: 'emb' })).toThrow(/front only/);
+    expect(gelatoUid(t, 'm', 'black', ['front'], 'dtf')).toContain('_gpr_4-0-dtf_');
+    expect(gelatoUid(t, 'm', 'black', ['front', 'back'], 'dtf')).toContain('_gpr_4-4-dtf_');
+    expect(gelatoUid(t, 'm', 'black', ['front'], 'emb', 'chstl')).toContain('_gpr_chstl-emb_');
+    expect(gelatoUid(t, 'm', 'black', ['front'], 'emb', 'nope')).toContain('_gpr_chstl-emb_'); // an unknown spot: the first one
+    expect(filesNeeded(t, ['front'], 'emb', 'chstl')).toEqual([{ file: 'chest-left-embroidery', w_in: 4, h_in: 4 }]);
+    expect(filesNeeded(t, ['front', 'back'], 'dtf').map((f) => f.file)).toEqual(['front', 'back']);
+    const st = productById('sport-tek-st350')!;                                  // film only: asking for DTG keeps DTF
+    expect(techOf(st, 'dtg')).toBe('dtf');
+    expect(techOf(t, 'laser')).toBe('dtg');
+  });
+});

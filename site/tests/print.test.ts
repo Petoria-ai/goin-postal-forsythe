@@ -30,14 +30,14 @@ const jpeg = (w: number, h: number) => {
 describe('presets and prices', () => {
   it('prices shirts by size and spots, and refuses anything not offered', () => {
     // The clothing lineup (Nov 29 2026): Gelato's cost + markup, card fee built in. Gildan 5000 costs $9.59, a back
-    // print $6.00 more and 2XL $1.60 more; 50% margin (everyday) with Monroe's 10.99% sales tax.
+    // print $5.80 more and 2XL $1.60 more; 50% margin (everyday) with Monroe's 10.99% sales tax.
     const t = productById('gildan-5000')!;
     expect(productById('tshirt')).toBeNull(); // the generic shirt is off; orders use an exact blank
     const p = priceItem(t, { color: 'black', spots: ['front', 'back'], sizes: { m: 2, '2xl': 1 } });
     expect(p.quantity).toBe(3);
-    expect(p.lines.map((l) => [l.qty, l.unit])).toEqual([[2, 34.99], [1, 37.99]]); // cost 15.59, and 17.19 in 2XL
-    expect(p.subtotal).toBe(107.97);
-    expect(p.cost).toBeCloseTo(15.59 * 2 + 17.19, 2);
+    expect(p.lines.map((l) => [l.qty, l.unit])).toEqual([[2, 33.99], [1, 37.99]]); // cost 15.39, and 16.99 in 2XL
+    expect(p.subtotal).toBe(105.97);
+    expect(p.cost).toBeCloseTo(15.39 * 2 + 16.99, 2);
     expect(priceItem(t, { color: 'black', spots: ['front'], sizes: { m: 1 } }).subtotal).toBe(21.99);
     expect(() => priceItem(t, { color: 'plaid', spots: ['front'], sizes: { m: 1 } })).toThrow(/color/);
     expect(() => priceItem(t, { color: 'black', spots: ['front', 'chest'], sizes: { m: 1 } })).toThrow(/not both/);
@@ -51,7 +51,10 @@ describe('presets and prices', () => {
     // A size and color Gelato doesn't make, and a side a blank can't print, are refused.
     const missing = t.missing![0].split('|');
     expect(() => priceItem(t, { color: missing[1], spots: ['front'], sizes: { [missing[0]]: 1 } })).toThrow(/isn't made/);
-    expect(() => priceItem(productById('comfort-colours-c1717')!, { color: 'black', spots: ['front', 'back'], sizes: { m: 1 } })).toThrow(/one side/);
+    // Every blank in the lineup prints both sides today (Nov 30 2026); the rule still holds for one that can't.
+    const oneSided = { ...t, techniques: { dtg: { cost: 9.59, cost_back: null, cost_big: 1.6, back_only: false } } };
+    expect(() => priceItem(oneSided, { color: 'black', spots: ['front', 'back'], sizes: { m: 1 } })).toThrow(/one side/);
+    expect(() => priceItem(oneSided, { color: 'black', spots: ['back'], sizes: { m: 1 } })).toThrow(/back only/);
     // The owners' markup (Counter → Margins) overrides the default; a flat markup adds dollars instead of a percent.
     expect(priceItem(t, { color: 'black', spots: ['front'], sizes: { m: 1 } }, { markups: { 'gildan-5000': { mode: 'flat', value: 10 } } }).subtotal).toBeGreaterThan(20);
     expect(productById('bella-and-canvas-7502')!.markup).toEqual({ mode: 'margin', value: 30 }); // cropped hoodie

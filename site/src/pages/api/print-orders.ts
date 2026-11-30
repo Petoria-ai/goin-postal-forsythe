@@ -5,7 +5,7 @@ import { json } from '../../lib/validate';
 import { readSession } from '../../lib/session';
 import { getCustomer, printMarkupMap } from '../../shipping/store';
 import { effectiveAddons, onlineFee, salesTax } from '../../lib/addons';
-import { activeProducts, productById, priceItem, filesNeeded, sharpness, fromPrice, isCostPriced, unitPrice, PRINT, type Product } from '../../lib/printProducts';
+import { activeProducts, productById, priceItem, filesNeeded, sharpness, fromPrice, isCostPriced, unitPrice, EMB_AREAS, PRINT, type Product } from '../../lib/printProducts';
 import { newPrintId, savePrintOrder, indexPrintOrder, getPrintOrder, listPrintOrders, readArt, saveArt, type PrintOrder } from '../../lib/printOrders';
 import { createPrintCheckout } from '../../lib/stripe';
 import { gelatoShipping, addressDone, type ShipTo } from '../../lib/gelato';
@@ -61,12 +61,18 @@ export const POST: APIRoute = async ({ request }) => {
       const markups = await printMarkupMap(env); const taxPercent = (await effectiveAddons(env)).sales_tax.percent;
       // Clothing priced from cost: the page shows the extra for 2XL and up and for a second side as price differences.
       const o = { markups, taxPercent };
-      const extras = (p: Product) => isCostPriced(p) ? { big_size_extra: p.cost_big ? +(unitPrice(p, p.cost! + p.cost_big, o) - unitPrice(p, p.cost!, o)).toFixed(2) : 0, extra_spot: p.cost_back != null ? +(unitPrice(p, p.cost! + p.cost_back, o) - unitPrice(p, p.cost!, o)).toFixed(2) : 0 } : {};
+      const diff = (p: Product, base: number, more: number | null | undefined) => more ? +(unitPrice(p, base + more, o) - unitPrice(p, base, o)).toFixed(2) : 0;
+      const extras = (p: Product) => {
+        if (!isCostPriced(p)) return {};
+        // Each technique the blank has (DTG, DTF, embroidery): its price, and the extra for 2XL and up and for a second side.
+        const tech = Object.fromEntries(Object.entries(p.techniques ?? {}).map(([k, t]: [string, any]) => [k, { from: unitPrice(p, t.cost, o), big_size_extra: diff(p, t.cost, t.cost_big), extra_spot: t.cost_back != null ? diff(p, t.cost, t.cost_back) : null, ...(k === 'emb' ? { spots: t.spots.map((sp: string) => ({ id: sp, ...EMB_AREAS[sp] })) } : { back_only: t.back_only }) }]));
+        return { big_size_extra: diff(p, p.cost!, p.cost_big), extra_spot: p.cost_back != null ? diff(p, p.cost!, p.cost_back) : 0, tech };
+      };
       return json({ products: activeProducts().map((p) => ({ ...p, ...extras(p), from: fromPrice(p, o) })), shipping: PRINT.shipping.price, min_dpi: PRINT.min_dpi, good_dpi: PRINT.good_dpi, max_quantity_online: PRINT.max_quantity_online, store: { name: store.name, address: store.address } });
     }
     if (b.action === 'quote') {
       const q = await quote(b);
-      return json({ lines: q.priced.lines, subtotal: q.priced.subtotal, shipping: q.priced.shipping, shipping_source: q.ship.source, shipping_days: q.ship.days, tax: q.tax ?? null, fee: q.fee ?? null, total: q.total, files: filesNeeded(q.product, q.priced.picks.spots) });
+      return json({ lines: q.priced.lines, subtotal: q.priced.subtotal, shipping: q.priced.shipping, shipping_source: q.ship.source, shipping_days: q.ship.days, tax: q.tax ?? null, fee: q.fee ?? null, total: q.total, files: filesNeeded(q.product, q.priced.picks.spots, q.priced.picks.tech, q.priced.picks.emb) });
     }
     // The rest needs a signed-in customer (their account gives the name, email and phone on the order).
     const meId = await readSession(env, request.headers.get('cookie')).catch(() => null);
@@ -83,7 +89,7 @@ export const POST: APIRoute = async ({ request }) => {
     const q = await quote(b);
     const product = q.product;
     // Artwork: one picture per printed side for shirts, or the page for posters and flyers.
-    const need = product.kind === 'flat' ? [{ file: 'default' }] : filesNeeded(product, q.priced.picks.spots);
+    const need = product.kind === 'flat' ? [{ file: 'default' }] : filesNeeded(product, q.priced.picks.spots, q.priced.picks.tech, q.priced.picks.emb);
     const given: any[] = Array.isArray(b.art) ? b.art : [];
     const art: PrintOrder['art'] = [];
     for (const n of need) {
