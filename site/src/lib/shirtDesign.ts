@@ -20,7 +20,9 @@ export const FONTS = [
   { id: 'mono', name: 'Typewriter', css: '"Courier New", Courier, monospace' },
   { id: 'script', name: 'Script', css: '"Brush Script MT", "Segoe Script", cursive' },
 ] as const;
-export const fontCss = (id: string) => (FONTS.find((f) => f.id === id) ?? FONTS[0]).css;
+/** The CSS font for a font id: one of the five above, or a font from src/data/shirtFonts.ts (loaded as "gp-<id>"). */
+export const fontCss = (id: string) => FONTS.find((f) => f.id === id)?.css ?? (/^[a-z0-9-]{2,40}$/.test(id) ? `"gp-${id}", Arial, sans-serif` : FONTS[0].css);
+export const isSystemFont = (id: string) => FONTS.some((f) => f.id === id);
 
 export const emptyDesign = (): Design => ({ front: [], back: [] });
 const r2 = (n: number) => Math.round(n * 1000) / 1000;

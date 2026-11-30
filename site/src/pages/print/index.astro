@@ -74,10 +74,21 @@ const want = Astro.url.searchParams.get('product') ?? '';
           <ol class="sd-layers" id="sdLayers"></ol>
         </div>
 
+        <!-- Fonts (Peter, Nov 30 2026: "gelato has a wide range of fonts like probably over 100 from A-Z"). -->
+        <div class="ed-pane" data-pane="fonts" hidden>
+          <p><button type="button" class="linkish" id="sdFontsBack" data-i18n="po.ed.fonts.back">← Back to the text</button></p>
+          <h3 data-i18n="po.ed.font">Font</h3>
+          <input id="sdFontFind" type="search" autocomplete="off" data-i18n-ph="po.ed.fonts.find" placeholder="Search fonts" />
+          <div class="sd-fcats" id="sdFontCats"></div>
+          <p class="muted small" id="sdFontCount"></p>
+          <div class="sd-fonts" id="sdFonts"></div>
+        </div>
+
         <div id="sdTextProps" class="ed-sel" hidden>
           <h4 data-i18n="cards.text">Text</h4>
           <label><span data-i18n="cards.text">Text</span> <input id="edTextVal" maxlength="60" autocomplete="off" /></label>
-          <label><span data-i18n="po.ed.font">Font</span> <select id="edFont"></select></label>
+          <span class="sd-label" data-i18n="po.ed.font">Font</span>
+          <button type="button" class="sd-fontbtn" id="sdFontBtn"><span id="sdFontName">Block</span> <span aria-hidden="true">›</span></button>
           <label><span data-i18n="cards.size">Size</span> <input id="sdTSize" type="range" min="30" max="400" /></label>
           <div class="btnrow">
             <button type="button" class="tool" id="edBold"><b>B</b></button>
@@ -163,7 +174,8 @@ const want = Astro.url.searchParams.get('product') ?? '';
     </div>
   </div>
 
-  <style>
+  <!-- is:global: most of these style things the script builds (font list, uploads, layers, proof), which scoped styles miss. -->
+  <style is:global>
     .sd-canvas { display: block; width: 100%; max-width: 640px; height: auto; aspect-ratio: 480 / 560; margin: 0 auto; touch-action: none; background: #f6f2ea; border-radius: 12px; cursor: default; }
     .ed-side .ed-thumb { width: 100%; height: auto; border-radius: 8px; background: #f6f2ea; }
     .sd-files { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
@@ -186,12 +198,24 @@ const want = Astro.url.searchParams.get('product') ?? '';
       #shirtEd .ed-panel { position: static; max-height: none; }
     }
     #edBold.on { background: var(--navy); color: #fff; }
+    .sd-label { font-weight: 700; color: var(--navy); }
+    .sd-fontbtn { display: flex; justify-content: space-between; align-items: center; width: 100%; min-height: 48px; padding: 6px 12px; border: 1px solid var(--hair); border-radius: 10px; background: #fff; color: #1d1f24; font-size: 1.35rem; cursor: pointer; }
+    #shirtEd .sd-fcats { display: flex; flex-wrap: wrap; gap: 6px; }
+    #shirtEd .sd-fcats button { all: unset; box-sizing: border-box; border: 1px solid #cbd5e1; background: #fff; color: #1d1f24; border-radius: 999px; padding: 4px 10px; font-size: .85rem; cursor: pointer; }
+    #shirtEd .sd-fcats button.on { background: var(--navy); border-color: var(--navy); color: #fff; }
+    #shirtEd .sd-fonts { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; max-height: 55vh; overflow-y: auto; padding-right: 4px; }
+    #shirtEd .sd-fonts button { all: unset; box-sizing: border-box; width: 100%; min-width: 0; display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 46px; padding: 6px 10px; border: 1px solid transparent; border-radius: 8px; background: #fff; color: #1d1f24; font-size: 1.3rem; line-height: 1.2; cursor: pointer; }
+    #shirtEd .sd-fonts button:hover, #shirtEd .sd-fonts button:focus-visible { border-color: var(--hair); background: #faf7f1; }
+    #shirtEd .sd-fonts button.on { border-color: var(--navy); background: #eef2fb; }
+    #shirtEd .sd-fonts span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #shirtEd .sd-fonts small { flex: none; font-family: var(--fw-body, inherit); font-size: .72rem; color: #6b7280; white-space: nowrap; }
     .po-swatch.po-swatch-small { font-size: 0; gap: 0; }
   </style>
 
   <script>
     import { t, tf } from '../../i18n';
-    import { FONTS, fontCss, emptyDesign, newId, placeImage, placeText, preset, scaleEl, clampEl, topAt, corner, lowestDpi, spotsFor, outside, restack, History, type Design, type El, type Side, type TextEl } from '../../lib/shirtDesign';
+    import { FONTS, fontCss, isSystemFont, emptyDesign, newId, placeImage, placeText, preset, scaleEl, clampEl, topAt, corner, lowestDpi, spotsFor, outside, restack, History, type Design, type El, type Side, type TextEl } from '../../lib/shirtDesign';
+    import { SHIRT_FONTS, FONT_CATS } from '../../data/shirtFonts';
     const $ = (id: string) => document.getElementById(id)!;
     const usd = (n: number) => `$${n.toFixed(2)}`;
     let cat: any = null; let product: any = null;
@@ -334,7 +358,7 @@ const want = Astro.url.searchParams.get('product') ?? '';
       $('sdSelActions').hidden = !s; $('sdTextProps').hidden = s?.type !== 'text'; $('sdImageProps').hidden = s?.type !== 'image';
       if (s?.type === 'text') {
         if (document.activeElement !== $('edTextVal')) ($('edTextVal') as HTMLInputElement).value = s.text;
-        ($('edFont') as HTMLSelectElement).value = s.font; ($('edColor') as HTMLInputElement).value = s.color; $('edBold').classList.toggle('on', s.bold);
+        $('sdFontName').textContent = fontName(s.font); ($('sdFontName') as HTMLElement).style.fontFamily = fontCss(s.font); ($('edColor') as HTMLInputElement).value = s.color; $('edBold').classList.toggle('on', s.bold);
         ($('sdTSize') as HTMLInputElement).value = String(Math.round(s.size * 100));
       }
       if (s?.type === 'image') ($('sdIWidth') as HTMLInputElement).value = String(Math.round(s.w * 100));
@@ -363,6 +387,44 @@ const want = Astro.url.searchParams.get('product') ?? '';
       paintSel(); commit();
     }
     document.querySelectorAll<HTMLButtonElement>('#sdSelActions [data-act]').forEach((b) => b.addEventListener('click', () => act(b.dataset.act!)));
+    // ---- fonts: the five every device has, and 147 from this site, each loaded the first time it's seen or picked ----
+    const loading = new Map<string, Promise<void>>();
+    function ensureFont(id: string): Promise<void> {
+      if (isSystemFont(id) || !/^[a-z0-9-]{2,40}$/.test(id)) return Promise.resolve();
+      let p = loading.get(id);
+      if (!p) { p = new FontFace(`gp-${id}`, `url(/fonts/shirt/${id}.woff2)`).load().then((f) => { document.fonts.add(f); }).catch(() => {}); loading.set(id, p); }
+      return p;
+    }
+    const fontName = (id: string) => FONTS.find((f) => f.id === id)?.name ?? SHIRT_FONTS.find((f) => f.id === id)?.name ?? id;
+    const ALL_FONTS = [...FONTS.map((f) => ({ id: f.id as string, name: f.name as string, cat: 'Basic' })), ...SHIRT_FONTS];
+    let fontCat = '';
+    const seen = new IntersectionObserver((list) => { for (const x of list) if (x.isIntersecting) { const b = x.target as HTMLElement; ensureFont(b.dataset.font!); seen.unobserve(b); } }, { root: $('sdFonts'), rootMargin: '200px' });
+    function paintFonts() {
+      const q = ($('sdFontFind') as HTMLInputElement).value.trim().toLowerCase(); const cur = selected();
+      const list = ALL_FONTS.filter((f) => (!fontCat || f.cat === fontCat) && (!q || f.name.toLowerCase().includes(q)));
+      $('sdFontCount').textContent = tf('po.ed.fonts.count', { n: list.length });
+      const box = $('sdFonts'); box.innerHTML = '';
+      for (const f of list) {
+        const b = document.createElement('button'); b.type = 'button'; b.dataset.font = f.id; b.style.fontFamily = fontCss(f.id);
+        if (cur?.type === 'text' && cur.font === f.id) b.className = 'on';
+        const n = document.createElement('span'); n.textContent = f.name; b.title = f.name;
+        b.append(n); b.addEventListener('click', async () => { await ensureFont(f.id); retext({ font: f.id }); commit(); paintSel(); paintFonts(); });
+        box.appendChild(b); seen.observe(b);
+      }
+    }
+    function paintFontCats() {
+      const box = $('sdFontCats'); box.innerHTML = '';
+      for (const [id, key] of [['', 'style.all'], ['Basic', 'font.cat.basic'], ...FONT_CATS.map((c) => [c.id, c.key])]) {
+        const b = document.createElement('button'); b.type = 'button'; b.textContent = t(key); if (id === fontCat) b.className = 'on';
+        b.addEventListener('click', () => { fontCat = id; paintFontCats(); paintFonts(); }); box.appendChild(b);
+      }
+    }
+    $('sdFontBtn').addEventListener('click', () => { openPanel('fonts'); paintFontCats(); paintFonts(); });
+    $('sdFontsBack').addEventListener('click', () => openPanel('text'));
+    $('sdFontFind').addEventListener('input', paintFonts);
+    /** Every font the design uses, loaded (before drawing a restored design, and before making the print files). */
+    const fontsReady = () => Promise.all([...design.front, ...design.back].filter((e): e is TextEl => e.type === 'text').map((e) => ensureFont(e.font)));
+
     /** Width per inch of letter height, for sizing a text box. */
     function aspectOf(e: Pick<TextEl, 'text' | 'font' | 'bold'>) { g.save(); g.font = `${e.bold ? '700 ' : ''}100px ${fontCss(e.font)}`; const w = g.measureText(e.text || ' ').width / 100; g.restore(); return Math.max(0.3, w); }
     function retext(patch: Partial<TextEl>) {
@@ -379,7 +441,6 @@ const want = Astro.url.searchParams.get('product') ?? '';
     });
     $('edTextVal').addEventListener('input', () => retext({ text: ($('edTextVal') as HTMLInputElement).value }));
     $('edTextVal').addEventListener('change', commit);
-    $('edFont').addEventListener('change', () => { retext({ font: ($('edFont') as HTMLSelectElement).value }); commit(); });
     $('edColor').addEventListener('input', () => retext({ color: ($('edColor') as HTMLInputElement).value }));
     $('edColor').addEventListener('change', commit);
     $('edBold').addEventListener('click', () => { const s = selected(); if (s?.type === 'text') { retext({ bold: !s.bold }); commit(); } });
@@ -387,9 +448,8 @@ const want = Astro.url.searchParams.get('product') ?? '';
     $('sdTSize').addEventListener('change', commit);
     $('sdIWidth').addEventListener('input', () => { const s = selected(); if (s?.type !== 'image') return; const i = design[side].findIndex((e) => e.id === s.id); design[side][i] = scaleEl(s, Number(($('sdIWidth') as HTMLInputElement).value) / 100 / s.w, areaIn()); drawAll(); });
     $('sdIWidth').addEventListener('change', commit);
-    for (const f of FONTS) { const o = document.createElement('option'); o.value = f.id; o.textContent = f.name; o.style.fontFamily = f.css; ($('edFont') as HTMLSelectElement).appendChild(o); }
-    function undo() { const d = hist.undo(); if (d) { design = d; sel = null; paintSel(); undoButtons(); refresh(); } }
-    function redo() { const d = hist.redo(); if (d) { design = d; sel = null; paintSel(); undoButtons(); refresh(); } }
+    function undo() { const d = hist.undo(); if (d) { design = d; sel = null; paintSel(); undoButtons(); refresh(); fontsReady().then(refresh); } }
+    function redo() { const d = hist.redo(); if (d) { design = d; sel = null; paintSel(); undoButtons(); refresh(); fontsReady().then(refresh); } }
     $('sdUndo').addEventListener('click', undo); $('sdRedo').addEventListener('click', redo);
     $('sdReset').addEventListener('click', () => { if (!confirm(t('po.ed.confirm'))) return; design = emptyDesign(); sel = null; paintSel(); commit(); });
     function addPicture(img: HTMLImageElement) { const id = newId(); pics.set(id, img); design[side].push(placeImage(id, img.naturalWidth, img.naturalHeight, areaIn())); sel = id; paintSel(); commit(); }
@@ -524,7 +584,7 @@ const want = Astro.url.searchParams.get('product') ?? '';
         pc.getContext('2d')!.drawImage(flatImg!, c.sx, c.sy, c.sw, c.sh, 0, 0, pc.width, pc.height);
         out.push({ file: 'default', data: pc.toDataURL('image/jpeg', 0.92) }); return out;
       }
-      const a = areaIn();
+      const a = areaIn(); await fontsReady();
       for (const sd of ['front', 'back'] as const) {
         if (!design[sd].length) continue;
         const pc = document.createElement('canvas'); pc.width = Math.round(a.w * DPI); pc.height = Math.round(a.h * DPI);

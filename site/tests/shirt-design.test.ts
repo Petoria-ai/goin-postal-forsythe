@@ -31,7 +31,9 @@ describe('shirt design editor', () => {
     expect([moved.x, moved.y, moved.rot]).toEqual([11, 0, 10]);
     expect(outside({ ...e, x: 0.5 }, A)).toBe(true);
     expect(outside(e, A)).toBe(false);
-    expect(fontCss('nope')).toContain('Arial');
+    expect(fontCss('bebas-neue')).toBe('"gp-bebas-neue", Arial, sans-serif');
+    expect(fontCss('block')).toContain('Impact');
+    expect(fontCss('<script>')).toContain('Arial');
   });
 
   it('finds what was tapped, even when turned', () => {
@@ -65,5 +67,20 @@ describe('shirt design editor', () => {
     expect(restack(els, 'a', 'up').map((e) => e.id)).toEqual(['b', 'a', 'c']);
     expect(restack(els, 'a', 'top').map((e) => e.id)).toEqual(['b', 'c', 'a']);
     expect(restack(els, 'c', 'bottom').map((e) => e.id)).toEqual(['c', 'a', 'b']);
+  });
+});
+
+describe('shirt fonts', () => {
+  it('lists over 100 fonts A to Z, each with its file on the site', async () => {
+    const { SHIRT_FONTS, FONT_CATS } = await import('../src/data/shirtFonts');
+    const fs = await import('node:fs');
+    expect(SHIRT_FONTS.length).toBeGreaterThan(100);
+    const names = SHIRT_FONTS.map((f) => f.name.toLowerCase());
+    expect(names).toEqual([...names].sort());
+    expect(new Set(SHIRT_FONTS.map((f) => f.id)).size).toBe(SHIRT_FONTS.length);
+    for (const f of SHIRT_FONTS) {
+      expect(FONT_CATS.some((c) => c.id === f.cat)).toBe(true);
+      expect(fs.existsSync(`public/fonts/shirt/${f.id}.woff2`)).toBe(true);
+    }
   });
 });
