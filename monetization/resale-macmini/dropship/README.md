@@ -22,7 +22,8 @@ Charts use the three colors explained under [How to read the charts](../../../RE
 12. [Testing a supplier](#11-testing-a-supplier)
 13. [The first 90 days](#12-the-first-90-days)
 14. [What PeterShip and the Mac mini need](#13-what-petership-and-the-mac-mini-need)
-15. [Decisions for Peter and Rin (and William)](#decisions-for-peter-and-rin-and-william)
+15. [Trend bots: a boss and its helpers](#14-trend-bots-a-boss-and-its-helpers)
+16. [Decisions for Peter and Rin (and William)](#decisions-for-peter-and-rin-and-william)
 
 ## The short answer
 
@@ -256,6 +257,8 @@ sequenceDiagram
 ## 8. Print-on-demand
 
 The store's own designs on shirts, mugs and posters: Monroe, the Ouachita River, Louisiana themes, the shipping counter itself. It pairs with the [screen-printing plan](../../screen-printing/README.md): print-on-demand for designs too new or too small for a run, screen printing once one sells.
+
+Finding what to make, with bots doing the trend-watching and drafting and a person at four gates, is [section 14](#14-trend-bots-a-boss-and-its-helpers).
 
 ```mermaid
 flowchart LR
@@ -499,6 +502,110 @@ Also track Shopify sales by state against the nexus thresholds. Consider Printif
 - **PeterShip buys no label for these,** but records the supplier order, its cost and the tracking, so the month's numbers and the end-of-day close include dropship.
 - **The Mac mini:** the supplier keys live in the hidden `lister` account with the marketplace keys; Claude never sees them ([the walls](../README.md#the-rules-where-no-one-can-loosen-them)).
 
+## 14. Trend bots: a boss and its helpers
+
+**The question (Peter, November 30, 2026):** can the store run an Etsy print-on-demand shop the way some sellers describe a "Megatron and his subbots" setup, where one boss bot hands out work to smaller bots that spot trends, make designs, write listings and publish?
+
+**The answer: yes, with a person at four gates.** The bots do the slow parts: watching trends, drafting, writing, pricing, keeping score. A person picks what to make, finishes the art, checks trademarks and presses publish. The fully hands-off version breaks Etsy's rules:
+
+- Since **October 22, 2026**, Etsy removes listings made "without meaningful human involvement", and repeats can close the shop ([marketplaces plan](../marketplaces/README.md#etsy)).
+- **AI-only art can't be copyrighted** ([section 8](#keeping-designs-legal)). Anyone could copy the store's best seller.
+- **Trend-chasing is where trademark trouble comes from.** Most viral shirt phrases belong to a brand, a show, a team or a meme someone registered.
+- **No Etsy data goes into Claude,** and from **December 16, 2026** Etsy bars using its data to train AI. The trend bot reads outside sources, never Etsy's search results or bestseller pages.
+
+### How it runs
+
+```mermaid
+flowchart TD
+  B["The boss: a launchd job and a script<br/>runs the helpers in order,<br/>stops at every person gate"]:::local
+  B --> T["Trend scout (Haiku)<br/>outside sources and the<br/>store's own calendar"]:::local
+  T --> G1{"Gate 1: a person picks<br/>3 to 5 ideas a week"}:::you
+  G1 --> S["Idea sketcher (Sonnet, flagged)<br/>concept notes, wording,<br/>layout, a rough mock"]:::local
+  S --> G2{"Gate 2: a person<br/>draws the final art"}:::you
+  G2 --> W["Word check (script)<br/>the never-list of marks,<br/>teams, lyrics, names"]:::local
+  W --> G3{"Gate 3: a person searches<br/>USPTO for every phrase"}:::you
+  G3 --> P["Print partner<br/>Printify, Printful or Gelato:<br/>product and mockups"]:::cloud
+  P --> L["Listing writer (Haiku)<br/>title, 13 tags, description,<br/>alt text"]:::local
+  L --> M["Price script<br/>cost sheet, $8 floor"]:::local
+  M --> G4{"Gate 4: a person reads it<br/>and publishes on Etsy"}:::you
+  G4 --> E["Etsy and Shopify"]:::cloud
+  E --> K["Scorekeeper (script)<br/>sales per design, weekly"]:::local
+  K --> B
+  classDef local fill:#f2b705,stroke:#3b2c00,color:#3b2c00
+  classDef cloud fill:#0f1d3a,stroke:#0f1d3a,color:#ffffff
+  classDef you fill:#e8f1fb,stroke:#1d4ed8,color:#17202d
+```
+
+**The boss is a script, not a model.** A model in charge costs more on every run and is one more way for a gate to get skipped. A launchd job on the Mac mini runs each helper, writes its output to the Obsidian vault ([the vault](../README.md#3-the-obsidian-vault)) and waits for a person to tick the gate before running the next helper.
+
+### The helpers
+
+Models follow the resale plan's [model guide](../README.md#4-which-model-haiku-55-by-default-sonnet-55-when-flagged): Haiku 5.5 by default, Sonnet 5.5 only on flagged work, no Opus. Money arithmetic stays in scripts.
+
+| Helper | Runs | Model | Reads | Writes | Never |
+|---|---|---|---|---|---|
+| **Trend scout** | Monday morning | Haiku | Google Trends and Pinterest Trends for the US and Louisiana; the store's calendar below; Monroe and Ouachita events; last week's scorekeeper counts (numbers only) | A note in the vault with 10 to 15 ideas, each with its source and the date to list by | Etsy search, Etsy bestsellers, any marketplace page, a competitor's designs |
+| **Idea sketcher** | After gate 1 | Sonnet (flagged) | The picked ideas | Concept notes: the wording, two or three layouts, colors, fonts from the store's licensed set, and optionally a rough mock image for the artist to work from | Final art; a design "in the style of" a named artist or brand |
+| **Word check** | After gate 2 | Script | Every word on the design and in the title | Pass, or the words that matched the never-list | Clearing a phrase on its own: a pass only means the script found nothing |
+| **Listing writer** | After gate 3 | Haiku | The final design, its mockups, the store's notes | Title, 13 tags, description, alt text, the "Designed by" and production partner fields | Claims the item can't back up ("official", "licensed", "best seller") |
+| **Price script** | With the listing | Script | The partner's cost, shipping, Etsy's fees | The price, and a stop if less than $8 would be kept ([section 9](#etsy-one-tee-of-the-stores-design)) | — |
+| **Scorekeeper** | Sunday night | Script | The store's own Etsy and Shopify orders through the official APIs (design, date, money kept; no buyer names or addresses) | A weekly count per design for the trend scout and the owners | Passing marketplace data to Claude beyond the per-design counts |
+
+**Where the trend scout looks.** Google Trends (its API is in alpha *(unconfirmed access)*, or a person copies the week's rising searches in by hand), Pinterest Trends (the tool, or the Pinterest API's trending-keywords endpoint *(unconfirmed)*), and this calendar:
+
+| When to list | For | Ideas the store can own |
+|---|---|---|
+| By early January | Valentine's Day | Louisiana and Monroe love notes, "Sent with love from Monroe" mail art |
+| By mid-December | Mardi Gras, February 9, 2027 | Purple, green and gold of the store's own making. **No krewe logos** |
+| By late January | Crawfish season, spring | Crawfish boil, Ouachita River fishing |
+| By April | Mother's and Father's Day, graduation | Hometown and "Louisiana raised" |
+| By July | Football season | Fall in north Louisiana, tailgates in general. **No LSU, ULM, Saints or "Who Dat"** |
+| By October | Christmas and gift giving | The shipping counter itself: "Last day to ship", a postal Santa, Monroe ornaments and mugs |
+
+List 6 to 8 weeks ahead. Print partners take 5 to 9 business days to deliver, and a new listing takes time to show in Etsy's search. Christmas 2026 is too late for new designs. **Start with Valentine's Day and Mardi Gras 2027.**
+
+### The person's week
+
+About **2 to 3 hours** for 3 to 5 new designs *(an estimate; measure it in the first month)*:
+
+1. **Gate 1, Monday, 15 minutes:** read the trend note and tick 3 to 5 ideas.
+2. **Gate 2, during the week, most of the time:** draw the final art in vector or as a 300 dpi PNG, starting from the sketcher's notes. Whoever draws keeps the working files. A paid artist who isn't an owner signs a written copyright assignment to the company first.
+3. **Gate 3, 10 minutes a design:** search each phrase in USPTO's Trademark Search, and note the date and result in the design's vault note.
+4. **Gate 4, 5 minutes a design:** read the listing and price, check the mockups, then publish on Etsy (Shop Manager or the partner's dashboard) and Shopify.
+
+### Turning it on, one helper at a time
+
+```mermaid
+flowchart LR
+  A["Weeks 1 to 4<br/>all by hand:<br/>10 to 15 designs"]:::you --> B["Listing writer<br/>and price script"]:::local
+  B --> C["Trend scout<br/>and calendar"]:::local
+  C --> D["Scorekeeper"]:::local
+  D --> E["Idea sketcher,<br/>once the store knows<br/>what sells"]:::local
+  classDef local fill:#f2b705,stroke:#3b2c00,color:#3b2c00
+  classDef you fill:#e8f1fb,stroke:#1d4ed8,color:#17202d
+```
+
+- **By hand first,** in the 90-day plan's second month ([section 12](#12-the-first-90-days)), so the owners learn what a good listing looks like before a bot writes one.
+- **Then one helper at a time,** each kept only if it saves time without more fixing than writing it by hand would take.
+- **Scale up on numbers, not hunches:** a design with no sale in 90 days is retired; a design that sells is tried on a new product (mug, poster), then [screen printing](../../screen-printing/README.md) once it sells steadily.
+
+### What it costs
+
+- **Models:** a few runs a week, priced in the resale plan's [section 4](../README.md#what-it-costs-here). Small next to one sale.
+- **Print partners:** $0 up front. The partner charges per order ([section 8](#what-it-costs-to-make)).
+- **Etsy:** $0.20 a listing, so 15 designs is $3, renewed every 4 months.
+- **Fonts and clip art:** commercial licenses, roughly $0 to $200 once, depending on the set *(estimate)*.
+- **Build:** T44 in the agenda. The helpers are vault notes and launchd jobs on the Mac mini, and the scorekeeper reads the store's orders through the [Etsy connector](../../../shipping-client/etsy-connector/README.md)'s access.
+
+### The rules the trend bots follow
+
+1. **Four gates, every design.** No helper publishes; no helper passes a gate.
+2. **Outside sources only** for trends. Never Etsy's pages, never a competitor's designs.
+3. **The never-list wins:** if the word check flags it, it doesn't print until a person has cleared it in USPTO's search.
+4. **The store's own themes:** Monroe, the Ouachita River, Louisiana, the mail and the counter.
+5. **No buyer data in Claude,** and no Etsy or Shopify data beyond per-design counts.
+6. **Prices from the script.** The model never sets or changes a price.
+
 ## Decisions for Peter and Rin (and William)
 
 1. **Start dropship at all, and when?** The plan says after the by-hand resale is running, not before. Samples cost $250 to $400.
@@ -509,6 +616,10 @@ Also track Shopify sales by state against the nexus thresholds. Consider Printif
 6. **Insurance:** get the $1M product liability quote before the first sale.
 7. **Who answers buyers and cases** within eBay's window, every day including Saturday?
 8. **Essendant:** call about a dealer account for mailing and office supplies under the store's name.
+9. **Trend bots ([section 14](#14-trend-bots-a-boss-and-its-helpers)):** build them after the first month by hand, or stay by hand? And who works the four gates each week (about 2 to 3 hours)?
+10. **Who draws the final art:** Peter, Rin, William, or a paid local artist with a written copyright assignment to the company?
+11. **Which print partner first:** Printify (cheapest tee), Printful (steadier quality, higher cost) or Gelato?
+12. **First seasons:** Valentine's Day and Mardi Gras 2027, listed by mid-December, or wait for spring?
 
 ## Could not confirm
 
@@ -522,6 +633,8 @@ Also track Shopify sales by state against the nexus thresholds. Consider Printif
 - **eBay:** the exact out-of-stock setting name, the case response window, payout hold timing and the Top Rated Plus handling rule.
 - **Print partners:** their reprint and return windows.
 - **TikTok Shop:** its 2026 dropship rules.
+- **Trend sources:** who can get Google Trends API (alpha) access, and whether the Pinterest API's trending-keywords endpoint is open to a store's app.
+- **Publishing as a draft:** whether Printify's, Printful's and Gelato's Etsy connections can push a listing to Etsy as a draft for gate 4, or only live (if only live, the person publishes from the partner's dashboard).
 
 ## Sources
 
