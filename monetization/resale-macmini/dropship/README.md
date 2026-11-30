@@ -536,6 +536,8 @@ flowchart TD
   classDef you fill:#e8f1fb,stroke:#1d4ed8,color:#17202d
 ```
 
+**See it run:** [`bot-office.html`](bot-office.html) is an animated office of this setup: the boss in the middle, each helper a character at its desk, and each design a sheet of paper walked desk to desk. People sit at the four light-blue gate desks; when a design reaches one, the desk's person waves and the design shows under **Waiting for you** with **Approve** and **Send back**. The word check catches "Geaux Love" and "Who Dat Valentine", and the price script holds a poster that keeps less than $8. Pause, 1×, 2× or 4×, **New week of ideas**, and **Approve gates for me** to watch it run hands-free. Every design, sale and dollar on it is a sample, and it talks to nothing; once the bots exist, the Mac mini can write a small status file for it to read instead. The hosted copy is [https://claude.ai/artifact/WJkr3AHpL5je7dmpQ6wnQX](https://claude.ai/artifact/WJkr3AHpL5je7dmpQ6wnQX) (private until shared from its **Share** menu); from a clone, open the file in Chrome the same ways as the [tornado](../README.md#how-to-open-it). Republish the hosted copy when the file changes.
+
 **The boss is a script, not a model.** A model in charge costs more on every run and is one more way for a gate to get skipped. A launchd job on the Mac mini runs each helper, writes its output to the Obsidian vault ([the vault](../README.md#3-the-obsidian-vault)) and waits for a person to tick the gate before running the next helper.
 
 ### The helpers

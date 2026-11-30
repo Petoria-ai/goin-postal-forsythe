@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Bot Office</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@600;700&family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday, playful: a night shift in the store's back office
+   IDEA a top-down office floor; each bot is a character at a desk, each design a sheet of paper walked desk to desk
+   PICTURE the office loop itself, boss in the middle, people at four light-blue gate desks
+   COLOUR night navy floor, store yellow bots, light-blue people, navy outside companies, orange accent for "needs you"
+   TYPE Pixelify Sans for the title and bubbles + Inter for everything else
+   LAYOUT laptop: controls over the office, panel to the right at 1100px+; phone: title, office (vertical loop), waiting list, log */
+:root{color-scheme:dark;--bg:#081226;--floor:#0f1d3a;--tile:#13244a;--line:#2c4378;--ink:#eef2fb;--dim:#a9b5cf;--gold:#f2b705;--gold2:#ffd65a;--you:#e8f1fb;--youedge:#5b8def;--out:#1d3366;--hot:#ff7a3d;--ok:#4fd18b;--panel:#0d1a36;--edge:#22355f}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:20px 40px;padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px));max-width:1500px;margin:0 auto}
+header{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:12px 24px;margin-bottom:14px}
+h1{font:700 clamp(32px,4.4vw,48px)/1.05 "Pixelify Sans",system-ui,sans-serif;margin:0;letter-spacing:-.01em}
+h1 span{color:var(--gold)}
+.lede{margin:6px 0 0;color:var(--dim);max-width:62ch}
+.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button{font:600 14px Inter,system-ui,sans-serif;color:var(--ink);background:#17284f;border:1px solid var(--edge);border-radius:8px;padding:9px 14px;min-height:40px;cursor:pointer}
+button:hover{background:#1f3466}
+button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+button[aria-pressed=true]{background:var(--gold);color:#241a00;border-color:var(--gold)}
+.seg{display:inline-flex;border:1px solid var(--edge);border-radius:9px;overflow:hidden}
+.seg button{border:0;border-radius:0;min-width:46px}
+label.tog{display:inline-flex;gap:8px;align-items:center;font-weight:500;color:var(--dim);padding:0 4px}
+label.tog input{width:18px;height:18px;accent-color:var(--gold)}
+.layout{display:grid;gap:18px}
+@media(min-width:1100px){.layout{grid-template-columns:minmax(0,1fr) 340px}}
+.office{background:var(--floor);border:1px solid var(--edge);border-radius:14px;overflow:hidden;position:relative}
+#scene{display:block;width:100%}
+.side{display:grid;gap:14px;align-content:start}
+@media(min-width:700px) and (max-width:1099px){.side{grid-template-columns:1fr 1fr}.side .stats{grid-column:1/-1}}
+.card{background:var(--panel);border:1px solid var(--edge);border-radius:12px;padding:14px 16px}
+.card h2{font:700 17px "Space Grotesk",system-ui,sans-serif;margin:0 0 10px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(7.5em,1fr));gap:8px}
+.stat{background:var(--panel);border:1px solid var(--edge);border-radius:10px;padding:10px 12px}
+.stat b{display:block;font:700 26px/1.1 "Space Grotesk",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.stat small{color:var(--dim);font-size:13px}
+.wait{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.wait li{border:1px solid var(--youedge);background:#13254d;border-radius:10px;padding:10px 12px}
+.wait .t{font-weight:600}
+.wait .g{color:var(--dim);font-size:13px}
+.wait .b{display:flex;gap:8px;margin-top:8px}
+.wait .b button{flex:1;min-height:38px;padding:6px 10px}
+.wait .yes{background:var(--you);color:#17202d;border-color:var(--you)}
+.empty{color:var(--dim);margin:0}
+.log{list-style:none;margin:0;padding:0;font-size:14px;max-height:340px;overflow:auto}
+.log li{padding:6px 0;border-top:1px solid #1b2d55;display:grid;grid-template-columns:auto 1fr;gap:10px}
+.log li:first-child{border-top:0}
+.log time{color:var(--dim);font-variant-numeric:tabular-nums;white-space:nowrap}
+.log .hot{color:var(--hot)}
+.log .good{color:var(--ok)}
+.note{color:var(--dim);font-size:13px;margin:12px 0 0}
+.key{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--dim);margin-top:10px}
+.key i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+/* scene animation */
+.head{transform-box:fill-box;transform-origin:center bottom}
+.busy .head{animation:bob .5s ease-in-out infinite alternate}
+.busy .scr{fill:var(--gold2)}
+.busy .gear{animation:spin 1.6s linear infinite}
+.gear{transform-box:fill-box;transform-origin:center}
+.eye{animation:blink 4s infinite}
+.waiting .alert{opacity:1}
+.alert{opacity:0}
+.waiting .arm{animation:wave .45s ease-in-out infinite alternate;transform-box:fill-box;transform-origin:left bottom}
+.pulse{animation:pulse 1.2s ease-out infinite}
+@keyframes bob{to{transform:translateY(-3px)}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes blink{0%,94%,100%{transform:scaleY(1)}97%{transform:scaleY(.1)}}
+@keyframes wave{to{transform:rotate(-35deg)}}
+@keyframes pulse{from{opacity:.9;r:14}to{opacity:0;r:28}}
+@media(prefers-reduced-motion:reduce){.busy .head,.busy .gear,.eye,.waiting .arm,.pulse{animation:none}}
+</style>
+</head>
+<body>
+<div class="band">
+  <header>
+    <div>
+      <h1>The <span>bot office</span></h1>
+      <p class="lede">The trend bots from the dropship plan, section 14, working one design at a time. Yellow bots draft, light-blue desks are you, and nothing goes live until you tick all four gates.</p>
+    </div>
+    <div class="controls">
+      <button id="play" aria-pressed="false">Pause</button>
+      <div class="seg" role="group" aria-label="Speed">
+        <button data-sp="1" aria-pressed="true">1×</button><button data-sp="2" aria-pressed="false">2×</button><button data-sp="4" aria-pressed="false">4×</button>
+      </div>
+      <button id="week">New week of ideas</button>
+      <label class="tog"><input type="checkbox" id="auto"> Approve gates for me</label>
+    </div>
+  </header>
+  <div class="layout">
+    <div>
+      <div class="office"><svg id="scene" role="img" aria-label="Office floor: the boss in the middle, twelve desks around it, sheets of paper moving between them"></svg></div>
+      <div class="key"><span><i style="background:var(--gold)"></i>Claude bot or script (the store)</span><span><i style="background:var(--you)"></i>You, at a gate</span><span><i style="background:var(--out);outline:1px solid #6d86c4"></i>Outside company</span><span><i style="background:var(--hot)"></i>Waiting for you</span></div>
+    </div>
+    <aside class="side">
+      <div class="stats" id="stats"></div>
+      <div class="card"><h2>Waiting for you</h2><ul class="wait" id="wait"></ul></div>
+      <div class="card"><h2>What just happened</h2><ul class="log" id="log"></ul></div>
+    </aside>
+  </div>
+  <p class="note">Demo: the designs, sales and money are made-up samples, and nothing here talks to Etsy, a print partner or Claude. Once the bots exist, the Mac mini can write a small status file this page reads instead.</p>
+</div>
+<script>
+{
+const ST=[
+ {id:'scout',n:'Trend scout',s:'Haiku',k:'bot',c:'#f2b705',w:3},
+ {id:'g1',n:'You: pick',s:'Gate 1',k:'gate'},
+ {id:'sketch',n:'Idea sketcher',s:'Sonnet, flagged',k:'bot',c:'#ff9f45',w:4},
+ {id:'g2',n:'You: final art',s:'Gate 2',k:'gate'},
+ {id:'words',n:'Word check',s:'Script',k:'script',w:1.6},
+ {id:'g3',n:'You: USPTO',s:'Gate 3',k:'gate'},
+ {id:'partner',n:'Print partner',s:'Printify, Gelato',k:'out',w:3,shape:'press'},
+ {id:'writer',n:'Listing writer',s:'Haiku',k:'bot',c:'#f2b705',w:3},
+ {id:'price',n:'Price script',s:'$8 floor',k:'script',w:1.6},
+ {id:'g4',n:'You: publish',s:'Gate 4',k:'gate'},
+ {id:'etsy',n:'Etsy, Shopify',s:'Live',k:'out',w:2.5,shape:'shop'},
+ {id:'score',n:'Scorekeeper',s:'Script',k:'script',w:2}
+];
+const GATE_ASK={g1:'Pick this idea?',g2:'Final art done?',g3:'USPTO search clear?',g4:'Publish the listing?'};
+const POOL=[
+ ['Sent with love from Monroe','#e8456b'],['Ouachita River sweetheart','#4fc1c6'],['Purple, green and gold parade','#8e5bd6',],['Geaux Love','#c9a227','words','"Geaux" is on the never-list (LSU marks)'],
+ ['Crawfish boil season','#e8452c'],['Louisiana raised','#f7e463'],['River map poster, 18 × 24','#5b8def','price','keeps $6.40 at $24; the floor is $8, so the script asks for $28'],['Last day to ship, postal Santa','#4fd18b'],
+ ['Who Dat Valentine','#d4af37','words','"Who Dat" is on the never-list (Saints and NFL disputes)'],['Monroe porch light mug','#ffb347'],['Mail carrier heart tee','#ff6f91'],['Bayou bloom tote','#7ad37a']
+];
+const svg=document.getElementById('scene');
+let W=0,H=0,P=[],boss={x:0,y:0},vertical=false,sc=1;
+let speed=1,running=true,auto=false,uid=0,pi=0,spawnT=2,clock=0;
+const designs=[],queue=[];
+const stats={found:0,live:7,sales:12,kept:104.6,held:0};
+const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let TH=0,FS=14;
+function layout(){
+ W=svg.parentNode.clientWidth;vertical=W<700;
+ if(!vertical){sc=Math.max(.62,Math.min(1,W/1200));const dx=(W-60)/6;FS=dx<130?13:14;TH=Math.round(150*sc+28);H=Math.round(Math.max(520,W*.6));const y1=H*.24,y2=H*.8;
+  P=ST.map((s,i)=>i<6?{x:30+dx*(i+.5),y:y1}:{x:30+dx*(11-i+.5),y:y2});
+  const bs=sc*1.25,mid=(y1+TH*.34+y2-TH*.66)/2,ty=mid+(112*bs-40)/2;boss={x:W/2,y:ty-44*bs,ty,side:true};}
+ else{sc=Math.min(1,W/430);FS=14;TH=Math.round(150*sc+28);const bs=sc*1.25,ty=24+112*bs;const cx1=W*.26,cx2=W*.74,dy=TH+14;const y0=ty+124+TH*.66;H=Math.round(y0+dy*5+TH*.34+20);
+  P=ST.map((s,i)=>i<6?{x:cx1,y:y0+dy*i}:{x:cx2,y:y0+dy*(11-i)});boss={x:W/2,y:ty-44*bs,ty,side:false};}
+}
+function robot(c,badge){return `<g class="head"><line x1="0" y1="-84" x2="0" y2="-94" stroke="#8a97b8" stroke-width="3"/><circle cx="0" cy="-96" r="4" fill="${c}"/><rect x="-17" y="-84" width="34" height="27" rx="8" fill="${c}" stroke="#3b2c00" stroke-width="2"/><rect x="-11" y="-76" width="22" height="11" rx="4" fill="#1a1406"/><rect class="eye" x="-8" y="-73" width="5" height="5" rx="1" fill="#9ff7ff"/><rect class="eye" x="3" y="-73" width="5" height="5" rx="1" fill="#9ff7ff"/></g><rect x="-19" y="-56" width="38" height="30" rx="7" fill="${c}" stroke="#3b2c00" stroke-width="2"/><text x="0" y="-36" text-anchor="middle" font="700 12px Inter" font-size="12" font-weight="700" fill="#3b2c00">${badge}</text>`}
+function scriptBot(){return `<rect x="-20" y="-80" width="40" height="52" rx="5" fill="#c99a06" stroke="#3b2c00" stroke-width="2"/><g class="head"><rect x="-13" y="-74" width="26" height="9" rx="2" fill="#1a1406"/><rect class="eye" x="-9" y="-72" width="18" height="4" fill="#9ff7ff"/></g><g class="gear"><circle cx="0" cy="-45" r="10" fill="none" stroke="#3b2c00" stroke-width="5" stroke-dasharray="4 3"/><circle cx="0" cy="-45" r="4" fill="#3b2c00"/></g>`}
+function person(){return `<g class="head"><circle cx="0" cy="-70" r="13" fill="#c58c5c"/><path d="M-13 -73a13 13 0 0 1 26 0q-6 -5 -13 -3q-7 -2 -13 3z" fill="#2b1a10"/><circle cx="-4" cy="-69" r="1.6" fill="#1b1b1b"/><circle cx="5" cy="-69" r="1.6" fill="#1b1b1b"/></g><path d="M-20 -26v-14a14 14 0 0 1 14 -14h12a14 14 0 0 1 14 14v14z" fill="var(--you)" stroke="var(--youedge)" stroke-width="2"/><g class="arm"><rect x="14" y="-52" width="7" height="22" rx="3.5" fill="var(--you)" stroke="var(--youedge)" stroke-width="2"/></g><g class="alert"><circle cx="24" cy="-92" r="11" fill="var(--hot)"/><text x="24" y="-87" text-anchor="middle" font-size="15" font-weight="700" fill="#fff">!</text></g>`}
+function outside(shape){return shape==='shop'?`<rect x="-40" y="-70" width="80" height="58" rx="3" fill="var(--out)" stroke="#6d86c4" stroke-width="2"/><path d="M-46 -70h92l-6 -16h-80z" fill="#eef2fb"/><path d="M-34 -86l-4 16M-18 -86l-2 16M-2 -86v16M14 -86l2 16M30 -86l4 16" stroke="var(--out)" stroke-width="6"/><rect class="scr" x="-30" y="-58" width="28" height="22" fill="#0a1226"/><rect x="8" y="-58" width="20" height="46" fill="#0a1226"/>`:`<rect x="-38" y="-72" width="76" height="52" rx="6" fill="var(--out)" stroke="#6d86c4" stroke-width="2"/><rect x="-26" y="-82" width="52" height="12" rx="2" fill="#eef2fb"/><rect class="scr" x="-26" y="-60" width="30" height="10" rx="2" fill="#0a1226"/><g class="gear"><circle cx="20" cy="-48" r="9" fill="none" stroke="#6d86c4" stroke-width="4" stroke-dasharray="3 3"/></g><rect x="-30" y="-24" width="60" height="6" fill="#eef2fb"/>`}
+function desk(k){if(k==='out')return '';return `<rect x="-46" y="-28" width="92" height="26" rx="4" fill="${k==='gate'?'#2c4a86':'#3a2f1e'}" stroke="#0a1226" stroke-width="2"/><rect x="-18" y="-46" width="36" height="20" rx="3" fill="#0a1226" stroke="#5a6b90" stroke-width="2"/><rect class="scr" x="-14" y="-42" width="28" height="12" fill="#1c2a4a"/>`}
+function draw(){
+ layout();svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.setAttribute('height',H);
+ const tw=Math.round(vertical?W*.44:(W-60)/6-10),th=TH;
+ let pts=P.map(p=>`${p.x},${p.y+10*sc}`).join(' ');
+ let h=`<defs><pattern id="tl" width="40" height="40" patternUnits="userSpaceOnUse"><rect width="40" height="40" fill="var(--floor)"/><path d="M40 0H0V40" fill="none" stroke="var(--tile)" stroke-width="2"/></pattern></defs><rect width="${W}" height="${H}" fill="url(#tl)"/>`;
+ h+=`<polygon points="${pts}" fill="none" stroke="var(--line)" stroke-width="${Math.max(10,16*sc)}" stroke-linejoin="round" opacity=".7"/><polygon points="${pts}" fill="none" stroke="#3d5a9a" stroke-width="2" stroke-dasharray="6 10"/>`;
+ h+=`<line x1="${boss.x}" y1="${boss.y}" x2="${P[0].x}" y2="${P[0].y}" stroke="#3d5a9a" stroke-width="2" stroke-dasharray="3 7"/><line x1="${boss.x}" y1="${boss.y}" x2="${P[11].x}" y2="${P[11].y}" stroke="#3d5a9a" stroke-width="2" stroke-dasharray="3 7"/>`;
+ ST.forEach((s,i)=>{const p=P[i];
+  h+=`<rect x="${p.x-tw/2}" y="${p.y-th*.66}" width="${tw}" height="${th}" rx="12" fill="${s.k==='gate'?'#16305e':s.k==='out'?'#0b1630':'#1a2a50'}" stroke="${s.k==='gate'?'var(--youedge)':'var(--edge)'}" stroke-width="1.5"/>`;
+  const fig=s.k==='bot'?robot(s.c,s.s.startsWith('Sonnet')?'S':'H'):s.k==='script'?scriptBot():s.k==='gate'?person():outside(s.shape);
+  h+=`<g id="st-${s.id}" transform="translate(${p.x},${p.y+16*sc}) scale(${sc})">${s.k==='gate'?fig+desk(s.k):fig+desk(s.k)}</g>`;
+  h+=`<text x="${p.x}" y="${p.y+th*.34-20}" text-anchor="middle" font-size="${FS}" font-weight="700" fill="var(--ink)" paint-order="stroke" stroke="var(--floor)" stroke-width="4">${esc(s.n)}</text><text x="${p.x}" y="${p.y+th*.34-4}" text-anchor="middle" font-size="13" fill="${s.k==='gate'?'#9cc0ff':'var(--dim)'}">${esc(s.s)}</text>`;});
+ const bs=sc*1.25;
+ h+=`<g transform="translate(${boss.x},${boss.y+44*bs}) scale(${bs})"><ellipse cx="0" cy="0" rx="46" ry="9" fill="#08101f" opacity=".6"/><g class="head"><line x1="0" y1="-98" x2="0" y2="-110" stroke="#8a97b8" stroke-width="3"/><circle cx="0" cy="-112" r="5" fill="var(--gold)"/><rect x="-24" y="-98" width="48" height="34" rx="10" fill="var(--out)" stroke="var(--gold)" stroke-width="3"/><rect x="-16" y="-89" width="32" height="14" rx="4" fill="#050b18"/><rect class="eye" x="-11" y="-85" width="7" height="6" rx="1" fill="var(--gold2)"/><rect class="eye" x="4" y="-85" width="7" height="6" rx="1" fill="var(--gold2)"/></g><rect x="-30" y="-62" width="60" height="56" rx="10" fill="var(--out)" stroke="var(--gold)" stroke-width="3"/><circle cx="0" cy="-34" r="16" fill="#eef2fb"/><line x1="0" y1="-34" x2="0" y2="-45" stroke="#0f1d3a" stroke-width="3" id="hand1"/><line x1="0" y1="-34" x2="8" y2="-34" stroke="#0f1d3a" stroke-width="3"/><rect x="34" y="-54" width="22" height="30" rx="2" fill="#c7a46b"/><rect x="37" y="-50" width="16" height="22" fill="#eef2fb"/></g>`;
+ h+=`<text x="${boss.x}" y="${boss.y+44*bs+24}" text-anchor="middle" font-size="14" font-weight="700" fill="var(--gold)" paint-order="stroke" stroke="var(--floor)" stroke-width="4">The boss</text><text x="${boss.x}" y="${boss.y+44*bs+40}" text-anchor="middle" font-size="13" fill="var(--dim)" paint-order="stroke" stroke="var(--floor)" stroke-width="4">launchd job, no model</text>`;
+ h+=`<g id="bubble"></g><g id="tok"></g>`;
+ svg.innerHTML=h;drawTokens();bubble(lastMsg);
+}
+let lastMsg='Monday, 9:00. Sending the trend scout out.';
+function bubble(m){lastMsg=m;const g=document.getElementById('bubble');if(!g)return;const bs=sc*1.25;const maxc=vertical?Math.floor((W-40)/7.8):Math.max(20,Math.floor((W/2-70*sc)/7.8));const t=m.length>maxc?m.slice(0,maxc-1)+'…':m;const w=Math.min(W-24,t.length*7.6+28);let x=boss.x-w/2;x=Math.max(12,Math.min(W-w-12,x));let y,tail;
+ if(boss.side){x=Math.min(W-w-12,boss.x+44*bs);y=boss.ty-88*bs+30;tail=`M${x+1} ${y-20}l-12 6l12 6z`;}
+ else{y=boss.ty+100;tail=`M${boss.x-8} ${y-29}l8 -12l8 12z`;}
+ g.innerHTML=`<rect x="${x}" y="${y-30}" width="${w}" height="34" rx="10" fill="#eef2fb"/><path d="${tail}" fill="#eef2fb"/><text x="${x+w/2}" y="${y-8}" text-anchor="middle" font-family="'Pixelify Sans',system-ui" font-size="15" fill="#0f1d3a">${esc(t)}</text>`;}
+function pos(d){if(d.st<0)return {...boss};const a=d.from,b=P[d.st];if(d.phase==='move'){const e=d.p<.5?2*d.p*d.p:1-(-2*d.p+2)**2/2;return {x:a.x+(b.x-a.x)*e,y:a.y+(b.y-a.y)*e};}const same=designs.filter(o=>o.st===d.st&&o.phase!=='move');const k=same.indexOf(d);return {x:b.x+(vertical?40:46)*sc+k*8,y:b.y-48*sc+k*10};}
+function drawTokens(){const g=document.getElementById('tok');if(!g)return;g.innerHTML=designs.map(d=>{const p=pos(d);const wait=d.phase==='wait';return `<g transform="translate(${p.x},${p.y})">${wait?`<circle class="pulse" r="14" fill="none" stroke="var(--hot)" stroke-width="3"/>`:''}<rect x="-11" y="-14" width="22" height="28" rx="3" fill="#fff" stroke="${wait?'var(--hot)':'#0a1226'}" stroke-width="2"/><rect x="-7" y="-9" width="14" height="10" rx="2" fill="${d.c}"/><path d="M-7 5h14M-7 9h9" stroke="#8a97b8" stroke-width="2"/></g>`}).join('');
+ ST.forEach(s=>{const el=document.getElementById('st-'+s.id);if(!el)return;el.classList.toggle('busy',designs.some(d=>d.st===ST.indexOf(s)&&d.phase==='work'));el.classList.toggle('waiting',designs.some(d=>d.st===ST.indexOf(s)&&d.phase==='wait'));});}
+const logEl=document.getElementById('log');const logs=[];
+function log(m,cls){const now=new Date();const t=now.toTimeString().slice(0,8);logs.unshift({t,m,cls});logs.length=Math.min(logs.length,40);logEl.innerHTML=logs.map(l=>`<li><time>${l.t}</time><span class="${l.cls||''}">${esc(l.m)}</span></li>`).join('');bubble(m);}
+function newIdea(){const it=POOL[pi++%POOL.length];return {id:++uid,name:it[0],c:it[1],flag:it[2]||null,why:it[3]||'',st:-1,phase:'move',p:0,from:{...boss},t:0};}
+function go(d,to){d.from=pos(d);d.st=to;d.phase='move';d.p=0;}
+function arrive(d){const s=ST[d.st];if(s.k==='gate'){d.phase='wait';d.t=1.4;renderWait();if(!auto)log(`${d.name}: waiting at ${s.n.replace('You: ','')} for you.`,'hot');}else{d.phase='work';d.t=s.w*(0.8+Math.random()*.5);}}
+function finishWork(d){const s=ST[d.st];
+ if(s.id==='scout'){stats.found++;log(`Trend scout: "${d.name}" goes on Monday's list.`);}
+ if(s.id==='sketch')log(`Idea sketcher: three layouts and a rough mock for "${d.name}".`);
+ if(s.id==='words'&&d.flag==='words'){stats.held++;log(`Word check stopped "${d.name}": ${d.why}.`,'hot');return drop(d);}
+ if(s.id==='words')log(`Word check: nothing on the never-list in "${d.name}".`);
+ if(s.id==='partner')log(`Print partner: product and mockups made for "${d.name}".`);
+ if(s.id==='writer')log(`Listing writer: title, 13 tags and a description for "${d.name}".`);
+ if(s.id==='price'&&d.flag==='price'){stats.held++;log(`Price script held "${d.name}": ${d.why}.`,'hot');return drop(d);}
+ if(s.id==='price')log(`Price script: "${d.name}" at $26, about $9 kept a sale.`);
+ if(s.id==='etsy'){stats.live++;log(`"${d.name}" is live on Etsy and Shopify.`,'good');}
+ if(s.id==='score'){const n=Math.floor(Math.random()*3);stats.sales+=n;stats.kept+=n*(8.4+Math.random()*2);log(n?`Scorekeeper: ${n} sale${n>1?'s':''} of "${d.name}" this week.`:`Scorekeeper: no sales yet for "${d.name}".`,n?'good':'');d.st=-1;return drop(d);}
+ go(d,d.st+1);}
+function drop(d){designs.splice(designs.indexOf(d),1);renderWait();renderStats();}
+function approve(id,yes){const d=designs.find(x=>x.id===id);if(!d||d.phase!=='wait')return;const g=ST[d.st].n.replace('You: ','');
+ if(yes){log(`You approved "${d.name}" at ${g}.`,'good');go(d,d.st+1);}else{log(`You sent back "${d.name}" at ${g}.`);stats.held++;drop(d);}renderWait();renderStats();}
+const waitEl=document.getElementById('wait');
+function renderWait(){const w=designs.filter(d=>d.phase==='wait'&&!auto);waitEl.innerHTML=w.length?w.map(d=>`<li><div class="t">${esc(d.name)}</div><div class="g">${esc(ST[d.st].s)}: ${esc(GATE_ASK[ST[d.st].id])}</div><div class="b"><button class="yes" data-ok="${d.id}">Approve</button><button data-no="${d.id}">Send back</button></div></li>`).join(''):`<p class="empty">Nothing waiting. The bots are working.</p>`;}
+waitEl.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.ok)approve(+b.dataset.ok,true);if(b.dataset.no)approve(+b.dataset.no,false);});
+const statsEl=document.getElementById('stats');
+function renderStats(){const atGate=designs.filter(d=>d.phase==='wait').length;statsEl.innerHTML=[[designs.length,'In the office'],[atGate,'At your gates'],[stats.live,'Live listings'],[stats.sales,'Sales (sample)'],['$'+stats.kept.toFixed(0),'Kept (sample)'],[stats.held,'Held or sent back']].map(([v,l])=>`<div class="stat"><b>${v}</b><small>${l}</small></div>`).join('');}
+function step(dt){clock+=dt;
+ spawnT-=dt;if(spawnT<=0&&queue.length&&designs.length<6){const d=queue.shift();designs.push(d);go(d,0);d.from={...boss};log(`Boss: sending "${d.name}" to the trend scout.`);spawnT=7;}
+ for(const d of [...designs]){
+  if(d.phase==='move'){const a=d.from,b=P[d.st];const dist=Math.hypot(b.x-a.x,b.y-a.y)||1;d.p+=dt*220/dist;if(d.p>=1){d.p=1;arrive(d);}}
+  else if(d.phase==='work'){d.t-=dt;if(d.t<=0)finishWork(d);}
+  else if(d.phase==='wait'&&auto){d.t-=dt;if(d.t<=0)approve(d.id,true);}
+ }
+ renderStats();}
+let last=performance.now();
+function frame(now){const dt=Math.min(.1,(now-last)/1000);last=now;if(running){step(dt*speed);drawTokens();}requestAnimationFrame(frame);}
+function seed(){[[1,'wait'],[9,'wait'],[6,'move'],[2,'work'],[4,'work']].forEach(([st,ph],i)=>{const d=newIdea();d.st=st;d.phase=ph;d.p=.4;d.from=P[st-1]||{...boss};d.t=ph==='work'?2+i:1.4;designs.push(d);});for(let i=0;i<4;i++)queue.push(newIdea());stats.found=9;}
+document.getElementById('play').onclick=e=>{running=!running;e.target.textContent=running?'Pause':'Play';e.target.setAttribute('aria-pressed',String(!running));};
+document.querySelectorAll('[data-sp]').forEach(b=>b.onclick=()=>{speed=+b.dataset.sp;document.querySelectorAll('[data-sp]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));});
+document.getElementById('week').onclick=()=>{for(let i=0;i<4;i++)queue.push(newIdea());spawnT=0;log('Monday: the trend scout has four new ideas from Google and Pinterest Trends.');};
+document.getElementById('auto').onchange=e=>{auto=e.target.checked;designs.forEach(d=>{if(d.phase==='wait')d.t=1.2});renderWait();};
+const ro=new ResizeObserver(()=>{const w=svg.parentNode.clientWidth;if(w!==W)draw();});
+draw();seed();ro.observe(svg.parentNode);drawTokens();renderWait();renderStats();
+log('Monday, 9:00. Sending the trend scout out.');
+if(matchMedia('(prefers-reduced-motion: reduce)').matches){running=false;const b=document.getElementById('play');b.textContent='Play';b.setAttribute('aria-pressed','true');}
+requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
