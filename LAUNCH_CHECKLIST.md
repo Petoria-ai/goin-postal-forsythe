@@ -29,6 +29,7 @@ Until step 7, the site runs only on your own computer (`npm run dev` in `site/`)
 - [ ] **Resend** (customer emails) with the new domain verified, so emails come from `@<your domain>`.
 - [ ] **Twilio** (text messages), optional. It costs a little per text; without it, the site only sends emails.
 - [ ] **Stripe** live keys, only if customers will pay online for cards or prints.
+- [ ] **S&S Activewear** and **SanMar** wholesale accounts (free; EIN and a Louisiana resale certificate). They give the official photos of the exact blanks the shop sells (S&S: Gildan, Comfort Colors, Bella+Canvas, Next Level and most others; SanMar: Port & Company, Sport-Tek), and wholesale blanks for in-store printing. With an S&S API key, Claude pulls the photos in automatically; until then the shop shows drawings. Gelato's own mockups are licensed only for showing products inside Gelato's platform, so they aren't used.
 
 ## 4. Set up Cloudflare (Claude can walk you through each screen)
 
