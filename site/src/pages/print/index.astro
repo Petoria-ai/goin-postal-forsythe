@@ -54,6 +54,15 @@ const want = Astro.url.searchParams.get('product') ?? '';
         <div class="ed-pane" data-pane="product">
           <h3 id="sdProdName"></h3>
           <p class="muted" id="sdProdInfo"></p>
+          <div id="sdTechBox" hidden>
+            <h4 data-i18n="po.ed.tech">Print technique</h4>
+            <div class="sd-techs" id="sdTechs" role="radiogroup"></div>
+            <div id="sdEmbBox" hidden>
+              <h4 data-i18n="po.ed.embspot">Where it's stitched</h4>
+              <div class="sd-fcats" id="sdEmbSpots"></div>
+              <p class="muted small" data-i18n="po.ed.embnote">Embroidery is on the front. Simple logos and bold text stitch best, in up to 6 thread colors.</p>
+            </div>
+          </div>
           <h4 data-i18n="cards.color">Color</h4>
           <div id="poColors" class="po-swatches"></div>
           <p class="muted small" data-i18n="prod.colornote">Colors on screen are approximate.</p>
@@ -211,15 +220,16 @@ const want = Astro.url.searchParams.get('product') ?? '';
     .sd-proof figure { margin: 0; min-width: 0; text-align: center; font-weight: 700; color: var(--navy); }
     .sd-proof img { display: block; width: 100%; height: auto; border-radius: 10px; background: #f6f2ea; }
     #shirtEd .ed-panel, #shirtEd .ed-stage { min-width: 0; }
-    /* Phones: the shirt first (so you see what you change), then front and back, the tools and the settings. */
-    @media (max-width: 760px) {
-      #shirtEd .ed-stage { order: -2; padding: 10px; }
-      #shirtEd .ed-sides { order: -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); position: static; }
-      #shirtEd .ed-side .ed-thumb { max-width: 90px; }
-      #shirtEd .ed-panel { position: static; max-height: none; }
-    }
     #edBold.on { background: var(--navy); color: #fff; }
     .sd-label { font-weight: 700; color: var(--navy); }
+    #shirtEd .sd-techs { display: grid; gap: 8px; }
+    #shirtEd .sd-tech { all: unset; box-sizing: border-box; display: grid; grid-template-columns: 18px 1fr auto; gap: 10px; align-items: center; padding: 11px 12px; border: 1px solid #d9dbe0; border-radius: 10px; background: #fff; cursor: pointer; font-size: .95rem; color: #1f2328; }
+    #shirtEd .sd-tech .dot { width: 16px; height: 16px; border-radius: 50%; border: 2px solid #9aa0a6; display: grid; place-items: center; }
+    #shirtEd .sd-tech.on { border-color: #111; box-shadow: 0 0 0 1px #111; }
+    #shirtEd .sd-tech.on .dot { border-color: #111; }
+    #shirtEd .sd-tech.on .dot::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #111; }
+    #shirtEd .sd-tech small { display: block; color: #6b7280; font-size: .8rem; }
+    #shirtEd .sd-tech .tag { font-size: .75rem; background: #e8f5ee; color: #13795b; border-radius: 999px; padding: 2px 8px; white-space: nowrap; }
     #shirtEd .sd-gfx { display: grid; grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); gap: 6px; max-height: 55vh; overflow-y: auto; }
     #shirtEd .sd-gfx button { all: unset; box-sizing: border-box; aspect-ratio: 1; display: grid; place-items: center; padding: 8px; border: 1px solid var(--hair); border-radius: 8px; background: #fff; cursor: pointer; }
     #shirtEd .sd-gfx button:hover, #shirtEd .sd-gfx button:focus-visible { border-color: var(--navy); background: #faf7f1; }
@@ -256,7 +266,11 @@ const want = Astro.url.searchParams.get('product') ?? '';
     const files: { img: HTMLImageElement; url: string }[] = []; // every picture uploaded, to place again
     const hist = new History();
     let flatImg: HTMLImageElement | null = null;                 // posters and flyers: one picture, cropped to the paper
-    const areaIn = () => { const s = product?.spots?.find((x: any) => x.id === 'front'); return { w: s?.w_in ?? 11, h: s?.h_in ?? 14 }; };
+    // The technique (Peter, Nov 30 2026: DTG or DTF like Gelato, and embroidery on the blanks that have it).
+    let tech = 'dtg'; let embSpot = '';
+    const techInfo = () => product?.tech?.[tech] ?? null;
+    const embArea = () => techInfo()?.spots?.find((x: any) => x.id === embSpot) ?? null;
+    const areaIn = () => { if (tech === 'emb' && embArea()) return { w: embArea().w_in, h: embArea().h_in }; const s = product?.spots?.find((x: any) => x.id === 'front'); return { w: s?.w_in ?? 11, h: s?.h_in ?? 14 }; };
     const selected = (): El | null => design[side].find((e) => e.id === sel) ?? null;
     const color = () => product?.colors?.find((c: any) => c.id === (document.querySelector('input[name=color]:checked') as HTMLInputElement)?.value);
     function undoButtons() { ($('sdUndo') as HTMLButtonElement).disabled = !hist.canUndo; ($('sdRedo') as HTMLButtonElement).disabled = !hist.canRedo; }
@@ -275,7 +289,46 @@ const want = Astro.url.searchParams.get('product') ?? '';
       return u.includes('v-neck') ? 'vneck' : 'tee';
     }
     /** Where the print area sits on the drawing, and how many drawing pixels make an inch. */
-    function areaPx() { const a = areaIn(); const k = 190 / 11; const w = a.w * k, h = a.h * k; return { x: (W - w) / 2, y: garment() === 'hoodie' ? 135 : 120, w, h, k }; }
+    function areaPx() {
+      const a = areaIn(); const k = 190 / 11; const w = a.w * k, h = a.h * k; const top = garment() === 'hoodie' ? 135 : 120;
+      // Embroidery: the stitch area on the chest (left chest is the wearer's left, so it's on our right).
+      if (tech === 'emb') return { x: embSpot === 'chstl' ? 240 + 38 : (W - w) / 2, y: top + (embSpot === 'chstlg' ? 6 : 14), w, h, k };
+      return { x: (W - w) / 2, y: top, w, h, k };
+    }
+    /** Moves and sizes the front design into a new area (switching to or from embroidery), keeping its layout. */
+    function refit(from: { w: number; h: number }, to: { w: number; h: number }) {
+      const f = Math.min(to.w / from.w, to.h / from.h);
+      design.front = design.front.map((e) => clampEl({ ...e, x: to.w / 2 + (e.x - from.w / 2) * f, y: to.h / 2 + (e.y - from.h / 2) * f, w: e.w * f, h: e.h * f, ...(e.type === 'text' ? { size: e.size * f } : {}) } as El, to));
+    }
+    function setTech(next: string, spot?: string) {
+      if (!product.tech?.[next]) return;
+      if (next === 'emb' && design.back.length && !confirm(t('po.ed.embback'))) return;
+      const before = areaIn();
+      tech = next; embSpot = next === 'emb' ? (spot && product.tech.emb.spots.some((x: any) => x.id === spot) ? spot : embSpot || product.tech.emb.spots[0].id) : '';
+      if (next === 'emb') { design.back = []; if (side === 'back') { side = 'front'; document.querySelectorAll('.ed-side').forEach((x) => x.classList.toggle('active', (x as HTMLElement).dataset.side === 'front')); } }
+      refit(before, areaIn()); sel = null; paintSel(); paintTech(); commit();
+      hist.reset(design); undoButtons(); // a technique switch resizes the design, so undo starts again from here
+    }
+    function paintTech() {
+      const ts = product.tech ?? {}; const keys = ['dtg', 'dtf', 'emb'].filter((k) => ts[k]);
+      $('sdTechBox').hidden = keys.length < 2 && !ts.emb;
+      const box = $('sdTechs'); box.innerHTML = '';
+      const base = ts[keys[0]]?.from ?? product.from;
+      for (const k of keys) {
+        const b = document.createElement('button'); b.type = 'button'; b.className = `sd-tech${k === tech ? ' on' : ''}`; b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', String(k === tech));
+        const d = ts[k].from - base;
+        b.innerHTML = `<span class="dot"></span><span><b></b><small></small></span>${d > 0 ? `<span class="tag">+${usd(d)}</span>` : ''}`;
+        b.querySelector('b')!.textContent = t(`po.tech.${k}`); b.querySelector('small')!.textContent = t(`po.tech.${k}.p`);
+        b.addEventListener('click', () => setTech(k)); box.appendChild(b);
+      }
+      $('sdEmbBox').hidden = tech !== 'emb';
+      const sp = $('sdEmbSpots'); sp.innerHTML = '';
+      if (tech === 'emb') for (const x of ts.emb.spots) {
+        const b = document.createElement('button'); b.type = 'button'; b.textContent = t(`po.emb.${x.id}`); if (x.id === embSpot) b.className = 'on';
+        b.addEventListener('click', () => setTech('emb', x.id)); sp.appendChild(b);
+      }
+      (document.querySelector('.ed-side[data-side=back]') as HTMLElement).hidden = tech === 'emb';
+    }
     function shade(hex: string, f: number) { const n = parseInt(hex.slice(1), 16); const c = [n >> 16, (n >> 8) & 255, n & 255].map((v) => Math.round(Math.min(255, Math.max(0, v * f)))); return `rgb(${c.join(',')})`; }
     /** A plain drawing of the garment in its color (swapped for a photo of the exact blank once we have them). */
     function drawGarment(ctx: CanvasRenderingContext2D, fill: string, sd: Side) {
@@ -549,17 +602,26 @@ const want = Astro.url.searchParams.get('product') ?? '';
     function designProblem(): string | null {
       if (!design.front.length && !design.back.length) return t('po.ed.empty');
       for (const sd of ['front', 'back'] as const) { const d = lowestDpi(design[sd]); if (d != null && d < cat.min_dpi) return t('po.need.sharper'); }
-      if (product.sides && design.back.length && !design.front.length && !product.sides.back_only) return t('po.ed.needfront');
-      if (product.sides && design.back.length && design.front.length && !product.sides.front_and_back) return t('po.ed.oneside');
+      const ti = techInfo();
+      if (tech === 'emb' && design.back.length) return t('po.ed.embback');
+      if (ti && tech !== 'emb' && design.back.length && !design.front.length && !ti.back_only) return t('po.ed.needfront');
+      if (ti && tech !== 'emb' && design.back.length && design.front.length && ti.extra_spot == null) return t('po.ed.oneside');
       return null;
     }
     function refresh() {
       if (!isShirt()) return;
       drawAll(); sharpLine($('edSharp'), lowestDpi(design[side]));
       if (design[side].some((e) => outside(e, areaIn()))) { const w = $('edSharp'); w.className = 'po-sharp ok'; w.textContent = t('po.ed.outside'); }
-      const both = design.front.length > 0 && design.back.length > 0;
-      $('sdPrice').textContent = usd(product.from + (both ? product.extra_spot ?? 0 : 0));
-      $('sdBackExtra').textContent = product.extra_spot ? `+${usd(product.extra_spot)}` : '';
+      if (tech === 'emb') { // embroidery tips: photos and tiny text don't stitch
+        const tips: string[] = [];
+        if (design.front.some((e) => e.type === 'image')) tips.push(t('po.emb.photo'));
+        if (design.front.some((e) => e.type === 'text' && e.size < 0.25)) tips.push(t('po.emb.small'));
+        if (tips.length) { const w = $('edSharp'); w.className = 'po-sharp ok'; w.textContent = tips.join(' '); }
+      }
+      const both = design.front.length > 0 && design.back.length > 0; const ti = techInfo();
+      const from = ti?.from ?? product.from, extra = ti ? ti.extra_spot ?? 0 : product.extra_spot ?? 0;
+      $('sdPrice').textContent = usd(from + (both ? extra : 0));
+      $('sdBackExtra').textContent = extra ? `+${usd(extra)}` : '';
       const cn = document.getElementById('poColorName'); if (cn) cn.textContent = color()?.name ?? '';
     }
 
@@ -569,13 +631,16 @@ const want = Astro.url.searchParams.get('product') ?? '';
       const sizes: Record<string, number> = {};
       document.querySelectorAll<HTMLInputElement>('#poSizes input').forEach((i) => { const n = Number(i.value); if (n > 0) sizes[i.dataset.size!] = n; });
       const spots = spotsFor(design);
-      return { color: color()?.id, spots: spots.length ? spots : ['front'], sizes };
+      return { color: color()?.id, spots: spots.length ? spots : ['front'], sizes, tech, ...(tech === 'emb' ? { emb: embSpot } : {}) };
     }
     function showStep(n: 1 | 2) {
       const shirt = isShirt();
       $('shirtEd').hidden = !(shirt && n === 1); $('poOrderStep').hidden = shirt && n === 1; $('sdBackRow').hidden = !shirt;
       $('poHero').hidden = shirt && n === 1; $('poTabs').hidden = shirt;
       if (shirt && n === 2) {
+        // Sizes: the 2XL-and-up extra for the technique picked in the editor.
+        const big = techInfo()?.big_size_extra ?? product.big_size_extra ?? 0;
+        document.querySelectorAll<HTMLElement>('#poSizes label > span').forEach((sp) => { sp.textContent = sp.dataset.big && big ? `${sp.dataset.name} (+${usd(big)})` : sp.dataset.name!; });
         const proof = $('sdProof'); proof.innerHTML = ''; proof.hidden = false;
         for (const sd of ['front', 'back'] as const) {
           if (!design[sd].length) continue;
@@ -606,11 +671,12 @@ const want = Astro.url.searchParams.get('product') ?? '';
         const sz = $('poSizes'); sz.innerHTML = '';
         for (const s of product.sizes) {
           const l = document.createElement('label'); l.innerHTML = `<span></span> <input type="number" min="0" max="${cat.max_quantity_online}" value="0" inputmode="numeric" data-size="${s.id}" />`;
-          l.querySelector('span')!.textContent = s.big && product.big_size_extra ? `${s.name} (+${usd(product.big_size_extra)})` : s.name; sz.appendChild(l);
+          l.querySelector('span')!.dataset.name = s.name; l.querySelector('span')!.dataset.big = s.big ? '1' : ''; sz.appendChild(l);
         }
         $('poMax').textContent = tf('po.max', { n: cat.max_quantity_online });
         if (document.referrer.includes('/shop/')) ($('sdChange') as HTMLAnchorElement).href = document.referrer;
-        design = emptyDesign(); sel = null; side = 'front'; hist.reset(design); undoButtons(); paintSel();
+        tech = product.method ?? 'dtg'; embSpot = '';
+        design = emptyDesign(); sel = null; side = 'front'; hist.reset(design); undoButtons(); paintSel(); paintTech();
         const setInk = () => { const hex = color()?.hex ?? '#ffffff'; const light = parseInt(hex.slice(1, 3), 16) + parseInt(hex.slice(3, 5), 16) + parseInt(hex.slice(5, 7), 16) > 380; for (const id of ['sdGColor', 'sdSColor']) ($(id) as HTMLInputElement).value = light ? '#1b1b1b' : '#ffffff'; };
         setInk(); document.querySelectorAll<HTMLInputElement>('input[name=color]').forEach((i) => i.addEventListener('change', setInk));
         showStep(1); refresh();
@@ -663,7 +729,7 @@ const want = Astro.url.searchParams.get('product') ?? '';
         if (!design[sd].length) continue;
         const pc = document.createElement('canvas'); pc.width = Math.round(a.w * DPI); pc.height = Math.round(a.h * DPI);
         const ctx = pc.getContext('2d')!; for (const e of design[sd]) drawEl(ctx, e, DPI, 0, 0);
-        out.push({ file: sd, data: pc.toDataURL('image/png') });
+        out.push({ file: tech === 'emb' ? embArea().file : sd, data: pc.toDataURL('image/png') });
       }
       return out;
     }

@@ -1574,3 +1574,61 @@ main .svc-cards a { color: var(--ink); text-decoration: none; }
 .pcat-card[hidden] { display: none; }
 .po-swatch.po-swatch-small { font-size: 0; gap: 0; }
 
+
+/* ---- Editor look A (Peter, Nov 30 2026: "I like A, it gives a nice fresh professional feel to it"; "C's layout is
+   neat"). Both design editors, the business cards and the shirts, share these classes: a clean studio on computers
+   (white panels, thin gray lines, black main buttons, a soft gray stage) and, on phones, the tools in a bar along the
+   bottom with the settings as a sheet under the design. Overrides the earlier editor styles above. */
+.ed { margin-top: 8px; background: #fff; border: 1px solid #e7e7ea; border-radius: 12px; overflow: clip; color: #1f2328; }
+.ed-top { border: 0; border-bottom: 1px solid #e7e7ea; border-radius: 0; box-shadow: none; padding: 10px 16px; background: #fff; }
+.ed-product { font-family: inherit; font-weight: 700; color: #1f2328; font-size: 1rem; }
+.ed-btn { color: #3a3f47; font-weight: 600; border-radius: 8px; min-height: 36px; }
+.ed-btn:hover, .ed-btn:focus-visible { background: #f3f4f6; }
+.ed-btn:disabled { opacity: .4; }
+.ed-price { color: #1f2328; font-weight: 700; font-size: 1.1rem; }
+.ed-top .btn, .ed-panel .btn:not(.kraft) { background: #111; border-color: #111; color: #fff; border-radius: 8px; box-shadow: none; }
+.ed-top .btn:hover, .ed-panel .btn:not(.kraft):hover { background: #2b2f36; border-color: #2b2f36; }
+.ed-panel .btn.kraft { background: #fff; color: #1f2328; border: 1px solid #d9dbe0; border-radius: 8px; box-shadow: none; }
+.ed-help { margin: 8px 16px; }
+.ed-body { gap: 0; margin-top: 0; align-items: stretch; }
+.ed-rail { border: 0; border-right: 1px solid #eee; border-radius: 0; background: #fff; padding: 6px 0; gap: 0; position: static; align-content: start; }
+.ed-tool { border-radius: 0; color: #4b5058; font-weight: 500; padding: 12px 4px; }
+.ed-tool span[aria-hidden] { font-size: 1.2rem; filter: grayscale(1); }
+.ed-tool:hover { background: #f6f6f7; }
+.ed-tool.active { background: #f3f4f6; color: #111; font-weight: 700; box-shadow: inset 3px 0 0 #111; }
+.ed-tool.ai { color: #6d28d9; }
+.ed-panel { border: 0; border-right: 1px solid #eee; border-radius: 0; box-shadow: none; padding: 18px; background: #fff; }
+.ed-panel h3 { font-size: 1.1rem; color: #1f2328; }
+.ed-panel h4 { color: #4b5058; font-size: .85rem; font-weight: 600; }
+.ed-sel { border-top: 1px solid #eee; }
+.ed .tool { border-radius: 8px; border: 1px solid #d9dbe0; font-weight: 600; color: #1f2328; background: #fff; min-height: 38px; padding: 6px 12px; }
+.ed .tool:hover { background: #f6f6f7; }
+.ed .tool.active, .ed .tool.on { background: #111; border-color: #111; color: #fff; }
+.ed .tool.danger { color: #b42318; }
+.ed-stage { background: #f6f6f7; border-radius: 0; }
+.ed-sides { padding: 12px 10px; background: #f6f6f7; gap: 10px; }
+.ed-side { border: 1px solid #e3e4e8 !important; border-radius: 10px !important; background: #fff !important; color: #3a3f47 !important; font-weight: 600 !important; }
+.ed-side.active { border: 2px solid #111 !important; color: #111 !important; }
+.ed-zoom { color: #3a3f47; }
+.ed-body { grid-template-columns: 88px 300px minmax(0, 1fr) 110px; }
+.ed-panel, .ed-pane, .ed-rail, .ed-sides { align-content: start; }
+.ed-sides { align-self: stretch; }
+.ed-side { align-self: start; }
+@media (max-width: 1100px) { .ed-body { grid-template-columns: 84px 260px minmax(0, 1fr); } .ed-sides { grid-column: 3; grid-template-columns: repeat(2, 110px); } }
+@media (max-width: 760px) {
+  .ed { border-radius: 0; border-left: 0; border-right: 0; padding-bottom: 76px; }
+  .ed-body { grid-template-columns: 1fr; }
+  .ed-stage { order: -2; padding: 10px; grid-column: auto; }
+  .ed-panel, .ed-rail { grid-column: auto; }
+  .ed-sides { order: -1; grid-column: auto; display: flex; justify-content: center; gap: 8px; padding: 8px; position: static; }
+  .ed-sides .ed-side { width: 96px; }
+  .ed-rail { position: fixed; top: auto; left: 0; right: 0; bottom: 0; z-index: 60; max-height: none; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); border-right: 0; border-top: 1px solid #e7e7ea; padding: 4px 0 calc(6px + env(safe-area-inset-bottom)); box-shadow: 0 -4px 16px rgba(0, 0, 0, .06); }
+  .ed-rail[hidden] { display: none; }
+  .ed-tool { padding: 8px 1px; font-size: .64rem; min-width: 0; }
+  .ed-tool > span:not([aria-hidden]) { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ed-tool.active { box-shadow: inset 0 3px 0 #111; background: #fff; }
+  .ed-top { padding: 8px 12px; gap: 6px; }
+  .ed-top .ed-product { flex: 1 0 100%; }
+  .ed-top .btn { min-width: 0; }
+  .ed-panel { border-right: 0; border-radius: 18px 18px 0 0; box-shadow: 0 -6px 20px rgba(0, 0, 0, .08); position: relative; max-height: none; }
+}
