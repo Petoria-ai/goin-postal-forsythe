@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { emptyDesign, placeImage, placeText, preset, scaleEl, hits, topAt, dpiOf, lowestDpi, spotsFor, outside, clampEl, History, corner, fontCss, restack } from '../src/lib/shirtDesign';
+import { emptyDesign, placeImage, placeGraphic, placeText, preset, scaleEl, hits, topAt, dpiOf, lowestDpi, spotsFor, outside, clampEl, History, corner, fontCss, restack } from '../src/lib/shirtDesign';
 
 // The shirt design editor (Peter, Nov 29 2026): free placement on the front and back, text, sharpness, undo.
 const A = { w: 11, h: 14 };
@@ -82,5 +82,24 @@ describe('shirt fonts', () => {
       expect(FONT_CATS.some((c) => c.id === f.cat)).toBe(true);
       expect(fs.existsSync(`public/fonts/shirt/${f.id}.woff2`)).toBe(true);
     }
+  });
+});
+
+describe('shirt graphics and shapes', () => {
+  it('lists graphics and shapes, colors them, and places them as print-sharp art', async () => {
+    const { GRAPHICS, SHAPES, GRAPHIC_CATS, graphicUrl, isGraphic } = await import('../src/data/shirtGraphics');
+    expect(GRAPHICS.length).toBeGreaterThan(200);
+    expect(SHAPES.length).toBeGreaterThan(12);
+    expect(new Set([...GRAPHICS, ...SHAPES].map((g) => g.id)).size).toBe(GRAPHICS.length + SHAPES.length);
+    for (const g of GRAPHICS) { expect(GRAPHIC_CATS.some((c) => c.id === g.cat)).toBe(true); expect(g.body).toMatch(/^<(path|circle|rect|line|polyline|polygon|ellipse)/); }
+    const url = decodeURIComponent(graphicUrl('f:trophy', '#c62828'));
+    expect(url).toContain('fill="#c62828"');
+    expect(decodeURIComponent(graphicUrl('i:trophy', '#123456'))).toContain('stroke="#123456"');
+    expect(decodeURIComponent(graphicUrl('s:star', 'red"><script>'))).toContain('#1b1b1b'); // only real colors
+    expect(isGraphic('s:heart') && isGraphic('i:ball-football') && !isGraphic('x:nope')).toBe(true);
+    const g = placeGraphic('g1', 'f:trophy', '#000000', A);
+    expect([g.w, g.h, g.x]).toEqual([4, 4, 5.5]);
+    expect(lowestDpi([g])).toBeNull(); // vector art never blurs
+    expect(spotsFor({ front: [g], back: [] })).toEqual(['front']);
   });
 });

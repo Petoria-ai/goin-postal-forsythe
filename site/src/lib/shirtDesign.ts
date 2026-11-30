@@ -8,7 +8,8 @@ export type Side = 'front' | 'back';
 type Base = { id: string; x: number; y: number; w: number; h: number; rot: number }; // x, y: the center
 export type ImageEl = Base & { type: 'image'; nw: number; nh: number };              // nw, nh: the picture's pixels
 export type TextEl = Base & { type: 'text'; text: string; font: string; color: string; bold: boolean; size: number }; // size: letter height, in
-export type El = ImageEl | TextEl;
+export type GraphicEl = Base & { type: 'graphic'; g: string; color: string };           // g: an id from src/data/shirtGraphics.ts
+export type El = ImageEl | TextEl | GraphicEl;
 export type Design = Record<Side, El[]>;
 export type Area = { w: number; h: number };
 
@@ -40,6 +41,12 @@ export function placeImage(id: string, nw: number, nh: number, a: Area): ImageEl
   const s = Math.min((a.w * 0.7) / nw, (a.h * 0.7) / nh);
   const w = nw * s, h = nh * s;
   return { id, type: 'image', nw, nh, w: r2(w), h: r2(h), x: r2(a.w / 2), y: r2(Math.min(a.h / 2, h / 2 + a.h * 0.08)), rot: 0 };
+}
+
+/** A new graphic or shape: square, 4 inches (a third of the area's width on kids' shirts), centered near the top. */
+export function placeGraphic(id: string, g: string, color: string, a: Area, existing = 0): GraphicEl {
+  const w = Math.min(4, a.w / 3 + 0.5);
+  return { id, type: 'graphic', g, color, w: r2(w), h: r2(w), x: r2(a.w / 2), y: r2(Math.min(a.h - w / 2, w / 2 + 1 + (existing % 3) * 0.6)), rot: 0 };
 }
 
 /** New text: the page measures it and passes the width per inch of letter height (`aspect`). */

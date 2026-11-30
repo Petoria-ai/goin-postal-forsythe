@@ -45,6 +45,8 @@ const want = Astro.url.searchParams.get('product') ?? '';
         <button type="button" class="ed-tool active" data-panel="product"><span aria-hidden="true">👕</span><span data-i18n="po.ed.product">Product</span></button>
         <button type="button" class="ed-tool" data-panel="uploads"><span aria-hidden="true">⇪</span><span data-i18n="ed.uploads">Uploads</span></button>
         <button type="button" class="ed-tool" data-panel="text"><span aria-hidden="true">T</span><span data-i18n="cards.text">Text</span></button>
+        <button type="button" class="ed-tool" data-panel="graphics"><span aria-hidden="true">◆</span><span data-i18n="po.ed.graphics">Graphics</span></button>
+        <button type="button" class="ed-tool" data-panel="shapes"><span aria-hidden="true">▲</span><span data-i18n="po.ed.shapes">Shapes</span></button>
         <button type="button" class="ed-tool" data-panel="layers"><span aria-hidden="true">☰</span><span data-i18n="po.ed.layers">Layers</span></button>
       </nav>
 
@@ -67,6 +69,20 @@ const want = Astro.url.searchParams.get('product') ?? '';
           <h3 data-i18n="cards.text">Text</h3>
           <button type="button" class="btn small ed-wide" id="edAddText"><span data-i18n="ed.addtext">+ Add text</span></button>
           <p class="muted" data-i18n="po.ed.clicksel">Click something on the shirt to change it.</p>
+        </div>
+        <!-- Graphics and shapes (Peter, Nov 30 2026: "can we add graphics and shapes on the editor as well"). -->
+        <div class="ed-pane" data-pane="graphics" hidden>
+          <h3 data-i18n="po.ed.graphics">Graphics</h3>
+          <label class="ed-color"><span data-i18n="cards.color">Color</span> <input type="color" id="sdGColor" value="#1b1b1b" /></label>
+          <input id="sdGfxFind" type="search" autocomplete="off" data-i18n-ph="gfx.find" placeholder="Search graphics" />
+          <div class="sd-fcats" id="sdGfxCats"></div>
+          <p class="muted small" id="sdGfxCount"></p>
+          <div class="sd-gfx" id="sdGfx"></div>
+        </div>
+        <div class="ed-pane" data-pane="shapes" hidden>
+          <h3 data-i18n="po.ed.shapes">Shapes</h3>
+          <label class="ed-color"><span data-i18n="cards.color">Color</span> <input type="color" id="sdSColor" value="#1b1b1b" /></label>
+          <div class="sd-gfx" id="sdShapes"></div>
         </div>
         <div class="ed-pane" data-pane="layers" hidden>
           <h3 data-i18n="po.ed.layers">Layers</h3>
@@ -94,6 +110,11 @@ const want = Astro.url.searchParams.get('product') ?? '';
             <button type="button" class="tool" id="edBold"><b>B</b></button>
             <label class="ed-color"><span data-i18n="cards.color">Color</span> <input type="color" id="edColor" value="#1b1b1b" /></label>
           </div>
+        </div>
+        <div id="sdGraphicProps" class="ed-sel" hidden>
+          <h4 data-i18n="po.ed.graphic">Graphic</h4>
+          <label class="ed-color"><span data-i18n="cards.color">Color</span> <input type="color" id="sdGColorSel" value="#1b1b1b" /></label>
+          <label><span data-i18n="cards.size">Size</span> <input id="sdGSize" type="range" min="50" max="1100" /></label>
         </div>
         <div id="sdImageProps" class="ed-sel" hidden>
           <h4 data-i18n="po.ed.picture">Picture</h4>
@@ -199,6 +220,10 @@ const want = Astro.url.searchParams.get('product') ?? '';
     }
     #edBold.on { background: var(--navy); color: #fff; }
     .sd-label { font-weight: 700; color: var(--navy); }
+    #shirtEd .sd-gfx { display: grid; grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); gap: 6px; max-height: 55vh; overflow-y: auto; }
+    #shirtEd .sd-gfx button { all: unset; box-sizing: border-box; aspect-ratio: 1; display: grid; place-items: center; padding: 8px; border: 1px solid var(--hair); border-radius: 8px; background: #fff; cursor: pointer; }
+    #shirtEd .sd-gfx button:hover, #shirtEd .sd-gfx button:focus-visible { border-color: var(--navy); background: #faf7f1; }
+    #shirtEd .sd-gfx img { width: 100%; height: 100%; object-fit: contain; }
     .sd-fontbtn { display: flex; justify-content: space-between; align-items: center; width: 100%; min-height: 48px; padding: 6px 12px; border: 1px solid var(--hair); border-radius: 10px; background: #fff; color: #1d1f24; font-size: 1.35rem; cursor: pointer; }
     #shirtEd .sd-fcats { display: flex; flex-wrap: wrap; gap: 6px; }
     #shirtEd .sd-fcats button { all: unset; box-sizing: border-box; border: 1px solid #cbd5e1; background: #fff; color: #1d1f24; border-radius: 999px; padding: 4px 10px; font-size: .85rem; cursor: pointer; }
@@ -214,8 +239,9 @@ const want = Astro.url.searchParams.get('product') ?? '';
 
   <script>
     import { t, tf } from '../../i18n';
-    import { FONTS, fontCss, isSystemFont, emptyDesign, newId, placeImage, placeText, preset, scaleEl, clampEl, topAt, corner, lowestDpi, spotsFor, outside, restack, History, type Design, type El, type Side, type TextEl } from '../../lib/shirtDesign';
+    import { FONTS, fontCss, isSystemFont, emptyDesign, newId, placeImage, placeGraphic, placeText, preset, scaleEl, clampEl, topAt, corner, lowestDpi, spotsFor, outside, restack, History, type Design, type El, type Side, type TextEl } from '../../lib/shirtDesign';
     import { SHIRT_FONTS, FONT_CATS } from '../../data/shirtFonts';
+    import { GRAPHICS, SHAPES, GRAPHIC_CATS, graphicUrl } from '../../data/shirtGraphics';
     const $ = (id: string) => document.getElementById(id)!;
     const usd = (n: number) => `$${n.toFixed(2)}`;
     let cat: any = null; let product: any = null;
@@ -276,9 +302,19 @@ const want = Astro.url.searchParams.get('product') ?? '';
       }
       if (kind === 'polo' && !back) { ctx.beginPath(); ctx.moveTo(240, 110); ctx.lineTo(240, 190); ctx.stroke(); ctx.fillStyle = shade(fill, 0.92); for (const [x1, x2] of [[150, 205], [330, 275]]) { ctx.beginPath(); ctx.moveTo(x1, 40); ctx.lineTo(240, 112); ctx.lineTo(x2, 120); ctx.closePath(); ctx.fill(); ctx.stroke(); } }
     }
+    // Graphics and shapes are SVG drawings in a color; each color of each one is made once and kept.
+    const gfx = new Map<string, HTMLImageElement>();
+    function gfxImg(id: string, c: string): HTMLImageElement {
+      const key = `${id}|${c}`; let im = gfx.get(key);
+      if (!im) { im = new Image(); im.onload = () => drawAll(); im.src = graphicUrl(id, c); gfx.set(key, im); }
+      return im;
+    }
+    /** Every graphic in the design, drawn and ready (before the proof and the print files). */
+    const graphicsReady = () => Promise.all([...design.front, ...design.back].filter((e) => e.type === 'graphic').map((e) => { const im = gfxImg((e as any).g, (e as any).color); return im.complete ? null : new Promise((r) => { im.addEventListener('load', r, { once: true }); im.addEventListener('error', r, { once: true }); }); }));
     function drawEl(ctx: CanvasRenderingContext2D, e: El, k: number, ox: number, oy: number) {
       ctx.save(); ctx.translate(ox + e.x * k, oy + e.y * k); ctx.rotate((e.rot * Math.PI) / 180);
       if (e.type === 'image') { const im = pics.get(e.id); if (im) ctx.drawImage(im, (-e.w / 2) * k, (-e.h / 2) * k, e.w * k, e.h * k); }
+      else if (e.type === 'graphic') { const im = gfxImg(e.g, e.color); if (im.complete && im.naturalWidth) ctx.drawImage(im, (-e.w / 2) * k, (-e.h / 2) * k, e.w * k, e.h * k); }
       else { ctx.fillStyle = e.color; ctx.font = `${e.bold ? '700 ' : ''}${e.size * k}px ${fontCss(e.font)}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(e.text, 0, 0, e.w * k); }
       ctx.restore();
     }
@@ -355,7 +391,8 @@ const want = Astro.url.searchParams.get('product') ?? '';
     document.querySelectorAll<HTMLButtonElement>('.ed-rail .ed-tool').forEach((b) => b.addEventListener('click', () => openPanel(b.dataset.panel!)));
     function paintSel() {
       const s = selected();
-      $('sdSelActions').hidden = !s; $('sdTextProps').hidden = s?.type !== 'text'; $('sdImageProps').hidden = s?.type !== 'image';
+      $('sdSelActions').hidden = !s; $('sdTextProps').hidden = s?.type !== 'text'; $('sdImageProps').hidden = s?.type !== 'image'; $('sdGraphicProps').hidden = s?.type !== 'graphic';
+      if (s?.type === 'graphic') { ($('sdGColorSel') as HTMLInputElement).value = s.color; ($('sdGSize') as HTMLInputElement).value = String(Math.round(s.w * 100)); }
       if (s?.type === 'text') {
         if (document.activeElement !== $('edTextVal')) ($('edTextVal') as HTMLInputElement).value = s.text;
         $('sdFontName').textContent = fontName(s.font); ($('sdFontName') as HTMLElement).style.fontFamily = fontCss(s.font); ($('edColor') as HTMLInputElement).value = s.color; $('edBold').classList.toggle('on', s.bold);
@@ -368,7 +405,7 @@ const want = Astro.url.searchParams.get('product') ?? '';
       const ol = $('sdLayers'); ol.innerHTML = '';
       for (const e of [...design[side]].reverse()) {
         const li = document.createElement('li'); if (e.id === sel) li.className = 'on';
-        const b = document.createElement('button'); b.type = 'button'; b.textContent = e.type === 'text' ? `T  ${e.text}` : `▣  ${t('po.ed.picture')}`;
+        const b = document.createElement('button'); b.type = 'button'; b.textContent = e.type === 'text' ? `T  ${e.text}` : e.type === 'graphic' ? `◆  ${[...GRAPHICS, ...SHAPES].find((x) => x.id === e.g)?.name ?? t('po.ed.graphic')}` : `▣  ${t('po.ed.picture')}`;
         b.addEventListener('click', () => { sel = e.id; paintSel(); drawAll(); });
         const up = document.createElement('button'); up.type = 'button'; up.className = 'tool'; up.textContent = '↑'; up.setAttribute('aria-label', 'Up');
         up.addEventListener('click', () => { design[side] = restack(design[side], e.id, 'up'); commit(); });
@@ -424,6 +461,41 @@ const want = Astro.url.searchParams.get('product') ?? '';
     $('sdFontFind').addEventListener('input', paintFonts);
     /** Every font the design uses, loaded (before drawing a restored design, and before making the print files). */
     const fontsReady = () => Promise.all([...design.front, ...design.back].filter((e): e is TextEl => e.type === 'text').map((e) => ensureFont(e.font)));
+
+    // ---- graphics and shapes ------------------------------------------------------------------------------------
+    let gfxCat = '';
+    function addGraphic(id: string, c: string) {
+      const e = placeGraphic(newId(), id, c, areaIn(), design[side].length); design[side].push(e); sel = e.id; paintSel(); commit();
+    }
+    function gfxButton(id: string, name: string, c: string) {
+      const b = document.createElement('button'); b.type = 'button'; b.title = name; b.setAttribute('aria-label', name);
+      const im = document.createElement('img'); im.alt = ''; im.loading = 'lazy'; im.src = graphicUrl(id, c); b.appendChild(im);
+      return b;
+    }
+    function paintGfx() {
+      const q = ($('sdGfxFind') as HTMLInputElement).value.trim().toLowerCase();
+      const list = GRAPHICS.filter((g) => (!gfxCat || g.cat === gfxCat) && (!q || g.name.toLowerCase().includes(q) || g.id.includes(q)));
+      $('sdGfxCount').textContent = tf('gfx.count', { n: list.length });
+      const box = $('sdGfx'); box.innerHTML = '';
+      for (const g of list) { const b = gfxButton(g.id, g.name, '#1d1f24'); b.addEventListener('click', () => addGraphic(g.id, ($('sdGColor') as HTMLInputElement).value)); box.appendChild(b); }
+      const cats = $('sdGfxCats'); cats.innerHTML = '';
+      for (const [id, key] of [['', 'style.all'], ...GRAPHIC_CATS.map((c) => [c.id, c.key])]) {
+        const b = document.createElement('button'); b.type = 'button'; b.textContent = t(key); if (id === gfxCat) b.className = 'on';
+        b.addEventListener('click', () => { gfxCat = id; paintGfx(); }); cats.appendChild(b);
+      }
+    }
+    function paintShapes() {
+      const box = $('sdShapes'); box.innerHTML = '';
+      for (const sh of SHAPES) { const b = gfxButton(sh.id, sh.name, '#1d1f24'); b.addEventListener('click', () => addGraphic(sh.id, ($('sdSColor') as HTMLInputElement).value)); box.appendChild(b); }
+    }
+    $('sdGfxFind').addEventListener('input', paintGfx);
+    document.querySelector<HTMLButtonElement>('.ed-tool[data-panel=graphics]')!.addEventListener('click', () => { if (!$('sdGfx').childElementCount) paintGfx(); });
+    document.querySelector<HTMLButtonElement>('.ed-tool[data-panel=shapes]')!.addEventListener('click', () => { if (!$('sdShapes').childElementCount) paintShapes(); });
+    const recolor = (c: string) => { const s = selected(); if (s?.type !== 'graphic') return; const i = design[side].findIndex((e) => e.id === s.id); design[side][i] = { ...s, color: c }; drawAll(); };
+    $('sdGColorSel').addEventListener('input', () => recolor(($('sdGColorSel') as HTMLInputElement).value));
+    $('sdGColorSel').addEventListener('change', commit);
+    $('sdGSize').addEventListener('input', () => { const s = selected(); if (s?.type !== 'graphic') return; const i = design[side].findIndex((e) => e.id === s.id); design[side][i] = scaleEl(s, Number(($('sdGSize') as HTMLInputElement).value) / 100 / s.w, areaIn()); drawAll(); });
+    $('sdGSize').addEventListener('change', commit);
 
     /** Width per inch of letter height, for sizing a text box. */
     function aspectOf(e: Pick<TextEl, 'text' | 'font' | 'bold'>) { g.save(); g.font = `${e.bold ? '700 ' : ''}100px ${fontCss(e.font)}`; const w = g.measureText(e.text || ' ').width / 100; g.restore(); return Math.max(0.3, w); }
@@ -515,7 +587,7 @@ const want = Astro.url.searchParams.get('product') ?? '';
       }
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
-    $('sdNext').addEventListener('click', () => { const p = designProblem(); if (p) { alert(p); return; } showStep(2); });
+    $('sdNext').addEventListener('click', async () => { const p = designProblem(); if (p) { alert(p); return; } await fontsReady(); await graphicsReady(); showStep(2); });
     $('sdBack').addEventListener('click', () => showStep(1));
 
     function paintProduct() {
@@ -539,6 +611,8 @@ const want = Astro.url.searchParams.get('product') ?? '';
         $('poMax').textContent = tf('po.max', { n: cat.max_quantity_online });
         if (document.referrer.includes('/shop/')) ($('sdChange') as HTMLAnchorElement).href = document.referrer;
         design = emptyDesign(); sel = null; side = 'front'; hist.reset(design); undoButtons(); paintSel();
+        const setInk = () => { const hex = color()?.hex ?? '#ffffff'; const light = parseInt(hex.slice(1, 3), 16) + parseInt(hex.slice(3, 5), 16) + parseInt(hex.slice(5, 7), 16) > 380; for (const id of ['sdGColor', 'sdSColor']) ($(id) as HTMLInputElement).value = light ? '#1b1b1b' : '#ffffff'; };
+        setInk(); document.querySelectorAll<HTMLInputElement>('input[name=color]').forEach((i) => i.addEventListener('change', setInk));
         showStep(1); refresh();
       } else {
         const s = $('poSize') as HTMLSelectElement; s.innerHTML = '';
@@ -584,7 +658,7 @@ const want = Astro.url.searchParams.get('product') ?? '';
         pc.getContext('2d')!.drawImage(flatImg!, c.sx, c.sy, c.sw, c.sh, 0, 0, pc.width, pc.height);
         out.push({ file: 'default', data: pc.toDataURL('image/jpeg', 0.92) }); return out;
       }
-      const a = areaIn(); await fontsReady();
+      const a = areaIn(); await fontsReady(); await graphicsReady();
       for (const sd of ['front', 'back'] as const) {
         if (!design[sd].length) continue;
         const pc = document.createElement('canvas'); pc.width = Math.round(a.w * DPI); pc.height = Math.round(a.h * DPI);
