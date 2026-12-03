@@ -148,6 +148,7 @@ import PrintArt from '../components/PrintArt.astro';
               <a href="/account" data-i18n="acct.m.account">My account</a>
               <a href="/account#orders" data-i18n="acct.m.orders">My orders & shipments</a>
               <a href="/account#mailbox" data-i18n="acct.m.mailbox">My mailbox</a>
+              <a href="/fax" data-i18n="acct.m.faxes">My faxes</a>
               <button type="button" id="acctOut" data-i18n="acct.logout">Sign out</button>
             </div>
           </div>
@@ -177,6 +178,9 @@ import PrintArt from '../components/PrintArt.astro';
               <a href="/mailboxes" data-i18n="nav.mb.compare">Compare physical and virtual</a>
             </div>
           </div>
+          <!-- eFaxing (Peter, Dec 3 2026): customers sign up and send faxes from their account (/fax); off at
+               /counter/settings, the page says faxing online is coming soon. -->
+          <a href="/fax" aria-current={cur('/fax')} data-i18n="nav.efax">eFaxing</a>
           <a href="/#services" data-i18n="nav.services">Services</a>
           <a href="/contact" aria-current={cur('/contact')} data-i18n="nav.contacthours">Contact & Hours</a>
         </nav>
