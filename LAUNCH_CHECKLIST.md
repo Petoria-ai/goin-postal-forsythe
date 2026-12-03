@@ -44,7 +44,7 @@ Until step 7, the site runs only on your own computer (`npm run dev` in `site/`)
   - [ ] `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM` (if using texts)
   - [ ] `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` (if taking online payments)
   - [ ] `PRINTER_KEY` (any long random string, also used by the counter PC)
-  - [ ] `FAXAGE_COMPANY`, `FAXAGE_USERNAME`, `FAXAGE_PASSWORD` (online faxing: Faxage's API login, from the Faxage admin; never typed in a chat) and `FAXAGE_NOTIFY_SECRET` (any long random string)
+  - [ ] `DOCS_KEY`: a long random string, set once and never changed. It locks the keys and logins typed on the website (the Faxage login, the Gelato key) and mailbox holders' files; without it the live site won't save them.
 - [ ] Add the domain to the site, and turn on **Always Use HTTPS**.
 - [ ] Under Bot / AI Crawl Control, make sure the AI *search* bots are allowed (OAI-SearchBot, Claude-SearchBot, PerplexityBot, ChatGPT-User, Claude-User, Perplexity-User), and that Cloudflare's managed robots.txt is off, so the site's own robots.txt is used.
 
@@ -53,7 +53,7 @@ Until step 7, the site runs only on your own computer (`npm run dev` in `site/`)
 - [ ] **Gelato webhook** (print shop updates): Gelato → Developer → Webhooks → Create. URL `https://<your domain>/api/gelato-webhook`, event "order status updated" (plus item and tracking updates if listed), method `POST`, authorization unchecked.
 - [ ] **Gelato API key** pasted on Counter → Print orders on the live site.
 - [ ] **Stripe webhook** (if taking online payments): event `checkout.session.completed`, URL `https://<your domain>/api/stripe-webhook`. Paste its signing secret as `STRIPE_WEBHOOK_SECRET`.
-- [ ] **Online faxing**: ask Faxage to switch on API access for the account, and check the parameter names in `site/src/lib/faxage.ts` against Faxage's HTTPS API guide. Send one test fax to the store's own fax number from `/fax`, watch it on Counter → Faxes (the card hold is charged only once it goes through), then an owner turns **Online faxing** on at Counter → Settings. It starts off.
+- [ ] **Online faxing**: an owner types the Faxage login (company 220344, username, password) on **Counter → Settings → Faxage account**; the password is locked and never shown again. If Faxage refuses it, ask Faxage support to enable the HTTPS API for the account. Send one test fax to the store's own fax number from `/fax`, watch it on Counter → Faxes (the card hold is charged only once it goes through), then an owner turns **Online faxing** on at Counter → Settings. It starts off.
 
 ## 6. Staff and the counter
 

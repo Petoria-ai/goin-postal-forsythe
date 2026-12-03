@@ -49,6 +49,21 @@ import StaffNav from '../../components/StaffNav.astro';
       <p class="muted changed"></p>
       <p class="muted ownerOnly" hidden data-i18n="st.set.owneronly">Only an owner PIN can change this.</p>
     </div>
+    <!-- The Faxage login (Peter, Dec 3 2026: "i want it on the website"): typed here, the password locked and never shown again. -->
+    <div class="card setting" id="fxCard">
+      <h3 data-i18n="st.set.faxage">Faxage account</h3>
+      <p data-i18n="st.set.faxage.p">The login the website sends faxes with. The password is locked away and never shown again. Without a login, faxes are pretend and nothing is sent.</p>
+      <p id="fxNow"></p>
+      <div id="fxForm" hidden>
+        <label><span data-i18n="st.set.faxage.company">Company number</span> <input id="fxCompany" inputmode="numeric" autocomplete="off" /></label>
+        <label><span data-i18n="st.set.faxage.user">Username</span> <input id="fxUser" autocomplete="off" /></label>
+        <label><span data-i18n="st.set.faxage.pass">Password</span> <input id="fxPass" type="password" autocomplete="new-password" /></label>
+        <p class="btnrow">
+          <button class="btn" id="fxSave" type="button" data-i18n="st.set.faxage.save">Save the login</button>
+          <button class="btn kraft" id="fxRemove" type="button" hidden data-i18n="st.set.faxage.remove">Remove the login</button>
+        </p>
+      </div>
+    </div>
   </div>
 
   <script>
@@ -77,6 +92,16 @@ import StaffNav from '../../components/StaffNav.astro';
         q(card, 'ownerOnly').hidden = j.can_change;
         q(card, 'changed').textContent = s.updated_at ? tf('st.set.changed', { who: s.updated_by, when: fmt(s.updated_at) }) : t('st.set.never');
       }
+      const fx = j.settings.faxage;
+      $('fxNow').textContent = fx.source === 'server' ? tf('st.set.faxage.server', { company: fx.company, user: fx.username })
+        : fx.source === 'site' ? tf('st.set.faxage.saved', { company: fx.company, user: fx.username, who: fx.by, when: fmt(fx.at) })
+        : !fx.can_save ? t('st.set.faxage.nokey') : t('st.set.faxage.none');
+      $('fxForm').hidden = !j.can_change || fx.source === 'server' || !fx.can_save;
+      $('fxRemove').hidden = fx.source !== 'site';
+      const co = $('fxCompany') as HTMLInputElement, us = $('fxUser') as HTMLInputElement;
+      if (!co.value) co.value = fx.company ?? '';
+      if (!us.value) us.value = fx.username ?? '';
+      ($('fxPass') as HTMLInputElement).value = '';
       $('panel').classList.remove('hidden');
     }
     async function run(extra: Record<string, unknown>, saved = false) {
@@ -88,6 +113,8 @@ import StaffNav from '../../components/StaffNav.astro';
     $('pin').addEventListener('keydown', (e) => { if ((e as KeyboardEvent).key === 'Enter') run({ action: 'get' }); });
     // Each switch asks its own question first (st.set.confirmon / confirmoff for shipping, st.set.fax.confirmon / confirmoff for faxing).
     const ASK: Record<string, [string, string]> = { online_labels: ['st.set.confirmon', 'st.set.confirmoff'], online_fax: ['st.set.fax.confirmon', 'st.set.fax.confirmoff'] };
+    $('fxSave').addEventListener('click', () => run({ action: 'faxage_save', company: ($('fxCompany') as HTMLInputElement).value, username: ($('fxUser') as HTMLInputElement).value, password: ($('fxPass') as HTMLInputElement).value }, true));
+    $('fxRemove').addEventListener('click', () => { if (window.confirm(t('st.set.faxage.confirmremove'))) run({ action: 'faxage_remove' }, true); });
     for (const card of cards) {
       const key = card.dataset.switch!;
       q(card, 'turnOn').addEventListener('click', () => { if (window.confirm(t(ASK[key][0]))) run({ action: key, on: true }, true); });

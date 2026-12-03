@@ -162,3 +162,27 @@ describe('the Online faxing switch', () => {
     expect(await onlineFaxOn(env2)).toBe(false);
   });
 });
+
+describe('the Faxage login saved on the website', () => {
+  it('turns faxing real, keeps the password locked, and never hands it to the page', async () => {
+    const { cleanFaxageLogin, saveFaxageLogin, removeFaxageLogin, faxageLogin, faxageLive, faxageInfo, faxNotifyKey } = await import('../src/lib/faxage');
+    const { storedServiceKey } = await import('../src/lib/serviceKeys');
+    const env3 = { DOCS_KEY: 'test-docs-key-0123456789' } as any;
+    expect(await faxageLive(env3)).toBe(false);
+    expect(cleanFaxageLogin({ company: 'abc', username: 'x', password: 'y' })).toMatch(/digits/);
+    const l = cleanFaxageLogin({ company: ' 220344 ', username: 'website', password: 'Secret pass 9' });
+    expect(l).toEqual({ company: '220344', username: 'website', password: 'Secret pass 9' });
+    await saveFaxageLogin(env3, l as any, 'Peter');
+    expect(await faxageLogin(env3)).toEqual({ company: '220344', username: 'website', password: 'Secret pass 9' });
+    expect(await storedServiceKey(env3, 'faxage')).not.toContain('Secret pass');
+    const info = await faxageInfo(env3);
+    expect(info).toMatchObject({ source: 'site', company: '220344', username: 'website', by: 'Peter' });
+    expect(JSON.stringify(info)).not.toContain('Secret');
+    expect(await faxNotifyKey(env3)).toMatch(/^[0-9a-f]{32}$/);
+    // The server's own settings win.
+    expect(await faxageLogin({ ...env3, FAXAGE_COMPANY: '1', FAXAGE_USERNAME: 'srv', FAXAGE_PASSWORD: 'p' })).toEqual({ company: '1', username: 'srv', password: 'p' });
+    await removeFaxageLogin(env3, 'Peter');
+    expect(await faxageLive(env3)).toBe(false);
+    expect((await faxageInfo(env3)).source).toBeNull();
+  });
+});

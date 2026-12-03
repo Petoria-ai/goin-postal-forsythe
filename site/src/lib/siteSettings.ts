@@ -1,4 +1,6 @@
 import { getSetting, setSetting, type SettingRow } from '../shipping/store';
+import { faxageInfo } from './faxage';
+import { keysReady } from './serviceKeys';
 
 // The owners' site switches (Peter, Nov 14 2026), flipped at /counter/settings.
 //
@@ -36,5 +38,5 @@ export async function setOnlineFax(env: Env, on: boolean, by: string): Promise<S
 /** What /counter/settings shows: each switch, its value and who last changed it. */
 export async function siteSettings(env: Env) {
   const view = (row: SettingRow | null) => ({ on: row?.value === 'on', updated_at: row?.updated_at ?? null, updated_by: row?.updated_by ?? null });
-  return { online_labels: view(await getSetting(env, ONLINE_LABELS)), online_fax: view(await getSetting(env, ONLINE_FAX)) };
+  return { online_labels: view(await getSetting(env, ONLINE_LABELS)), online_fax: view(await getSetting(env, ONLINE_FAX)), faxage: { ...(await faxageInfo(env)), can_save: keysReady(env) } };
 }
