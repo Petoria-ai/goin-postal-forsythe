@@ -70,3 +70,11 @@ DHL_ACCOUNT_NUMBER=
 DHL_SANDBOX=1
 # Street-address typeahead on the ship page: a Google Places (New) API key with Places API enabled. Blank uses the US Census Bureau geocoder (free, no key, US only).
 GOOGLE_PLACES_KEY=
+
+# Online faxing (v1.94.0): the Faxage account (faxage.com, Internet Fax API). All three blank = mock faxes:
+# every fax "goes through", except to a number ending in 0000, which "fails" so you can see the hold released.
+# FAXAGE_NOTIFY_SECRET is any long random string; Faxage calls /api/fax-callback with it when a fax finishes.
+FAXAGE_USERNAME=
+FAXAGE_COMPANY=
+FAXAGE_PASSWORD=
+FAXAGE_NOTIFY_SECRET=

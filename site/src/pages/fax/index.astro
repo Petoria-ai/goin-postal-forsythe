@@ -1,0 +1,112 @@
+---
+export const prerender = false;
+import Base from '../../layouts/Base.astro';
+import { store } from '../../data/store';
+import { env } from '../../lib/env';
+import { readSession } from '../../lib/session';
+import { getCustomer, listFaxes } from '../../shipping/store';
+import { featureOn } from '../../lib/features';
+import { FAX_PRICES, formatFaxNumber, priceFax } from '../../lib/fax';
+import { refreshFax } from '../../lib/faxFlow';
+
+// Online faxing (v1.94.0). Sign in (the account's magic link), upload a PDF or photo, type the number,
+// and the card is held for the price. Faxage sends it; the hold is charged only when the fax goes through
+// and released when it does not. The list below shows every fax on the account; faxes still sending are
+// checked with Faxage as the page loads, and the page reloads itself while any are still going.
+const on = await featureOn(env, 'fax');
+const id = await readSession(env, Astro.request.headers.get('cookie'));
+const me = id ? await getCustomer(env, id) : null;
+const faxes = me ? await listFaxes(env, { customer_id: me.id, limit: 50 }) : [];
+for (const f of faxes) if (f.status === 'sending') Object.assign(f, await refreshFax(env, f.id));
+const anySending = faxes.some((f) => f.status === 'sending');
+const sent = Astro.url.searchParams.get('sent');
+const cancelled = Astro.url.searchParams.get('cancelled');
+const money = (n: number | null) => (n === null ? '' : `$${n.toFixed(2)}`);
+const examples = [1, 3, 10].map((n) => ({ n, usd: priceFax(n) }));
+---
+<Base title={`Send a fax · ${store.name}`} description="Send a fax from your phone or computer. Your card is held, and charged only when the fax goes through.">
+  <section class="hero">
+    <h1 data-i18n="fax.h1">Send a fax</h1>
+    <p class="lead" data-i18n="fax.lead">Upload a PDF or a photo, type the fax number, and we send it. Your card is held for the price and only charged once the fax goes through. If it does not go through, you pay nothing.</p>
+    {sent && <p class="card" data-i18n="fax.sentnote">Your card is held and the fax is on its way. This page updates when it goes through.</p>}
+    {cancelled && <p class="card" data-i18n="fax.cancelnote">Payment was cancelled, so the fax was not sent.</p>}
+  </section>
+
+  {!on ? (
+    <p class="card" data-i18n="fax.off">Online faxing is coming soon. You can send a fax at the counter today.</p>
+  ) : !me ? (
+    <div class="grid">
+      <form id="login" class="card">
+        <p data-i18n="fax.signin">Sign in to send a fax and see the faxes you sent. No password: we email you a link.</p>
+        <label><span data-i18n="f.email">Email</span> <input name="email" type="email" required autocomplete="email" /></label>
+        <button class="btn" type="submit" data-i18n="acct.send">Email me a sign-in link</button>
+        <p id="msg" role="alert"></p>
+      </form>
+      <div class="card">
+        <h3 data-i18n="fax.prices">Prices</h3>
+        <ul>{examples.map((e) => <li>{e.n} <span data-i18n={e.n === 1 ? 'fax.page' : 'fax.pages'}>{e.n === 1 ? 'page' : 'pages'}</span>: ${e.usd.toFixed(2)}</li>)}</ul>
+        <p class="muted" data-i18n="fax.limits">US and Canada numbers. PDF, JPG or PNG, up to 40 pages.</p>
+      </div>
+    </div>
+  ) : (
+    <div class="grid">
+      <form id="send" class="card" autocomplete="off">
+        <h3 data-i18n="fax.new">New fax</h3>
+        <label><span data-i18n="fax.toname">To (name or office)</span> <input name="to_name" maxlength="60" required /></label>
+        <label><span data-i18n="fax.tonumber">Fax number</span> <input name="to_number" type="tel" inputmode="tel" placeholder="(318) 555-1234" required /></label>
+        <label><span data-i18n="fax.file">Document (PDF, JPG or PNG)</span> <input name="file" type="file" accept="application/pdf,image/jpeg,image/png" required /></label>
+        <label><span data-i18n="fax.pagecount">Pages (only if we ask)</span> <input name="pages" type="number" min="1" max={FAX_PRICES.max_pages} /></label>
+        <p class="muted"><span data-i18n="fax.price">Price:</span> ${FAX_PRICES.first_page_usd.toFixed(2)} <span data-i18n="fax.first">first page</span>, ${FAX_PRICES.each_more_page_usd.toFixed(2)} <span data-i18n="fax.each">each page after</span>. <span data-i18n="fax.hold">Held on your card, charged only when the fax goes through.</span></p>
+        <p><button class="btn" type="submit" data-i18n="fax.go">Hold my card and send</button></p>
+        <p id="msg" role="alert"></p>
+      </form>
+      <div class="card">
+        <h3 data-i18n="fax.yours">Your faxes</h3>
+        {!faxes.length && <p class="muted" data-i18n="fax.none">No faxes yet.</p>}
+        {faxes.length > 0 && <table class="list">
+          <thead><tr><th data-i18n="fax.th.when">When</th><th data-i18n="fax.th.to">To</th><th data-i18n="fax.th.pages">Pages</th><th data-i18n="fax.th.status">Status</th><th data-i18n="fax.th.paid">Paid</th></tr></thead>
+          <tbody>{faxes.map((f) => <tr>
+            <td>{f.created_at.slice(0, 10)}<br /><small>{f.id}</small></td>
+            <td>{f.to_name}<br /><small>{formatFaxNumber(f.to_number)}</small></td>
+            <td>{f.pages_sent ?? f.pages}</td>
+            <td><span data-i18n={`fax.st.${f.status}`}>{f.status.replace('_', ' ')}</span>{f.status === 'failed' && f.result ? <><br /><small>{f.result}</small></> : null}</td>
+            <td>{f.status === 'sent' ? money(f.charged_usd) : f.status === 'sending' ? <span><span data-i18n="fax.held">held</span> {money(f.held_usd)}</span> : f.status === 'failed' ? <span data-i18n="fax.notcharged">not charged</span> : ''}</td>
+          </tr>)}</tbody>
+        </table>}
+      </div>
+    </div>
+  )}
+  <script define:vars={{ anySending }}>
+    if (anySending) setTimeout(() => location.reload(), 15000);
+  </script>
+  <script>
+    const $ = (id: string) => document.getElementById(id);
+    const msg = () => $('msg')!;
+    const say = (text: string, err = false) => { msg().className = err ? 'err' : ''; msg().textContent = text; };
+    $('login')?.addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const email = (document.querySelector('#login [name=email]') as HTMLInputElement).value;
+      const res = await fetch('/api/account', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'login', email, next: '/fax' }) });
+      const j = await res.json();
+      if (!res.ok) return say(j.error, true);
+      say((window as any).t('fax.checkmail'));
+      if (j.mock_link) { const a = document.createElement('a'); a.href = j.mock_link; a.textContent = ' (dev: open it)'; msg().appendChild(a); }
+    });
+    const form = $('send') as HTMLFormElement | null;
+    form?.addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const btn = form.querySelector('button')!;
+      const file = (form.elements.namedItem('file') as HTMLInputElement).files?.[0];
+      if (!file) return;
+      btn.disabled = true; say((window as any).t('fax.uploading'));
+      const b64: string = await new Promise((ok, bad) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = () => bad(r.error); r.readAsDataURL(file); });
+      const d = new FormData(form);
+      try {
+        const res = await fetch('/api/fax', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'send', to_name: d.get('to_name'), to_number: d.get('to_number'), pages: d.get('pages') || undefined, file_name: file.name, file_b64: b64 }) });
+        const j = await res.json();
+        if (!res.ok) throw new Error(j.error);
+        location.href = j.next;
+      } catch (e: any) { say(e.message, true); btn.disabled = false; }
+    });
+  </script>
+</Base>

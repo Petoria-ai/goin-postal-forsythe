@@ -20,7 +20,9 @@ export const POST: APIRoute = async ({ request }) => {
       const existing = await findCustomer(env, email, null);
       if (!existing) await upsertCustomer(env, { name: String(b.name ?? '').trim().slice(0, 60) || 'Customer', email });
       const token = await createLoginToken(env, email);
-      const link = `${env.SITE_URL}/account?token=${token}`;
+      // next: where the link lands after signing in, for pages that need an account (/fax). Same-site paths only.
+      const next = typeof b.next === 'string' && /^\/[a-z][\w/-]*$/.test(b.next) ? b.next : '';
+      const link = `${env.SITE_URL}/account?token=${token}${next ? `&next=${encodeURIComponent(next)}` : ''}`;
       const mock = await sendEmail(env, email, `Sign in to ${store.name}`, `Click to sign in to your ${store.name} account (the link works once, for fifteen minutes):\n\n${link}\n\nIf you did not ask for this, ignore it.`);
       return json({ ok: true, sent: true, ...(mock ? { mock_link: link } : {}) });
     }

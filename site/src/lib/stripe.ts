@@ -87,3 +87,43 @@ export async function verifyWebhook(env: Env, request: Request): Promise<Stripe.
   const raw = await request.text();
   return stripe.webhooks.constructEventAsync(raw, sig, env.STRIPE_WEBHOOK_SECRET);
 }
+
+// ---- Online faxes (v1.94.0): hold, then capture or release ------------------------------------------
+// Checkout runs with capture_method "manual": the card is authorized for the fax's price and nothing is
+// charged. lib/faxFlow.ts captures the hold when Faxage reports the fax went through (only the pages
+// actually sent, never more than the hold) and cancels it when the fax fails, so the customer pays nothing.
+// A card hold lasts about seven days; faxFlow gives up on a fax still pending after five and releases it.
+export async function createFaxCheckout(env: Env, fax: { id: string; email: string; to: string; pages: number; held_usd: number }): Promise<string> {
+  const stripe = stripeClient(env);
+  const site = env.SITE_URL;
+  if (!stripe) return `${site}/api/mock-paid?order=${fax.id}`;
+  const session = await stripe.checkout.sessions.create({
+    mode: 'payment',
+    customer_email: fax.email,
+    client_reference_id: fax.id,
+    payment_intent_data: { capture_method: 'manual', description: `Fax ${fax.id} to ${fax.to}` },
+    line_items: [{
+      quantity: 1,
+      price_data: {
+        currency: 'usd',
+        unit_amount: Math.round(fax.held_usd * 100),
+        product_data: { name: `Fax to ${fax.to}, ${fax.pages} page${fax.pages === 1 ? '' : 's'}`, description: `Held on your card, charged only when the fax goes through. ${store.name}, fax ${fax.id}.` },
+      },
+    }],
+    success_url: `${site}/fax?sent=${fax.id}`,
+    cancel_url: `${site}/fax?cancelled=${fax.id}`,
+  });
+  return session.url!;
+}
+/** Charge a held fax. Mock payment ids do nothing. */
+export async function captureHold(env: Env, paymentIntentId: string, amountUsd: number): Promise<void> {
+  const stripe = stripeClient(env);
+  if (!stripe || paymentIntentId.startsWith('mock_')) return;
+  await stripe.paymentIntents.capture(paymentIntentId, { amount_to_capture: Math.round(amountUsd * 100) });
+}
+/** Let a held fax go: the customer is not charged. */
+export async function releaseHold(env: Env, paymentIntentId: string): Promise<void> {
+  const stripe = stripeClient(env);
+  if (!stripe || paymentIntentId.startsWith('mock_')) return;
+  await stripe.paymentIntents.cancel(paymentIntentId);
+}

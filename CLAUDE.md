@@ -49,7 +49,7 @@ python scripts/check_designs.py                          # the design check CI r
 
 **Counter pages** (`src/pages/counter/*.astro`) share a staff nav that is a literal line in every page, so adding a page means patching the nav in all of them. Page scripts fetch the staff APIs with the PIN stored in the browser.
 
-**i18n.** Every customer-facing string is a key in `src/i18n/strings.ts` (14 languages, English first), staff strings in `staff.ts`/`staff2.ts`/`staff3.ts`. Markup uses `data-i18n="key"`; scripts use `t('key')`/`tf()`. Keys must be unique across all four files. New strings need all 14 languages.
+**i18n.** Every customer-facing string is a key in `src/i18n/strings.ts` (14 languages, English first), staff strings in `staff.ts`/`staff2.ts`/`staff3.ts`, fax and site-switch strings in `fax.ts`. Markup uses `data-i18n="key"`; scripts use `t('key')`/`tf()`. Keys must be unique across all five files. New strings need all 14 languages.
 
 **Pure helpers in `src/lib/`** (`batch.ts`, `fulfillment.ts`, `pricing.ts`, `packing.ts`, `qr.ts`, ...) are tested directly in `tests/`; fee tables and thresholds live in `src/data/*.json` for the owners to edit.
 

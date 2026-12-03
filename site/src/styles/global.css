@@ -365,3 +365,8 @@ html[lang="ko"] { --fw-display: "Malgun Gothic", "Segoe UI", sans-serif; --fw-bo
 html[lang="zh-Hans"] { --fw-display: "Microsoft YaHei", "Segoe UI", sans-serif; --fw-body: "Microsoft YaHei", "Segoe UI", sans-serif; }
 html[lang="zh-Hant-HK"] { --fw-display: "Microsoft JhengHei", "Segoe UI", sans-serif; --fw-body: "Microsoft JhengHei", "Segoe UI", sans-serif; }
 html[lang="ja"] { --fw-display: "Yu Gothic UI", Meiryo, "Segoe UI", sans-serif; --fw-body: "Yu Gothic UI", Meiryo, "Segoe UI", sans-serif; }
+
+/* Site switches (v1.94.0): Base.astro sets html[data-off-<key>] for each part of the site that is turned off. */
+html[data-off-printing] [data-feature~="printing"], html[data-off-apparel] [data-feature~="apparel"], html[data-off-fax] [data-feature~="fax"] { display: none !important; }
+[data-feature-off] { display: none; }
+html[data-off-printing] [data-feature-off="printing"], html[data-off-apparel] [data-feature-off="apparel"], html[data-off-fax] [data-feature-off="fax"] { display: block; }

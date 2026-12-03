@@ -8,10 +8,12 @@ import { sanitizeDesign, PRICES, priceCards } from '../../lib/cards';
 import { newCardId, saveCardOrder, type CardOrder } from '../../lib/cardOrders';
 import { json } from '../../lib/validate';
 import { createCardCheckout } from '../../lib/stripe';
+import { featureOn } from '../../lib/features';
 
 // Customer orders cards. Paid by card on Stripe Checkout at creation, picked up in the shop.
 export const POST: APIRoute = async ({ request }) => {
   try {
+    if (!(await featureOn(env, 'printing'))) return json({ error: 'Online business cards are not open yet. Please ask at the counter.' }, 503);
     const b: any = await request.json();
     const quantity = Number(b.quantity);
     if (!PRICES[quantity]) throw new Error('Pick a quantity');

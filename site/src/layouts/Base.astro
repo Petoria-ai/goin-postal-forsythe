@@ -5,6 +5,9 @@ import { LANGS } from '../i18n/strings';
 const LANG_MENU_TOP = ['en', 'vi', 'af', 'es', 'fr', 'pt', 'nl'];
 const LANG_MENU_ORDER: string[] = [...LANG_MENU_TOP, ...LANGS.map((l) => l.code).filter((c) => !LANG_MENU_TOP.includes(c))];
 import { store } from '../data/store';
+import { FEATURES } from '../lib/features';
+// Site switches (v1.94.0): the defaults, so a first visit hides what is off before /api/features answers.
+const featureDefaults = Object.fromEntries(Object.entries(FEATURES).map(([k, v]) => [k, v.default]));
 interface Props { title: string; description?: string }
 const { title, description = `Shipping, packing, mailboxes and printing at ${store.address}.` } = Astro.props;
 // The brand reads "Goin' Postal" plus the store's own word: Forsythe, Oak Grove.
@@ -21,6 +24,20 @@ const cur = (p: string) => (here === p || (p !== '/' && here.startsWith(p + '/')
     <title>{title}</title>
     <meta name="description" content={description} />
     <link rel="icon" href="/favicon.svg" />
+    <script is:inline define:vars={{ featureDefaults }}>
+      // Site switches (v1.94.0): html[data-off-<key>] hides everything marked data-feature="<key>" (global.css).
+      // Applied before paint from the last answer this device saw, then refreshed from /api/features.
+      (function () {
+        var root = document.documentElement;
+        function apply(f) { for (var k in f) { if (f[k]) root.removeAttribute('data-off-' + k); else root.setAttribute('data-off-' + k, ''); } }
+        var cached = null;
+        try { cached = JSON.parse(localStorage.getItem('gp-features') || 'null'); } catch (e) {}
+        apply(cached || featureDefaults);
+        fetch('/api/features').then(function (r) { return r.ok ? r.json() : null; }).then(function (f) {
+          if (!f) return; apply(f); try { localStorage.setItem('gp-features', JSON.stringify(f)); } catch (e) {}
+        }).catch(function () {});
+      })();
+    </script>
   </head>
   <body>
     <a class="skip" href="#main" data-i18n="a11y.skip">Skip to content</a>
@@ -30,7 +47,8 @@ const cur = (p: string) => (here === p || (p !== '/' && here.startsWith(p + '/')
         <nav>
           <a href="/ship" class="ps-tab" aria-current={cur('/ship')} data-i18n="home.cta">Ship a package</a>
           <a href="/track" aria-current={cur('/track')} data-i18n="nav.track">Track</a>
-          <a href="/cards" aria-current={cur('/cards')} data-i18n="nav.cards">Business cards</a>
+          <a href="/cards" aria-current={cur('/cards')} data-feature="printing" data-i18n="nav.cards">Business cards</a>
+          <a href="/fax" aria-current={cur('/fax')} data-feature="fax" data-i18n="nav.fax">Fax</a>
           <a href="/#services" data-i18n="nav.services">Services</a>
           <a href="/#hours" data-i18n="nav.hours">Hours</a>
           <a href="/contact" aria-current={cur('/contact')} data-i18n="nav.contact">Contact</a>

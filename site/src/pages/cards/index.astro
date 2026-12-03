@@ -12,7 +12,9 @@ const cancelled = Astro.url.searchParams.get('cancelled');
   </section>
 
   <!-- Step 1: gallery -->
-  <section id="step1">
+  <p class="card" data-feature-off="printing" data-i18n="cards.off">Online business cards are coming soon. For printing today, stop by the counter or call us.</p>
+
+  <section id="step1" data-feature="printing">
     <h2 data-i18n="cards.step1">1. Pick a design</h2>
     <p class="card" id="resume" hidden><span data-i18n="cards.resume">You have a design in progress on this device.</span> <button type="button" class="btn small" id="resumeBtn" data-i18n="cards.continue">Continue it</button> <button type="button" class="tool" id="discardBtn" data-i18n="cards.discard">Discard it</button></p>
     <p class="muted">{TEMPLATES.length} <span data-i18n="cards.pick">layouts in</span> {PALETTES.length} <span data-i18n="cards.pick2">color schemes, shown with sample details. Pick a color, then a layout. Everything can be changed in the next step.</span></p>
@@ -26,7 +28,7 @@ const cancelled = Astro.url.searchParams.get('cancelled');
   </section>
 
   <!-- Step 2: editor -->
-  <section id="step2" hidden>
+  <section id="step2" data-feature="printing" hidden>
     <h2 data-i18n="cards.step2">2. Make it yours</h2>
     <div class="editor">
       <div class="stage">

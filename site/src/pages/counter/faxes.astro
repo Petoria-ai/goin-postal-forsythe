@@ -1,0 +1,73 @@
+---
+export const prerender = false;
+import Base from '../../layouts/Base.astro';
+
+// Staff page: online faxes (v1.94.0). Every fax customers sent from the website, newest first. "Check"
+// asks Faxage again; "Stop and release" ends a fax stuck sending and lets the card hold go; "Retry payment"
+// re-runs a capture or release that Stripe refused (the row says which). Money moves only through Stripe.
+---
+<Base title="Counter · Faxes">
+  <section class="hero">
+    <h1 data-i18n="st.fx.h1">Online faxes</h1>
+    <p class="staff-nav"><span data-i18n="st.staff">Staff:</span> <a href="/counter/queue" data-i18n="st.nav.queue">Queue</a> · <a href="/counter/batch" data-i18n="st.nav.batch">Batch</a> · <a href="/counter/fulfillment" data-i18n="st.nav.fulfillment">Fulfillment</a> · <a href="/counter/pickups" data-i18n="st.nav.pickups">Pickups</a> · <a href="/counter/customers" data-i18n="st.nav.customers">Customers</a> · <a href="/counter/accounts" data-i18n="st.nav.accounts">Accounts</a> · <a href="/counter/dropoff" data-i18n="st.nav.dropoffs">Drop-offs</a> · <a href="/counter/scan" data-i18n="st.nav.scan">Scan a QR</a> · <a href="/counter/exceptions" data-i18n="st.nav.exceptions">Exceptions</a> · <a href="/counter/claims" data-i18n="st.nav.claims">Claims</a> · <a href="/counter/reports" data-i18n="st.nav.reports">Reports</a> · <a href="/counter/close" data-i18n="st.nav.close">End of day</a> · <a href="/counter/invoices" data-i18n="st.nav.invoices">Invoices</a> · <a href="/counter/rules" data-i18n="st.nav.prices">Prices</a> · <a href="/counter/staff" data-i18n="st.nav.staff">Staff</a> · <a href="/counter/export" data-i18n="st.nav.export">Export</a> · <a href="/counter/faxes" data-i18n="st.nav.faxes">Faxes</a> · <a href="/counter/settings" data-i18n="st.nav.settings">Site switches</a></p>
+    <p class="lead" data-i18n="st.fx.lead">Faxes customers sent from the website. The card is held when they send and charged only when Faxage says the fax went through; a failed fax releases the hold. Red rows need a person.</p>
+  </section>
+  <div class="grid">
+    <form id="f" class="card" autocomplete="off">
+      <label><span data-i18n="st.pin">Staff PIN</span> <input id="pin" type="password" inputmode="numeric" autocomplete="off" /></label>
+      <label><span data-i18n="fax.th.status">Status</span>
+        <select id="status"><option value="" data-i18n="st.fx.all">All</option><option value="sending" data-i18n="fax.st.sending">Sending</option><option value="sent" data-i18n="fax.st.sent">Sent</option><option value="failed" data-i18n="fax.st.failed">Failed</option><option value="awaiting_payment" data-i18n="fax.st.awaiting_payment">Waiting for payment</option></select>
+      </label>
+      <p><button class="btn" type="submit" data-i18n="st.show">Show</button></p>
+      <p id="msg" role="alert"></p>
+    </form>
+  </div>
+  <div class="card">
+    <table class="list hidden" id="table"><thead><tr><th data-i18n="fax.th.when">When</th><th>Fax</th><th data-i18n="fax.th.to">To</th><th data-i18n="fax.th.pages">Pages</th><th data-i18n="fax.th.status">Status</th><th data-i18n="fax.th.paid">Paid</th><th></th></tr></thead><tbody></tbody></table>
+    <p id="empty" class="muted hidden" data-i18n="fax.none">No faxes yet.</p>
+  </div>
+  <style>.needs td { background: #fecaca; }</style>
+  <script>
+    import { t } from '../../i18n';
+    const $ = (id: string) => document.getElementById(id)!;
+    const msg = $('msg'), body = $('table').querySelector('tbody')!;
+    async function api(b: Record<string, unknown>) {
+      const res = await fetch('/api/fax', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pin: ($('pin') as HTMLInputElement).value, ...b }) });
+      const j = await res.json(); if (!res.ok) throw new Error(j.error); return j;
+    }
+    const esc = (x: unknown) => String(x ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
+    const money = (n: number | null | undefined) => (n === null || n === undefined ? '' : '$' + Number(n).toFixed(2));
+    const button = (act: string, id: string, label: string, kraft = false) => `<button type="button" class="btn small${kraft ? ' kraft' : ''}" data-act="${act}" data-id="${esc(id)}">${esc(label)}</button>`;
+    async function load() {
+      msg.textContent = '';
+      try {
+        const { faxes } = await api({ action: 'staff_list', status: ($('status') as HTMLSelectElement).value });
+        body.innerHTML = '';
+        for (const f of faxes) {
+          const tr = document.createElement('tr');
+          const stuck = f.status === 'sending' && Date.now() - Date.parse(f.created_at) > 3_600_000;
+          if (f.payment_error || stuck) tr.className = 'needs';
+          const paid = f.status === 'sent' ? money(f.charged_usd) : f.status === 'sending' ? `${t('fax.held')} ${money(f.held_usd)}` : f.status === 'failed' ? t('fax.notcharged') : '';
+          const btns = [
+            f.status === 'sending' ? button('staff_refresh', f.id, t('st.fx.check')) : '',
+            f.status === 'sending' || f.status === 'awaiting_payment' ? button('cancel', f.id, t('st.fx.stop'), true) : '',
+            f.payment_error ? button('retry_payment', f.id, t('st.fx.retry')) : '',
+          ].join(' ');
+          const status = esc(t('fax.st.' + f.status)) + (f.result ? `<br><small>${esc(f.result)}</small>` : '') + (f.payment_error ? `<br><strong>${esc(f.payment_error)}</strong>` : '');
+          tr.innerHTML = `<td>${esc(new Date(f.created_at).toLocaleString())}</td><td>${esc(f.id)}<br><small>${esc(f.email)}</small></td><td>${esc(f.to_name)}<br><small>${esc(f.to)}</small></td><td>${esc(f.pages_sent ?? f.pages)}</td><td>${status}</td><td>${esc(paid)}</td><td>${btns}</td>`;
+          body.appendChild(tr);
+        }
+        $('table').classList.toggle('hidden', !faxes.length); $('empty').classList.toggle('hidden', !!faxes.length);
+      } catch (e: any) { msg.className = 'err'; msg.textContent = e.message; }
+    }
+    $('f').addEventListener('submit', (ev) => { ev.preventDefault(); load(); });
+    body.addEventListener('click', async (ev) => {
+      const b = (ev.target as HTMLElement).closest('button[data-act]') as HTMLButtonElement | null;
+      if (!b) return;
+      if (b.dataset.act === 'cancel' && !confirm(t('st.fx.stopq'))) return;
+      b.disabled = true;
+      try { await api({ action: b.dataset.act, id: b.dataset.id }); await load(); }
+      catch (e: any) { msg.className = 'err'; msg.textContent = e.message; b.disabled = false; }
+    });
+  </script>
+</Base>

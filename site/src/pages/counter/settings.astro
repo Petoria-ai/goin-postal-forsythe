@@ -1,0 +1,72 @@
+---
+export const prerender = false;
+import Base from '../../layouts/Base.astro';
+
+// Staff page: site switches (v1.94.0). The owners turn parts of the public website on and off while
+// they are not ready: printing and business cards, apparel, online faxing. Anyone with a PIN can see
+// the switches; only an owner can flip one. Every change is in the audit log.
+---
+<Base title="Counter · Site switches">
+  <section class="hero">
+    <h1 data-i18n="st.set.h1">Site switches</h1>
+    <p class="staff-nav"><span data-i18n="st.staff">Staff:</span> <a href="/counter/queue" data-i18n="st.nav.queue">Queue</a> · <a href="/counter/batch" data-i18n="st.nav.batch">Batch</a> · <a href="/counter/fulfillment" data-i18n="st.nav.fulfillment">Fulfillment</a> · <a href="/counter/pickups" data-i18n="st.nav.pickups">Pickups</a> · <a href="/counter/customers" data-i18n="st.nav.customers">Customers</a> · <a href="/counter/accounts" data-i18n="st.nav.accounts">Accounts</a> · <a href="/counter/dropoff" data-i18n="st.nav.dropoffs">Drop-offs</a> · <a href="/counter/scan" data-i18n="st.nav.scan">Scan a QR</a> · <a href="/counter/exceptions" data-i18n="st.nav.exceptions">Exceptions</a> · <a href="/counter/claims" data-i18n="st.nav.claims">Claims</a> · <a href="/counter/reports" data-i18n="st.nav.reports">Reports</a> · <a href="/counter/close" data-i18n="st.nav.close">End of day</a> · <a href="/counter/invoices" data-i18n="st.nav.invoices">Invoices</a> · <a href="/counter/rules" data-i18n="st.nav.prices">Prices</a> · <a href="/counter/staff" data-i18n="st.nav.staff">Staff</a> · <a href="/counter/export" data-i18n="st.nav.export">Export</a> · <a href="/counter/faxes" data-i18n="st.nav.faxes">Faxes</a> · <a href="/counter/settings" data-i18n="st.nav.settings">Site switches</a></p>
+    <p class="lead" data-i18n="st.set.lead">Turn parts of the website off while they are not ready. Off hides the menu tab, the service on the home page and the order page, and the website refuses new orders for it. Only an owner can change these.</p>
+  </section>
+  <div class="grid">
+    <form id="signin" class="card" autocomplete="off">
+      <label><span data-i18n="st.pin">Staff PIN</span> <input id="pin" type="password" inputmode="numeric" autocomplete="off" /></label>
+      <p><button class="btn" type="submit" data-i18n="st.show">Show</button></p>
+      <p id="msg" role="alert"></p>
+    </form>
+    <div class="card hidden" id="list"><ul class="switches" id="switches"></ul></div>
+  </div>
+  <style>
+    .switches { list-style: none; padding: 0; margin: 0; display: grid; gap: 1rem; }
+    .switches li { display: grid; grid-template-columns: 1fr auto; gap: .25rem 1rem; align-items: center; }
+    .switches .detail, .switches .who { grid-column: 1; margin: 0; }
+    .switches button { grid-row: 1 / span 3; grid-column: 2; min-width: 7.5rem; }
+    .switches button[aria-pressed="true"] { background: #15803d !important; background-image: none !important; color: #fff; }
+    .switches button[aria-pressed="false"] { background: #b91c1c !important; background-image: none !important; color: #fff; }
+  </style>
+  <script>
+    import { t, tf } from '../../i18n';
+    const $ = (id: string) => document.getElementById(id)!;
+    const msg = $('msg'), ul = $('switches');
+    const pin = () => ($('pin') as HTMLInputElement).value;
+    async function api(b: Record<string, unknown>) {
+      const res = await fetch('/api/features', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pin: pin(), ...b }) });
+      const j = await res.json(); if (!res.ok) throw new Error(j.error); return j;
+    }
+    type Row = { key: string; name: string; detail: string; on: boolean; updated_at?: string; updated_by?: string };
+    function draw(rows: Row[], canEdit: boolean) {
+      ul.innerHTML = '';
+      for (const r of rows) {
+        const li = document.createElement('li');
+        const strong = document.createElement('strong'); strong.textContent = t(`st.set.${r.key}.n`) === `st.set.${r.key}.n` ? r.name : t(`st.set.${r.key}.n`);
+        const detail = document.createElement('p'); detail.className = 'muted detail'; detail.textContent = t(`st.set.${r.key}.d`) === `st.set.${r.key}.d` ? r.detail : t(`st.set.${r.key}.d`);
+        const who = document.createElement('p'); who.className = 'muted who';
+        who.textContent = r.updated_at ? tf('st.set.changed', { who: r.updated_by ?? '', when: new Date(r.updated_at).toLocaleString() }) : t('st.set.default');
+        const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'btn';
+        btn.setAttribute('aria-pressed', String(r.on)); btn.textContent = r.on ? t('st.set.on') : t('st.set.off');
+        btn.title = r.on ? t('st.set.turnoff') : t('st.set.turnon');
+        btn.disabled = !canEdit;
+        btn.addEventListener('click', async () => {
+          btn.disabled = true;
+          try { const j = await api({ action: 'set', key: r.key, on: !r.on }); draw(j.features, true); try { localStorage.removeItem('gp-features'); } catch {} msg.className = ''; msg.textContent = t('st.set.saved'); }
+          catch (e: any) { msg.className = 'err'; msg.textContent = e.message; btn.disabled = false; }
+        });
+        li.append(strong, btn, detail, who);
+        ul.appendChild(li);
+      }
+    }
+    $('signin').addEventListener('submit', async (ev) => {
+      ev.preventDefault(); msg.textContent = '';
+      try {
+        const j = await api({ action: 'list' });
+        draw(j.features, j.can_edit);
+        $('list').classList.remove('hidden');
+        if (!j.can_edit) { msg.className = ''; msg.textContent = t('st.set.ownersonly'); }
+      } catch (e: any) { msg.className = 'err'; msg.textContent = e.message; }
+    });
+  </script>
+</Base>

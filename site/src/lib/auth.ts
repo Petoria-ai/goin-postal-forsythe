@@ -40,4 +40,5 @@ export const CAN = {
   prices: (u: StaffUser) => atLeast(u, 'owner'),   // save price rules and add-ons
   staff: (u: StaffUser) => atLeast(u, 'owner'),    // add people, change roles, reset PINs
   audit: (u: StaffUser) => atLeast(u, 'manager'),  // read the audit log
+  settings: (u: StaffUser) => atLeast(u, 'owner'), // turn parts of the public site on and off (v1.94.0)
 };

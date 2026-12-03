@@ -15,7 +15,7 @@ export interface StoreFacts {
   formEndpoint: string;
   reviewUrl?: string;         // the Google Business Profile review link (issue 7); the delivered email asks for a review when set
   hours: { days: string; key: string; open: string; openKey?: string }[];
-  services: { key: string; name: string; blurb: string; link?: string }[];
+  services: { key: string; name: string; blurb: string; link?: string; feature?: 'printing' | 'apparel' | 'fax' }[]; // feature: hidden while that site switch is off (v1.94.0)
   // Other stores the same owner runs, each on its own deployment (T8). The counter pages show a switcher when this is set (T23).
   siblings?: { id: string; name: string; url: string }[];
 }
@@ -50,7 +50,9 @@ export const defaults: StoreFacts = {
     { key: "pack", name: "Packing", blurb: "Bring it in loose. We box, cushion and label it so it arrives in one piece." },
     { key: "returns", name: "Returns drop-off", blurb: "Amazon, UPS, FedEx and USPS returns. We print the label from your phone, box it, and scan it in so you have proof.", link: "/returns" },
     { key: "mailbox", name: "Mailbox rental", blurb: "A real street address and package acceptance from every carrier. Sign up at the counter with two IDs." },
-    { key: "print", name: "Printing and copies", blurb: "Flyers, banners and everyday copies, often same day. Design your own business cards online.", link: "/cards" },
+    { key: "print", name: "Printing and copies", blurb: "Flyers, banners and everyday copies, often same day. Design your own business cards online.", link: "/cards", feature: "printing" },
+    { key: "apparel", name: "Custom shirts", blurb: "Screen-printed shirts for teams, churches and businesses through local print shops. Ask at the counter.", feature: "apparel" },
+    { key: "fax", name: "Fax", blurb: "Send a fax from your phone or computer. Your card is only charged once the fax goes through.", link: "/fax", feature: "fax" },
     { key: "notary", name: "Notary", blurb: "Notary on call. Phone ahead and we will have one here when you arrive." },
     { key: "shred", name: "Shredding", blurb: "Drop off a bag or a box. Secure, by the pound." },
   ],

@@ -38,4 +38,6 @@ interface Env {
   DHL_API_KEY?: string; DHL_API_SECRET?: string; DHL_ACCOUNT_NUMBER?: string; DHL_SANDBOX?: string;
   // Street-address typeahead (v1.74.0): Google Places (New) key; blank means the US Census Bureau geocoder (free, US only). Issue 18.
   GOOGLE_PLACES_KEY?: string;
+  // Online faxing (v1.94.0): the Faxage account. All three blank = mock faxes. FAXAGE_NOTIFY_SECRET guards /api/fax-callback.
+  FAXAGE_USERNAME?: string; FAXAGE_COMPANY?: string; FAXAGE_PASSWORD?: string; FAXAGE_NOTIFY_SECRET?: string;
 }

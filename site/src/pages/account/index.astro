@@ -4,7 +4,9 @@ import Base from '../../layouts/Base.astro';
 import { store } from '../../data/store';
 import { env } from '../../lib/env';
 import { consumeLoginToken, readSession, signSession, sessionCookie } from '../../lib/session';
-import { findCustomer, getCustomer, customerQuotes, listCustomerAddresses, accountForContact, accountOpenShipments, accountOpenFees, listStatements, pickupsForAccount, listReturnLinks, listProducts, listFulfillmentOrders, listApiKeys } from '../../shipping/store';
+import { featureOn } from '../../lib/features';
+import { formatFaxNumber } from '../../lib/fax';
+import { findCustomer, getCustomer, listFaxes, customerQuotes, listCustomerAddresses, accountForContact, accountOpenShipments, accountOpenFees, listStatements, pickupsForAccount, listReturnLinks, listProducts, listFulfillmentOrders, listApiKeys } from '../../shipping/store';
 
 // Customer account (T20): sign in by magic link, see saved addresses and past orders, ship again.
 const token = Astro.url.searchParams.get('token');
@@ -13,7 +15,9 @@ if (token) {
   const c = email ? await findCustomer(env, email, null) : null;
   if (c) {
     Astro.cookies; // Astro needs the cookies API touched before set-cookie on a redirect in some adapters
-    return new Response(null, { status: 302, headers: { Location: '/account', 'Set-Cookie': sessionCookie(await signSession(env, c.id), Astro.url.protocol === 'https:') } });
+    const nextRaw = Astro.url.searchParams.get('next') ?? '';
+    const next = /^\/[a-z][\w/-]*$/.test(nextRaw) ? nextRaw : '/account';
+    return new Response(null, { status: 302, headers: { Location: next, 'Set-Cookie': sessionCookie(await signSession(env, c.id), Astro.url.protocol === 'https:') } });
   }
   return Astro.redirect('/account?expired=1');
 }
@@ -33,6 +37,9 @@ const stock = biz ? await listProducts(env, biz.id) : [];
 const fulfil = biz ? (await listFulfillmentOrders(env, biz.id, true)).slice(0, 20) : [];
 const keys = biz ? (await listApiKeys(env, biz.id)).filter((k) => k.active) : [];
 const fmt = (iso: string) => iso.slice(0, 10);
+// Online faxes (v1.94.0): the last few, with a link to the fax page. Shown when faxing is on or the account has faxes.
+const faxOn = await featureOn(env, 'fax');
+const myFaxes = me ? await listFaxes(env, { customer_id: me.id, limit: 5 }) : [];
 ---
 <Base title={`Your account · ${store.name}`} description="Sign in with your email, keep your addresses, see your orders, ship again in two clicks.">
   <section class="hero">
@@ -100,6 +107,11 @@ const fmt = (iso: string) => iso.slice(0, 10);
         {fulfil.length > 0 && <><h4 data-i18n="acct.biz.fulfil">Orders we ship for you</h4><table class="list">{fulfil.map((o) => <tr><td>{o.created_at.slice(0, 10)}</td><td>{o.reference ?? o.code}</td><td>{JSON.parse(o.lines_json).map((l: any) => `${l.qty}× ${l.sku}`).join(', ')}</td><td>{o.shipment_id ? <a href={`/track?q=${o.shipment_id}`}>{o.shipment_id}</a> : <span data-i18n={`st.pu.status.${o.status === 'open' ? 'scheduled' : 'cancelled'}`}>{o.status}</span>}</td></tr>)}</table></>}
         <h4 data-i18n="acct.biz.api">API keys</h4>
         {keys.length ? <p>{keys.map((k) => <span><code>{k.prefix}…</code> {k.label}{k.webhook_url ? ' · webhook' : ''} </span>)} · <a href="/developers" data-i18n="acct.biz.docs">API docs</a></p> : <p class="muted"><span data-i18n="acct.biz.nokeys">No keys yet. Ask the counter for one to connect your shop.</span> <a href="/developers" data-i18n="acct.biz.docs">API docs</a></p>}
+      </div>}
+      {(faxOn || myFaxes.length > 0) && <div class="card" id="faxes">
+        <h3 data-i18n="fax.yours">Your faxes</h3>
+        {myFaxes.length ? <table class="list">{myFaxes.map((f) => <tr><td>{fmt(f.created_at)}</td><td>{f.to_name} {formatFaxNumber(f.to_number)}</td><td data-i18n={`fax.st.${f.status}`}>{f.status}</td><td>{f.status === 'sent' && f.charged_usd !== null ? `$${f.charged_usd.toFixed(2)}` : ''}</td></tr>)}</table> : <p class="muted" data-i18n="fax.none">No faxes yet.</p>}
+        {faxOn && <p><a class="btn small" href="/fax" data-i18n="fax.h1">Send a fax</a></p>}
       </div>}
       <div class="card">
         <h3 data-i18n="acct.orders">Your orders</h3>

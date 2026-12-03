@@ -500,3 +500,39 @@ CREATE TABLE IF NOT EXISTS fulfillment_fees (
   statement_id INTEGER REFERENCES account_statements(id)
 );
 CREATE INDEX IF NOT EXISTS fulfillment_fees_account ON fulfillment_fees(account_id, statement_id);
+
+-- Site switches (v1.94.0): parts of the public site the owners turn on and off from /counter/settings
+-- (printing, apparel, fax). A key with no row uses the default in src/lib/features.ts.
+CREATE TABLE IF NOT EXISTS site_settings (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL,                 -- "1" on, "0" off
+  updated_at TEXT NOT NULL,
+  updated_by TEXT NOT NULL
+);
+
+-- Online faxes (v1.94.0): a signed-in customer uploads a document, the card is authorized (held, not
+-- charged), Faxage sends it, and the hold is captured only when Faxage reports success. A failed fax
+-- releases the hold. The document itself sits in KV (faxdoc:<id>) until the fax is final, then is deleted.
+CREATE TABLE IF NOT EXISTS faxes (
+  id TEXT PRIMARY KEY,                 -- FX-XXXXXX
+  customer_id TEXT NOT NULL,
+  email TEXT NOT NULL,
+  to_number TEXT NOT NULL,             -- ten digits, US and Canada
+  to_name TEXT NOT NULL,
+  file_name TEXT NOT NULL,
+  pages INTEGER NOT NULL,              -- pages the hold was priced on
+  held_usd REAL NOT NULL,              -- the amount authorized on the card
+  status TEXT NOT NULL,                -- awaiting_payment, sending, sent, failed, cancelled
+  stripe_session_id TEXT,
+  payment_intent_id TEXT,
+  faxage_job_id TEXT,
+  pages_sent INTEGER,                  -- what Faxage reported
+  charged_usd REAL,                    -- what was captured; null until success
+  result TEXT,                         -- Faxage's long status, or why it failed
+  payment_error TEXT,                  -- a capture or release that did not go through; staff retry from /counter/faxes
+  created_at TEXT NOT NULL,
+  authorized_at TEXT,
+  finished_at TEXT
+);
+CREATE INDEX IF NOT EXISTS faxes_customer ON faxes(customer_id, created_at);
+CREATE INDEX IF NOT EXISTS faxes_status ON faxes(status, created_at);
