@@ -1,0 +1,7 @@
+{
+  "_note": "Online fax prices (Dec 3 2026). The owners edit these. TODO: confirm against the counter's fax prices and Faxage's per-page cost. Faxes are not charged sales tax here; confirm with the accountant.",
+  "first_page_usd": 2.0,
+  "each_more_page_usd": 1.0,
+  "max_pages": 40,
+  "max_mb": 10
+}

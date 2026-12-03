@@ -3,7 +3,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 
-const FILES = ['strings', 'staff', 'staff2', 'staff3'];
+const FILES = ['strings', 'staff', 'staff2', 'staff3', 'fax'];
 describe('i18n keys', () => {
   it('are unique across strings.ts, staff.ts, staff2.ts and staff3.ts', () => {
     const seen = new Map<string, string>();

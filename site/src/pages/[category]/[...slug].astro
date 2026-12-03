@@ -58,6 +58,9 @@ const jsonLd = [
       <p class="lead" set:html={richText(svc.intro, tk)} />
       <p class="btnrow">
         {ctas.map((c) => <a class="btn" href={c.href} data-track={c.track}>{c.label}</a>)}
+        {/* Online faxing (Peter, Dec 3 2026): this page is built once, so the button starts hidden and shows only while
+            the owners' switch (/counter/settings) is on, asked of GET /api/fax as the page loads. */}
+        {svc.category === 'business-services' && svc.slug === 'fax' && <a class="btn" href="/fax" id="faxOnline" hidden data-track="fax_online_click">Send a fax online</a>}
         {!ctas.some((c) => c.href.startsWith('tel:')) && <a class={ctas.length ? 'btn kraft' : 'btn'} href={telHref()} data-track="phone_click">Call {store.phone}</a>}
         <a class="btn kraft" href={directionsUrl()} target="_blank" rel="noopener" data-track="directions_click">Get directions</a>
       </p>
@@ -106,4 +109,9 @@ const jsonLd = [
     {!isHub && <Related paths={svc.related} />}
     <p class="muted small updated">Last updated <time datetime={svc.updated}>{new Date(svc.updated + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' })}</time>.</p>
   </article>
+  {svc.category === 'business-services' && svc.slug === 'fax' && <script is:inline>
+    fetch('/api/fax').then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+      var a = document.getElementById('faxOnline'); if (a && j && j.open) a.hidden = false;
+    }).catch(function () {});
+  </script>}
 </Base>

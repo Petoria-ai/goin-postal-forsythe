@@ -6,6 +6,8 @@ import { fulfil } from '../../lib/fulfil';
 import { getCardOrder, saveCardOrder } from '../../lib/cardOrders';
 import { getPrintOrder, updatePrintOrder } from '../../lib/printOrders';
 import { payRenewal, saveCard } from '../../lib/mailboxJobs';
+import { authorizeFax } from '../../lib/faxFlow';
+import { getFax } from '../../shipping/store';
 
 // Only active when Stripe is not configured. Stands in for a successful Checkout.
 export const GET: APIRoute = async ({ url, redirect }) => {
@@ -18,6 +20,11 @@ export const GET: APIRoute = async ({ url, redirect }) => {
   if (ref.startsWith('MRN-')) { // a mailbox renewal (Peter, Nov 17 2026)
     await payRenewal(env, ref, null);
     return redirect(`/account?renewed=${encodeURIComponent(ref)}#mailbox`);
+  }
+  if (ref.startsWith('FX-')) { // an online fax (Peter, Dec 3 2026): the demo card hold
+    if (!(await getFax(env, ref))) return new Response('No such fax', { status: 404 });
+    await authorizeFax(env, ref, { session_id: null, payment_intent_id: `mock_pi_${ref}` });
+    return redirect(`/fax?sent=${ref}`);
   }
   if (ref.startsWith('PO-')) { // a print order (Peter, Nov 25 2026): the demo payment
     const o = await getPrintOrder(env, ref);

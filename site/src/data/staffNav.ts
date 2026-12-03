@@ -29,6 +29,7 @@ export const STAFF_NAV: NavGroup[] = [
     { href: '/counter/accounts', key: 'st.nav.accounts', label: 'Accounts' },
     { href: '/counter/invoices', key: 'st.nav.invoices', label: 'Invoices' },
     { href: '/counter/print', key: 'st.nav.printorders', label: 'Print orders' },
+    { href: '/counter/faxes', key: 'st.nav.faxes', label: 'Faxes' }, // online faxes through Faxage (Peter, Dec 3 2026)
   ] },
   { key: 'st.nav.g.store', label: 'Store', links: [
     { href: '/counter/close', key: 'st.nav.close', label: 'End of day' },

@@ -7,6 +7,8 @@ import StaffNav from '../../components/StaffNav.astro';
 // PIN can flip one, and every change goes in the audit log with the name that did it.
 // Online shipping: On = customers see prices and buy labels on the Ship page; Off = the website shows no
 // shipping prices at all and /ship shows the in-store page. Staff quotes on the Queue page work either way.
+// Online faxing (Dec 3 2026): On = signed-in customers fax from /fax through Faxage with the card held until it
+// goes through; Off = /fax points to the counter.
 ---
 <Base title="Counter · Settings">
   <section class="hero">
@@ -25,16 +27,27 @@ import StaffNav from '../../components/StaffNav.astro';
   </div>
 
   <div id="panel" class="hidden">
-    <div class="card setting">
+    <div class="card setting" data-switch="online_labels">
       <h3 data-i18n="st.set.labels">Online shipping: prices and labels</h3>
       <p data-i18n="st.set.labels.p">On: customers see shipping prices on the website and buy labels by card. Off: the website shows no shipping prices at all; the Ship page tells customers to bring their package to the store. Your quotes on the Queue page work either way.</p>
       <p class="btnrow">
-        <strong id="state"></strong>
-        <button class="btn" id="turnOn" type="button" data-i18n="st.set.turnon">Turn on</button>
-        <button class="btn kraft" id="turnOff" type="button" data-i18n="st.set.turnoff">Turn off</button>
+        <strong class="state"></strong>
+        <button class="btn turnOn" type="button" data-i18n="st.set.turnon">Turn on</button>
+        <button class="btn kraft turnOff" type="button" data-i18n="st.set.turnoff">Turn off</button>
       </p>
-      <p class="muted" id="changed"></p>
-      <p class="muted" id="ownerOnly" hidden data-i18n="st.set.owneronly">Only an owner PIN can change this.</p>
+      <p class="muted changed"></p>
+      <p class="muted ownerOnly" hidden data-i18n="st.set.owneronly">Only an owner PIN can change this.</p>
+    </div>
+    <div class="card setting" data-switch="online_fax">
+      <h3 data-i18n="st.set.fax">Online faxing</h3>
+      <p data-i18n="st.set.fax.p">On: signed-in customers send faxes from the website. Their card is held for the price and charged only when Faxage says the fax went through; a failed fax costs them nothing. Off: the fax page tells customers to fax at the counter. Turn it on once the Faxage keys are set.</p>
+      <p class="btnrow">
+        <strong class="state"></strong>
+        <button class="btn turnOn" type="button" data-i18n="st.set.turnon">Turn on</button>
+        <button class="btn kraft turnOff" type="button" data-i18n="st.set.turnoff">Turn off</button>
+      </p>
+      <p class="muted changed"></p>
+      <p class="muted ownerOnly" hidden data-i18n="st.set.owneronly">Only an owner PIN can change this.</p>
     </div>
   </div>
 
@@ -50,14 +63,20 @@ import StaffNav from '../../components/StaffNav.astro';
       if (!res.ok) throw new Error(j.error);
       return j;
     }
+    // One card per switch (data-switch = the key in /api/settings' answer and its action name).
+    const cards = [...document.querySelectorAll<HTMLElement>('[data-switch]')];
+    const q = (card: HTMLElement, cls: string) => card.querySelector('.' + cls) as HTMLElement;
     function render(j: any) {
-      const s = j.settings.online_labels;
-      $('state').textContent = s.on ? t('st.set.on') : t('st.set.off');
-      $('state').className = 'set-state ' + (s.on ? 'on' : 'off');
-      ($('turnOn') as HTMLButtonElement).hidden = s.on || !j.can_change;
-      ($('turnOff') as HTMLButtonElement).hidden = !s.on || !j.can_change;
-      $('ownerOnly').hidden = j.can_change;
-      $('changed').textContent = s.updated_at ? tf('st.set.changed', { who: s.updated_by, when: fmt(s.updated_at) }) : t('st.set.never');
+      for (const card of cards) {
+        const s = j.settings[card.dataset.switch!];
+        if (!s) continue;
+        q(card, 'state').textContent = s.on ? t('st.set.on') : t('st.set.off');
+        q(card, 'state').className = 'state set-state ' + (s.on ? 'on' : 'off');
+        q(card, 'turnOn').hidden = s.on || !j.can_change;
+        q(card, 'turnOff').hidden = !s.on || !j.can_change;
+        q(card, 'ownerOnly').hidden = j.can_change;
+        q(card, 'changed').textContent = s.updated_at ? tf('st.set.changed', { who: s.updated_by, when: fmt(s.updated_at) }) : t('st.set.never');
+      }
       $('panel').classList.remove('hidden');
     }
     async function run(extra: Record<string, unknown>, saved = false) {
@@ -67,7 +86,12 @@ import StaffNav from '../../components/StaffNav.astro';
     }
     $('load').addEventListener('click', () => run({ action: 'get' }));
     $('pin').addEventListener('keydown', (e) => { if ((e as KeyboardEvent).key === 'Enter') run({ action: 'get' }); });
-    $('turnOn').addEventListener('click', () => { if (window.confirm(t('st.set.confirmon'))) run({ action: 'online_labels', on: true }, true); });
-    $('turnOff').addEventListener('click', () => { if (window.confirm(t('st.set.confirmoff'))) run({ action: 'online_labels', on: false }, true); });
+    // Each switch asks its own question first (st.set.confirmon / confirmoff for shipping, st.set.fax.confirmon / confirmoff for faxing).
+    const ASK: Record<string, [string, string]> = { online_labels: ['st.set.confirmon', 'st.set.confirmoff'], online_fax: ['st.set.fax.confirmon', 'st.set.fax.confirmoff'] };
+    for (const card of cards) {
+      const key = card.dataset.switch!;
+      q(card, 'turnOn').addEventListener('click', () => { if (window.confirm(t(ASK[key][0]))) run({ action: key, on: true }, true); });
+      q(card, 'turnOff').addEventListener('click', () => { if (window.confirm(t(ASK[key][1]))) run({ action: key, on: false }, true); });
+    }
   </script>
 </Base>

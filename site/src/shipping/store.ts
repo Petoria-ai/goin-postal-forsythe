@@ -147,6 +147,7 @@ const mem = {
   apiKeys: [] as ApiKeyRow[],
   x402: [] as X402PaymentRow[],
   settings: new Map<string, SettingRow>(),
+  faxes: [] as FaxRow[],
   savedDesigns: [] as SavedDesignRow[],
   mbReservations: [] as MailboxReservation[],
   mailboxes: [] as MailboxRow[],
@@ -173,7 +174,7 @@ const mem = {
 
 // ---- Export (T10) --------------------------------------------------------------------------------
 /** Every table in the schema, in schema order. The allow-list for the export; nothing else can be named. */
-export const EXPORT_TABLES = ['customers', 'shipments', 'tracking_events', 'dropoffs', 'qr_scans', 'retail_rules', 'staff', 'print_queue', 'shipment_contacts', 'notifications', 'quotes', 'addons', 'order_addons', 'audit_log', 'invoices', 'invoice_lines', 'day_closes', 'accounts', 'account_statements', 'shipment_billing', 'notes', 'print_failures', 'api_keys', 'x402_payments', 'return_requests', 'claims', 'pickups', 'shipment_photos', 'customer_addresses', 'customer_tracked', 'marketing_consents', 'customer_logins', 'return_links', 'benchmark_log', 'products', 'stock_moves', 'fulfillment_orders', 'fulfillment_fees', 'site_settings', 'saved_designs', 'mailbox_reservations', 'mailboxes', 'mailbox_renewals', 'mailbox_documents', 'mailbox_items', 'mailbox_settings', 'mailbox_charges', 'mailbox_forwards', 'mailbox_photos', 'mailbox_doc_dates', 'mailbox_names', 'mailbox_keys', 'virtual_mailboxes', 'virtual_mailbox_providers', 'mailbox_pickups', 'seo_redirects', 'special_hours', 'ai_visibility_log', 'indexnow_log', 'print_markups'] as const;
+export const EXPORT_TABLES = ['customers', 'shipments', 'tracking_events', 'dropoffs', 'qr_scans', 'retail_rules', 'staff', 'print_queue', 'shipment_contacts', 'notifications', 'quotes', 'addons', 'order_addons', 'audit_log', 'invoices', 'invoice_lines', 'day_closes', 'accounts', 'account_statements', 'shipment_billing', 'notes', 'print_failures', 'api_keys', 'x402_payments', 'return_requests', 'claims', 'pickups', 'shipment_photos', 'customer_addresses', 'customer_tracked', 'marketing_consents', 'customer_logins', 'return_links', 'benchmark_log', 'products', 'stock_moves', 'fulfillment_orders', 'fulfillment_fees', 'site_settings', 'saved_designs', 'mailbox_reservations', 'mailboxes', 'mailbox_renewals', 'mailbox_documents', 'mailbox_items', 'mailbox_settings', 'mailbox_charges', 'mailbox_forwards', 'mailbox_photos', 'mailbox_doc_dates', 'mailbox_names', 'mailbox_keys', 'virtual_mailboxes', 'virtual_mailbox_providers', 'mailbox_pickups', 'seo_redirects', 'special_hours', 'ai_visibility_log', 'indexnow_log', 'print_markups', 'faxes'] as const;
 export type ExportTable = typeof EXPORT_TABLES[number];
 const memTable = (name: ExportTable): unknown[] => {
   switch (name) {
@@ -234,6 +235,7 @@ const memTable = (name: ExportTable): unknown[] => {
     case 'seo_redirects': return mem.seoRedirects;
     case 'special_hours': return mem.specialHours;
     case 'print_markups': return mem.printMarkups;
+    case 'faxes': return mem.faxes;
     case 'ai_visibility_log': return mem.aiLog;
     case 'indexnow_log': return [...mem.indexnow.values()];
     default: return [];
@@ -2367,4 +2369,77 @@ export async function recordIndexNow(env: Env, rows: { url: string; lastmod: str
     return;
   }
   for (const r of rows) mem.indexnow.set(r.url, { url: r.url, lastmod: r.lastmod, submitted_at: at, removed: r.removed ? 1 : 0 });
+}
+
+// ---- online faxes (Dec 3 2026) ----------------------------------------------------------------------
+export type FaxStatus = 'awaiting_payment' | 'sending' | 'sent' | 'failed' | 'cancelled';
+export interface FaxRow {
+  id: string; customer_id: string; email: string; to_number: string; to_name: string; file_name: string;
+  pages: number; held_usd: number; status: FaxStatus;
+  stripe_session_id: string | null; payment_intent_id: string | null; faxage_job_id: string | null;
+  pages_sent: number | null; charged_usd: number | null; result: string | null; payment_error: string | null;
+  created_at: string; authorized_at: string | null; finished_at: string | null;
+}
+const FAX_COLS = ['id', 'customer_id', 'email', 'to_number', 'to_name', 'file_name', 'pages', 'held_usd', 'status', 'stripe_session_id', 'payment_intent_id', 'faxage_job_id', 'pages_sent', 'charged_usd', 'result', 'payment_error', 'created_at', 'authorized_at', 'finished_at'] as const;
+
+export async function createFax(env: Env, f: Pick<FaxRow, 'id' | 'customer_id' | 'email' | 'to_number' | 'to_name' | 'file_name' | 'pages' | 'held_usd'>): Promise<FaxRow> {
+  const row: FaxRow = { ...f, status: 'awaiting_payment', stripe_session_id: null, payment_intent_id: null, faxage_job_id: null, pages_sent: null, charged_usd: null, result: null, payment_error: null, created_at: now(), authorized_at: null, finished_at: null };
+  if (env.DB) {
+    await env.DB.prepare(`INSERT INTO faxes (${FAX_COLS.join(', ')}) VALUES (${FAX_COLS.map((_, i) => `?${i + 1}`).join(', ')})`).bind(...FAX_COLS.map((c) => row[c])).run();
+    return row;
+  }
+  mem.faxes.push(row);
+  return { ...row };
+}
+export async function getFax(env: Env, id: string): Promise<FaxRow | null> {
+  if (env.DB) return (await env.DB.prepare('SELECT * FROM faxes WHERE id = ?1').bind(id).first<FaxRow>()) ?? null;
+  const r = mem.faxes.find((x) => x.id === id);
+  return r ? { ...r } : null;
+}
+export async function getFaxByJob(env: Env, jobId: string): Promise<FaxRow | null> {
+  if (env.DB) return (await env.DB.prepare('SELECT * FROM faxes WHERE faxage_job_id = ?1').bind(jobId).first<FaxRow>()) ?? null;
+  const r = mem.faxes.find((x) => x.faxage_job_id === jobId);
+  return r ? { ...r } : null;
+}
+/** Newest first. With a customer id, only theirs; with a status, only that status. */
+export async function listFaxes(env: Env, opts: { customer_id?: string; status?: FaxStatus; limit?: number } = {}): Promise<FaxRow[]> {
+  const limit = opts.limit ?? 100;
+  if (env.DB) {
+    const where: string[] = [], args: unknown[] = [];
+    if (opts.customer_id) { args.push(opts.customer_id); where.push(`customer_id = ?${args.length}`); }
+    if (opts.status) { args.push(opts.status); where.push(`status = ?${args.length}`); }
+    return (await env.DB.prepare(`SELECT * FROM faxes ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY created_at DESC LIMIT ${Math.max(1, Math.min(500, limit))}`).bind(...args).all<FaxRow>()).results;
+  }
+  return mem.faxes.filter((f) => (!opts.customer_id || f.customer_id === opts.customer_id) && (!opts.status || f.status === opts.status))
+    .sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, limit).map((f) => ({ ...f }));
+}
+/**
+ * Move a fax from one status to another and set fields, only if it is still in `from`. True when this
+ * call made the move. The guard is what stops a Faxage callback and a poll both capturing one hold.
+ */
+export async function moveFax(env: Env, id: string, from: FaxStatus | FaxStatus[], to: FaxStatus, set: Partial<Omit<FaxRow, 'id' | 'status'>> = {}): Promise<boolean> {
+  const froms = Array.isArray(from) ? from : [from];
+  const fields = Object.entries(set).filter(([k]) => (FAX_COLS as readonly string[]).includes(k));
+  if (env.DB) {
+    const sets = ['status = ?1', ...fields.map(([k], i) => `${k} = ?${i + 2}`)];
+    const base = fields.length + 2;
+    const r = await env.DB.prepare(`UPDATE faxes SET ${sets.join(', ')} WHERE id = ?${base} AND status IN (${froms.map((_, i) => `?${base + 1 + i}`).join(', ')})`)
+      .bind(to, ...fields.map(([, v]) => v), id, ...froms).run();
+    return (r.meta?.changes ?? 0) > 0;
+  }
+  const r = mem.faxes.find((x) => x.id === id);
+  if (!r || !froms.includes(r.status)) return false;
+  Object.assign(r, Object.fromEntries(fields), { status: to });
+  return true;
+}
+/** Set fields without a status change (payment_error, faxage_job_id). */
+export async function updateFax(env: Env, id: string, set: Partial<Omit<FaxRow, 'id' | 'status'>>): Promise<void> {
+  const fields = Object.entries(set).filter(([k]) => (FAX_COLS as readonly string[]).includes(k));
+  if (!fields.length) return;
+  if (env.DB) {
+    await env.DB.prepare(`UPDATE faxes SET ${fields.map(([k], i) => `${k} = ?${i + 1}`).join(', ')} WHERE id = ?${fields.length + 1}`).bind(...fields.map(([, v]) => v), id).run();
+    return;
+  }
+  const r = mem.faxes.find((x) => x.id === id);
+  if (r) Object.assign(r, Object.fromEntries(fields));
 }

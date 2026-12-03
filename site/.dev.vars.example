@@ -79,3 +79,12 @@ AI_DAILY_LIMIT=10
 # secret once (wrangler secret put DOCS_KEY) and never change it: files stored with one key can't be opened with another.
 # Blank on the local dev server uses a fixed dev-only key.
 DOCS_KEY=
+
+# Online faxing (Dec 3 2026): the Faxage account (faxage.com: your company number, and the username and password
+# of a Faxage user made for the website). All three blank = mock faxes: every fax "goes through", except to a
+# number ending in 0000, which "fails" so you can see the card hold released.
+# FAXAGE_NOTIFY_SECRET is any long random string; Faxage calls /api/fax-callback with it when a fax finishes.
+FAXAGE_USERNAME=
+FAXAGE_COMPANY=
+FAXAGE_PASSWORD=
+FAXAGE_NOTIFY_SECRET=

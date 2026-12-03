@@ -8,6 +8,7 @@ import { getCardOrder, saveCardOrder } from '../../lib/cardOrders';
 import { getPrintOrder, updatePrintOrder } from '../../lib/printOrders';
 import { payRenewal, saveCard } from '../../lib/mailboxJobs';
 import { cardFromSetup } from '../../lib/stripe';
+import { authorizeFax } from '../../lib/faxFlow';
 
 // Stripe calls this when a Checkout session is paid. Point the webhook at /api/stripe-webhook
 // with the event checkout.session.completed.
@@ -28,6 +29,11 @@ export const POST: APIRoute = async ({ request }) => {
     }
     if (ref.startsWith('MRN-')) { // a mailbox renewal: extends the box once (Peter, Nov 17 2026)
       await payRenewal(env, ref, session.id);
+      return new Response('ok');
+    }
+    if (ref.startsWith('FX-')) { // an online fax (Peter, Dec 3 2026): the card is held, not charged; faxFlow sends it, then captures or releases
+      const pi = typeof session.payment_intent === 'string' ? session.payment_intent : session.payment_intent?.id;
+      if (pi) await authorizeFax(env, ref, { session_id: session.id, payment_intent_id: pi });
       return new Response('ok');
     }
     if (ref.startsWith('PO-')) { // a print order made by Gelato (Peter, Nov 25 2026): paid, now waiting for staff to approve

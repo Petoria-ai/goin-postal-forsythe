@@ -4,8 +4,9 @@
 import { STRINGS as SITE, LANGS, type Lang } from './strings';
 import { STAFF } from './staff';
 import { API_STRINGS } from './api';
+import { FAX_STRINGS } from './fax';
 
-const STRINGS = { ...SITE, ...STAFF, ...API_STRINGS };
+const STRINGS = { ...SITE, ...STAFF, ...API_STRINGS, ...FAX_STRINGS };
 
 const esc = (x: string) => x.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 /** Escaped text with `code` spans, for the few strings that carry code (the developer page). */

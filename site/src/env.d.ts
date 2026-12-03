@@ -46,6 +46,8 @@ interface Env {
   // secret the daily IndexNow workflow sends to /api/seo (any long random string). Both blank = IndexNow off.
   INDEXNOW_KEY?: string;
   SEO_TASK_KEY?: string;
+  // Online faxing (Dec 3 2026): the Faxage account. All three blank = mock faxes. FAXAGE_NOTIFY_SECRET guards /api/fax-callback.
+  FAXAGE_USERNAME?: string; FAXAGE_COMPANY?: string; FAXAGE_PASSWORD?: string; FAXAGE_NOTIFY_SECRET?: string;
 }
 
 // Build-time, public tracking and verification IDs (src/lib/analytics-config.ts). All optional.

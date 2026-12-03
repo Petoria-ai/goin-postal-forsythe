@@ -19,8 +19,22 @@ export async function setOnlineLabels(env: Env, on: boolean, by: string): Promis
   return setSetting(env, ONLINE_LABELS, on ? 'on' : 'off', by);
 }
 
+// online_fax: can signed-in customers send faxes from /fax (Peter, Dec 3 2026)?
+//   'on'  - /fax takes a document and a number, holds the card, and Faxage sends it (lib/faxFlow.ts).
+//   'off' - /fax says to fax at the counter and /api/fax refuses new faxes. Faxes already sending still
+//           finish and settle. The default, until the Faxage keys are in.
+export const ONLINE_FAX = 'online_fax';
+
+export async function onlineFaxOn(env: Env): Promise<boolean> {
+  return (await getSetting(env, ONLINE_FAX))?.value === 'on';
+}
+
+export async function setOnlineFax(env: Env, on: boolean, by: string): Promise<SettingRow> {
+  return setSetting(env, ONLINE_FAX, on ? 'on' : 'off', by);
+}
+
 /** What /counter/settings shows: each switch, its value and who last changed it. */
 export async function siteSettings(env: Env) {
-  const row = await getSetting(env, ONLINE_LABELS);
-  return { online_labels: { on: row?.value === 'on', updated_at: row?.updated_at ?? null, updated_by: row?.updated_by ?? null } };
+  const view = (row: SettingRow | null) => ({ on: row?.value === 'on', updated_at: row?.updated_at ?? null, updated_by: row?.updated_by ?? null });
+  return { online_labels: view(await getSetting(env, ONLINE_LABELS)), online_fax: view(await getSetting(env, ONLINE_FAX)) };
 }
