@@ -43,9 +43,11 @@ export function parseStatusAnswer(text: string): FaxResult {
   if (err) throw new Error(`Faxage status error: ${err[1]}`);
   const line = text.split(/\r?\n/).find((l) => l.includes('\t')) ?? text;
   const cols = line.split('\t').map((c) => c.trim());
-  const i = cols.findIndex((c) => /^(pending|success|failure)$/i.test(c));
+  // Seen in client libraries: jobid, commid, destname, shortstatus, longstatus, sendtime, completetime, xmittime
+  // (pagecount last when asked). The word is matched, not the column, and sent/failed are taken as success/failure.
+  const i = cols.findIndex((c) => /^(pending|success|sent|failure|failed)$/i.test(c));
   if (i < 0) return { state: 'pending' };
-  const short = cols[i].toLowerCase();
+  const short = ({ sent: 'success', failed: 'failure' } as Record<string, string>)[cols[i].toLowerCase()] ?? cols[i].toLowerCase();
   const detail = cols[i + 1] || short;
   if (short === 'pending') return { state: 'pending' };
   if (short === 'failure') return { state: 'failure', detail };
@@ -68,6 +70,7 @@ export async function sendFax(env: Env, f: { id: string; to_number: string; to_n
     'faxfiledata[]': [f.data_b64],
     ...(notify ? { url_notify: notify } : {}),
   });
+  console.log(`[faxage] sendfax ${f.id}: ${text.slice(0, 200)}`);
   return parseSendAnswer(text);
 }
 
@@ -77,5 +80,8 @@ export async function faxStatus(env: Env, jobId: string): Promise<FaxResult> {
     if (jobId.startsWith('MOCKFAIL-')) return { state: 'failure', detail: 'Busy or no answer (mock)' };
     return { state: 'success', pages: Number(jobId.split('-').pop()) || null, detail: 'Sent (mock)' };
   }
-  return parseStatusAnswer(await call(env, { operation: 'status', jobid: jobId, pagecount: '1' }));
+  const text = await call(env, { operation: 'status', jobid: jobId, pagecount: '1' });
+  // Faxage's own words, in the server log (the PowerShell window on a PC), so the first real faxes can be checked.
+  console.log(`[faxage] status ${jobId}: ${text.slice(0, 300).replace(/\t/g, ' | ')}`);
+  return parseStatusAnswer(text);
 }

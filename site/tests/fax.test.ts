@@ -75,6 +75,9 @@ describe('Faxage answers', () => {
     expect(parseStatusAnswer('81234567\t99\tDr Smith\t3183221234\tsuccess\tSuccess\t2026-12-03 10:00:00\t2026-12-03 10:01:10\t00:01:02\t3')).toEqual({ state: 'success', pages: 3, detail: 'Success' });
     expect(parseStatusAnswer('81234567\t99\tDr Smith\t3183221234\tfailure\tBusy\t2026-12-03 10:00:00\t2026-12-03 10:05:00\t\t')).toEqual({ state: 'failure', detail: 'Busy' });
     expect(() => parseStatusAnswer('ERR03: No such job')).toThrow(/No such job/);
+    // The column order client libraries show (no destination number), and the words sent / failed.
+    expect(parseStatusAnswer('81234567\t99\tDr Smith\tsuccess\tSuccess\t2026-12-03 10:00:00\t2026-12-03 10:01:10\t00:01:02\t2')).toEqual({ state: 'success', pages: 2, detail: 'Success' });
+    expect(parseStatusAnswer('81234567\t99\tDr Smith\tfailed\tNo answer\t2026-12-03 10:00:00')).toEqual({ state: 'failure', detail: 'No answer' });
   });
 });
 
