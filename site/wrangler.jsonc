@@ -8,13 +8,13 @@
   "kv_namespaces": [
     // Orders: quote -> paid -> labeled. Create the real namespace with
     // `npx wrangler kv namespace create ORDERS` and paste its id here.
-    { "binding": "ORDERS", "id": "REPLACE_WITH_KV_ID" }
+    { "binding": "ORDERS", "id": "59bce35b112849ad83d51f77bd196445" } // goin-postal-orders
   ],
   "d1_databases": [
     // Shipping client records: shipments, customers, drop-offs, tracking, rules, staff, print queue.
     // Create with `npx wrangler d1 create goin-postal`, paste the id, then
     // `npx wrangler d1 execute goin-postal --file db/schema.sql`.
-    { "binding": "DB", "database_name": "goin-postal", "database_id": "REPLACE_WITH_D1_ID" }
+    { "binding": "DB", "database_name": "goin-postal", "database_id": "c87e273d-aae5-4054-8dd3-53af713364ec" }
   ],
   "vars": {
     "STORE_ID": "forsythe",
