@@ -1391,10 +1391,18 @@ table.compare thead th { background: var(--navy); color: #fff; }
 table.hours { border-collapse: collapse; }
 table.hours th { text-align: left; font-weight: 600; padding: 2px 16px 2px 0; }
 table.hours td { padding: 2px 0; }
-.open-status { display: flex; align-items: center; gap: 8px; font-weight: 700; margin: 4px 0; min-height: 1.6em; }
-.open-status .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--muted); flex: none; }
-.open-status.is-open .dot { background: #15803d; }
-.open-status.is-closed .dot { background: #b91c1c; }
+/* Open/closed badge (Dec 4 2026: "why is this status open/close kinda weird looking?"): one tidy pill everywhere,
+   green when open, red when closed, never wrapping; a soft pulse on the dot while open. */
+.open-status { display: inline-flex; align-items: center; gap: .5em; width: fit-content; max-width: 100%; margin: 4px 0; padding: .3em .85em .3em .7em; border-radius: 999px; font-size: .9rem; font-weight: 700; line-height: 1.3; white-space: nowrap; background: #eef1f6; color: #3d4663; border: 1px solid #dde2eb; }
+.open-status .txt { overflow: hidden; text-overflow: ellipsis; }
+.open-status .dot { width: .6em; height: .6em; border-radius: 50%; background: var(--muted); flex: none; }
+.open-status.is-open { background: #ecfdf3; color: #067647; border-color: #abefc6; }
+.open-status.is-open .dot { background: #17b26a; box-shadow: 0 0 0 0 rgba(23, 178, 106, .5); animation: os-pulse 2s infinite; }
+.open-status.is-closed { background: #fef3f2; color: #b42318; border-color: #fecdca; }
+.open-status.is-closed .dot { background: #d92d20; }
+@keyframes os-pulse { 0% { box-shadow: 0 0 0 0 rgba(23, 178, 106, .5); } 70% { box-shadow: 0 0 0 .45em rgba(23, 178, 106, 0); } 100% { box-shadow: 0 0 0 0 rgba(23, 178, 106, 0); } }
+@media (prefers-reduced-motion: reduce) { .open-status.is-open .dot { animation: none; } }
+@media (max-width: 480px) { .open-status { font-size: .8rem; } }
 .link-grid { list-style: none; padding: 0; margin: 16px 0; display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
 .link-grid a { display: block; height: 100%; background: var(--paper); border: 1px solid var(--hair); border-radius: 10px; padding: 14px 16px; text-decoration: none; color: var(--ink); }
 .link-grid a:hover, .link-grid a:focus-visible { border-color: var(--blue); }
@@ -1440,8 +1448,11 @@ html[data-size="3"] footer.site-footer .foot-grid, html[data-size="4"] footer.si
   footer.site-footer .foot-grid { grid-template-columns: 1fr; }
   .foot-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+footer.site-footer .open-status { background: rgba(255, 255, 255, .08); border-color: rgba(255, 255, 255, .18); color: #e8ecf4; font-size: .8rem; padding: .3em .75em .3em .6em; }
 footer.site-footer .open-status .dot { background: #9aa4b5; }
+footer.site-footer .open-status.is-open { color: #a6f4c5; }
 footer.site-footer .open-status.is-open .dot { background: #4ade80; }
+footer.site-footer .open-status.is-closed { color: #fecdca; }
 footer.site-footer .open-status.is-closed .dot { background: #f87171; }
 .consent { position: fixed; left: 12px; right: 12px; bottom: 12px; z-index: 50; max-width: 40rem; margin: 0 auto; background: var(--paper); color: var(--ink); border: 2px solid var(--navy); border-radius: 12px; padding: 14px 18px; box-shadow: 0 8px 30px rgba(0,0,0,.25); }
 .consent p { margin: 0 0 8px; }
@@ -1471,9 +1482,7 @@ html:root[data-contrast="high"] .mbx-cross { background: #fff; border-color: #00
 .h2-hero { --band: #fff; background: var(--band); display: flex; flex-wrap: wrap; align-items: center; gap: 32px 40px; padding: 48px 0 56px; }
 .h2-hero-text { flex: 999 1 520px; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
 .h2-hero h1 { margin: 0; font-size: clamp(2.1rem, 5vw, 3.3rem); line-height: 1.06; font-weight: 900; }
-.h2-hero .open-status { margin: 0; }
-.h2-hero .open-status.is-open { color: #1a7f3c; }
-.h2-hero .open-status.is-closed { color: var(--red); }
+.h2-hero .open-status { margin: 0 0 4px; }
 .h2-lead { margin: 0; font-size: 1.1rem; line-height: 1.55; color: var(--muted); max-width: 38rem; }
 .h2-track { display: flex; gap: 8px; max-width: 36rem; padding: 6px; border-radius: 999px; background: var(--soft-blue); }
 .h2-track input { flex: 1 1 auto; min-width: 0; min-height: 48px; border: 0; border-radius: 999px; padding: 0 20px; background: #fff; font: inherit; font-size: 1rem; }
