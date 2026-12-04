@@ -10,7 +10,7 @@
 // refreshFax(), and moveFax's status guard makes sure only one of them captures or releases.
 import { createFax, getFax, listFaxes, moveFax, updateFax, logAudit, type FaxRow } from '../shipping/store';
 import { sendFax, faxStatus, type FaxResult } from './faxage';
-import { captureHold, releaseHold } from './stripe';
+import { captureHold, releaseHold, checkoutHold } from './stripe';
 import { chargeFor, formatFaxNumber } from './fax';
 import { sendEmail } from '../shipping/notify';
 import { store } from '../data/store';
@@ -39,6 +39,15 @@ export async function authorizeFax(env: Env, id: string, pay: { session_id: stri
   const fax = await getFax(env, id);
   if (moved && fax) await dispatch(env, fax);
   return getFax(env, id);
+}
+
+/** The customer is back from Stripe Checkout: ask Stripe whether the card is held, and send if so. Needs no
+ *  webhook, so it works on the dev server; the webhook does the same if the customer never comes back. */
+export async function confirmFaxPayment(env: Env, id: string, sessionId: string): Promise<FaxRow | null> {
+  const fax = await getFax(env, id);
+  if (!fax || fax.status !== 'awaiting_payment') return fax;
+  const held = await checkoutHold(env, sessionId, id);
+  return held ? authorizeFax(env, id, held) : fax;
 }
 
 /** Hand the document to Faxage. A refusal releases the hold at once. */

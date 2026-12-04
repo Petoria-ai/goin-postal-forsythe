@@ -8,10 +8,11 @@ import { getPrintOrder, updatePrintOrder } from '../../lib/printOrders';
 import { payRenewal, saveCard } from '../../lib/mailboxJobs';
 import { authorizeFax } from '../../lib/faxFlow';
 import { getFax } from '../../shipping/store';
+import { stripeLive } from '../../lib/stripe';
 
 // Only active when Stripe is not configured. Stands in for a successful Checkout.
 export const GET: APIRoute = async ({ url, redirect }) => {
-  if (env.STRIPE_SECRET_KEY) return new Response('Not available', { status: 404 });
+  if (await stripeLive(env)) return new Response('Not available', { status: 404 });
   const ref = url.searchParams.get('order') ?? '';
   if (ref.startsWith('MCARD-')) { // a mailbox holder's card on file (Peter, Nov 16 2026): the demo card
     await saveCard(env, ref.slice(6), { payment_method_id: 'pm_mock_visa', brand: 'visa', last4: '4242', exp: '12/30' }, url.searchParams.get('by') || 'customer', null);

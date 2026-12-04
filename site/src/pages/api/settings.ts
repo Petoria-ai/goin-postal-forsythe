@@ -6,6 +6,7 @@ import { json } from '../../lib/validate';
 import { logAudit } from '../../shipping/store';
 import { siteSettings, setOnlineLabels, setOnlineFax } from '../../lib/siteSettings';
 import { cleanFaxageLogin, saveFaxageLogin, removeFaxageLogin } from '../../lib/faxage';
+import { saveStripeKeys, removeStripeKeys } from '../../lib/stripe';
 
 // The owners' site switches, from /counter/settings (Peter, Nov 14 2026).
 //  get:           every switch and who last changed it. Any staff PIN can look.
@@ -13,6 +14,8 @@ import { cleanFaxageLogin, saveFaxageLogin, removeFaxageLogin } from '../../lib/
 //  online_fax:    turn online faxing (/fax, through Faxage) on or off ({ on: true|false }). Owner PIN only, and audited.
 //  faxage_save:   the Faxage login ({ company, username, password }); the password is locked and never sent back.
 //  faxage_remove: forget the saved login (faxing goes back to pretend). Both owner PIN only, and audited.
+//  stripe_save:   { key?, webhook? } the Stripe secret key (checked with Stripe first) and webhook signing secret.
+//  stripe_remove: forget both (payments go back to pretend). Owner PIN only, audited; keys are never sent back.
 export const POST: APIRoute = async ({ request }) => {
   try {
     const b: any = await request.json();
@@ -43,6 +46,18 @@ export const POST: APIRoute = async ({ request }) => {
         if (typeof l === 'string') return json({ error: l }, 400);
         await saveFaxageLogin(env, l, user.name);
         await logAudit(env, { id: user.id, name: user.name }, 'settings.faxage_save', 'faxage', `Faxage login saved (company ${l.company}, user ${l.username})`);
+      }
+      return json({ settings: await siteSettings(env), can_change: true });
+    }
+    if (b.action === 'stripe_save' || b.action === 'stripe_remove') {
+      if (!atLeast(user, 'owner')) return json({ error: 'Only an owner PIN can change this.' }, 403);
+      if (b.action === 'stripe_remove') {
+        await removeStripeKeys(env);
+        await logAudit(env, { id: user.id, name: user.name }, 'settings.stripe_remove', 'stripe', 'Stripe keys removed');
+      } else {
+        const problem = await saveStripeKeys(env, b, user.name);
+        if (problem) return json({ error: problem }, 400);
+        await logAudit(env, { id: user.id, name: user.name }, 'settings.stripe_save', 'stripe', `Stripe ${b.key ? 'secret key' : ''}${b.key && b.webhook ? ' and ' : ''}${b.webhook ? 'webhook secret' : ''} saved`);
       }
       return json({ settings: await siteSettings(env), can_change: true });
     }

@@ -49,6 +49,20 @@ import StaffNav from '../../components/StaffNav.astro';
       <p class="muted changed"></p>
       <p class="muted ownerOnly" hidden data-i18n="st.set.owneronly">Only an owner PIN can change this.</p>
     </div>
+    <!-- The Stripe keys (Peter, Dec 4 2026): pasted here, locked, never shown again; the secret key is tried on Stripe before saving. -->
+    <div class="card setting" id="stCard">
+      <h3 data-i18n="st.set.stripe">Stripe account</h3>
+      <p data-i18n="st.set.stripe.p">The secret key the website takes cards with (Stripe → Developers → API keys). A test key (sk_test_) takes only Stripe's test cards; a live key (sk_live_) takes real cards. It is locked away and never shown again. Without a key, payments are pretend.</p>
+      <p id="stNow"></p>
+      <div id="stForm" hidden>
+        <label><span data-i18n="st.set.stripe.key">Secret key</span> <input id="stKey" type="password" autocomplete="off" placeholder="sk_test_..." /></label>
+        <label><span data-i18n="st.set.stripe.whsec">Webhook signing secret (for the live site)</span> <input id="stHook" type="password" autocomplete="off" placeholder="whsec_..." /></label>
+        <p class="btnrow">
+          <button class="btn" id="stSave" type="button" data-i18n="st.set.stripe.save">Save the keys</button>
+          <button class="btn kraft" id="stRemove" type="button" hidden data-i18n="st.set.stripe.remove">Remove the keys</button>
+        </p>
+      </div>
+    </div>
     <!-- The Faxage login (Peter, Dec 3 2026: "i want it on the website"): typed here, the password locked and never shown again. -->
     <div class="card setting" id="fxCard">
       <h3 data-i18n="st.set.faxage">Faxage account</h3>
@@ -92,6 +106,14 @@ import StaffNav from '../../components/StaffNav.astro';
         q(card, 'ownerOnly').hidden = j.can_change;
         q(card, 'changed').textContent = s.updated_at ? tf('st.set.changed', { who: s.updated_by, when: fmt(s.updated_at) }) : t('st.set.never');
       }
+      const st = j.settings.stripe;
+      const mode = st.mode === 'live' ? t('st.set.stripe.live') : t('st.set.stripe.test');
+      $('stNow').textContent = (st.source === 'server' ? tf('st.set.stripe.server', { mode, last4: st.last4 })
+        : st.source === 'site' ? tf('st.set.stripe.saved', { mode, last4: st.last4, who: st.by, when: fmt(st.at) })
+        : !st.can_save ? t('st.set.faxage.nokey') : t('st.set.stripe.none')) + (st.source ? ' ' + t(st.webhook ? 'st.set.stripe.hookyes' : 'st.set.stripe.hookno') : '');
+      $('stForm').hidden = !j.can_change || st.source === 'server' || !st.can_save;
+      $('stRemove').hidden = st.source !== 'site';
+      ($('stKey') as HTMLInputElement).value = ''; ($('stHook') as HTMLInputElement).value = '';
       const fx = j.settings.faxage;
       $('fxNow').textContent = fx.source === 'server' ? tf('st.set.faxage.server', { company: fx.company, user: fx.username })
         : fx.source === 'site' ? tf('st.set.faxage.saved', { company: fx.company, user: fx.username, who: fx.by, when: fmt(fx.at) })
@@ -113,6 +135,11 @@ import StaffNav from '../../components/StaffNav.astro';
     $('pin').addEventListener('keydown', (e) => { if ((e as KeyboardEvent).key === 'Enter') run({ action: 'get' }); });
     // Each switch asks its own question first (st.set.confirmon / confirmoff for shipping, st.set.fax.confirmon / confirmoff for faxing).
     const ASK: Record<string, [string, string]> = { online_labels: ['st.set.confirmon', 'st.set.confirmoff'], online_fax: ['st.set.fax.confirmon', 'st.set.fax.confirmoff'] };
+    $('stSave').addEventListener('click', () => {
+      const key = ($('stKey') as HTMLInputElement).value.trim(), webhook = ($('stHook') as HTMLInputElement).value.trim();
+      run({ action: 'stripe_save', ...(key ? { key } : {}), ...(webhook ? { webhook } : {}) }, true);
+    });
+    $('stRemove').addEventListener('click', () => { if (window.confirm(t('st.set.stripe.confirmremove'))) run({ action: 'stripe_remove' }, true); });
     $('fxSave').addEventListener('click', () => run({ action: 'faxage_save', company: ($('fxCompany') as HTMLInputElement).value, username: ($('fxUser') as HTMLInputElement).value, password: ($('fxPass') as HTMLInputElement).value }, true));
     $('fxRemove').addEventListener('click', () => { if (window.confirm(t('st.set.faxage.confirmremove'))) run({ action: 'faxage_remove' }, true); });
     for (const card of cards) {

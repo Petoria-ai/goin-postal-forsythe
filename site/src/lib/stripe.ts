@@ -4,13 +4,72 @@ import { store } from '../data/store';
 import type { Order } from './orders';
 import type { CardOrder } from './cardOrders';
 
-export function stripeClient(env: Env) {
-  if (!env.STRIPE_SECRET_KEY) return null; // mock mode
-  return new Stripe(env.STRIPE_SECRET_KEY, { httpClient: Stripe.createFetchHttpClient() });
+import { serviceKey, serviceKeyInfo, saveServiceKey, removeServiceKey } from './serviceKeys';
+
+// The Stripe keys (Peter, Dec 4 2026: "we need them to go ahead and pay with stripe"): STRIPE_SECRET_KEY and
+// STRIPE_WEBHOOK_SECRET on the server win; otherwise an owner pastes them on Counter → Settings → Stripe account,
+// locked like the Gelato key (lib/serviceKeys.ts, services "stripe" and "stripe_webhook"). No key = mock payments.
+export async function stripeKey(env: Env): Promise<string | null> {
+  return env.STRIPE_SECRET_KEY || (await serviceKey(env, 'stripe').catch(() => null)) || null;
+}
+export const stripeLive = async (env: Env) => !!(await stripeKey(env));
+const webhookSecret = async (env: Env) => env.STRIPE_WEBHOOK_SECRET || (await serviceKey(env, 'stripe_webhook').catch(() => null)) || null;
+
+export async function stripeClient(env: Env) {
+  const key = await stripeKey(env);
+  if (!key) return null; // mock mode
+  return new Stripe(key, { httpClient: Stripe.createFetchHttpClient() });
+}
+
+/** Test or live, from the key's start (sk_test_ / rk_test_ are Stripe's sandbox). */
+export const stripeMode = (key: string): 'test' | 'live' => (/^(sk|rk)_test_/.test(key) ? 'test' : 'live');
+export const cleanStripeKey = (v: unknown) => { const k = String(v ?? '').trim(); return /^(sk|rk)_(test|live)_[A-Za-z0-9_]{10,300}$/.test(k) ? k : null; };
+export const cleanWebhookSecret = (v: unknown) => { const k = String(v ?? '').trim(); return /^whsec_[A-Za-z0-9+/=_]{10,300}$/.test(k) ? k : null; };
+
+/** What the Settings page may know: where the key is from, test or live, its last four characters. Never the key. */
+export async function stripeInfo(env: Env) {
+  const hook = !!(await webhookSecret(env));
+  if (env.STRIPE_SECRET_KEY) return { source: 'server' as const, mode: stripeMode(env.STRIPE_SECRET_KEY), last4: env.STRIPE_SECRET_KEY.slice(-4), at: null, by: null, webhook: hook };
+  const k = await serviceKeyInfo(env, 'stripe');
+  if (!k.last4) return { source: null, mode: null, last4: null, at: null, by: null, webhook: hook };
+  const key = await stripeKey(env);
+  return { source: 'site' as const, mode: key ? stripeMode(key) : null, last4: k.last4, at: k.at, by: k.by, webhook: hook };
+}
+
+/** Save the keys typed on Settings. The secret key is tried on Stripe first, so a wrong one is never saved. */
+export async function saveStripeKeys(env: Env, b: { key?: unknown; webhook?: unknown }, by: string, f: typeof fetch = fetch): Promise<string | null> {
+  const key = b.key ? cleanStripeKey(b.key) : null;
+  const hook = b.webhook ? cleanWebhookSecret(b.webhook) : null;
+  if (b.key && !key) return 'Paste the whole secret key: it starts sk_test_ or sk_live_.';
+  if (b.webhook && !hook) return 'The webhook signing secret starts whsec_.';
+  if (!key && !hook) return 'Paste the secret key.';
+  if (key) {
+    const res = await f('https://api.stripe.com/v1/balance', { headers: { Authorization: `Bearer ${key}` } }).catch(() => null);
+    if (!res) return 'Could not reach Stripe to check the key. Try again.';
+    if (res.status === 401 || res.status === 403) return 'Stripe refused that key. Copy the secret key again from Stripe → Developers → API keys.';
+    await saveServiceKey(env, 'stripe', key, by);
+  }
+  if (hook) await saveServiceKey(env, 'stripe_webhook', hook, by);
+  return null;
+}
+export async function removeStripeKeys(env: Env) {
+  await removeServiceKey(env, 'stripe');
+  await removeServiceKey(env, 'stripe_webhook');
+}
+
+/** After Checkout: does this session hold the card for this reference? Asked of Stripe, so it can't be faked. */
+export async function checkoutHold(env: Env, sessionId: string, ref: string): Promise<{ session_id: string; payment_intent_id: string } | null> {
+  const stripe = await stripeClient(env);
+  if (!stripe || !/^cs_[A-Za-z0-9_]+$/.test(sessionId)) return null;
+  const s = await stripe.checkout.sessions.retrieve(sessionId, { expand: ['payment_intent'] }).catch(() => null);
+  if (!s || s.client_reference_id !== ref) return null;
+  const pi = s.payment_intent;
+  if (!pi || typeof pi === 'string' || pi.status !== 'requires_capture') return null;
+  return { session_id: s.id, payment_intent_id: pi.id };
 }
 
 export async function createCheckout(env: Env, order: Order): Promise<string> {
-  const stripe = stripeClient(env);
+  const stripe = await stripeClient(env);
   const site = env.SITE_URL;
   if (!stripe) {
     // Mock: skip Stripe and go straight to the "paid" handler.
@@ -45,7 +104,7 @@ export async function createCheckout(env: Env, order: Order): Promise<string> {
 }
 
 export async function createCardCheckout(env: Env, order: CardOrder): Promise<string> {
-  const stripe = stripeClient(env);
+  const stripe = await stripeClient(env);
   const site = env.SITE_URL;
   if (!stripe) return `${site}/api/mock-paid?order=${order.id}`;
   const session = await stripe.checkout.sessions.create({
@@ -71,7 +130,7 @@ export async function createCardCheckout(env: Env, order: CardOrder): Promise<st
 
 /** A print order made by Gelato (Peter, Nov 25 2026): the lines, shipping, tax and fee on Stripe's page. */
 export async function createPrintCheckout(env: Env, order: import('./printOrders').PrintOrder): Promise<string> {
-  const stripe = stripeClient(env);
+  const stripe = await stripeClient(env);
   const site = env.SITE_URL;
   if (!stripe) return `${site}/api/mock-paid?order=${order.id}`;
   const line = (name: string, amount: number) => ({ quantity: 1, price_data: { currency: 'usd', unit_amount: Math.round(amount * 100), product_data: { name } } });
@@ -93,7 +152,7 @@ export async function createPrintCheckout(env: Env, order: import('./printOrders
 
 /** A mailbox holder renewing online (Peter, Nov 17 2026). The box is extended when the payment comes back (lib/mailboxJobs.ts). */
 export async function createMailboxCheckout(env: Env, r: { code: string; email: string | null; amount: number; box_no: number; term: number; new_paid_through: string }): Promise<string> {
-  const stripe = stripeClient(env);
+  const stripe = await stripeClient(env);
   const site = env.SITE_URL;
   if (!stripe) return `${site}/api/mock-paid?order=${r.code}`;
   const session = await stripe.checkout.sessions.create({
@@ -116,7 +175,7 @@ export const CARD_CONSENT = 'Saving this card turns on automatic renewal: Goin\u
 
 /** The Stripe customer for a holder, created the first time. Null in mock mode. */
 export async function ensureStripeCustomer(env: Env, c: { id: string; name: string; email: string | null; phone: string | null }, existing: string | null): Promise<string | null> {
-  const stripe = stripeClient(env);
+  const stripe = await stripeClient(env);
   if (!stripe) return null;
   if (existing) return existing;
   const sc = await stripe.customers.create({ name: c.name, ...(c.email ? { email: c.email } : {}), ...(c.phone ? { phone: c.phone } : {}), metadata: { goin_postal_customer: c.id } });
@@ -125,7 +184,7 @@ export async function ensureStripeCustomer(env: Env, c: { id: string; name: stri
 
 /** Stripe's page to save a card. ref is "MCARD-<customer id>"; back is where to return ("account" or "counter"). */
 export async function createCardSetup(env: Env, r: { customer_id: string; stripe_customer_id: string | null; added_by: string; back: 'account' | 'counter' }): Promise<string> {
-  const stripe = stripeClient(env);
+  const stripe = await stripeClient(env);
   const site = env.SITE_URL;
   const ret = r.back === 'account' ? `${site}/account?card=1#mailbox` : `${site}/counter/mailboxes?card=1`;
   if (!stripe || !r.stripe_customer_id) return `${site}/api/mock-paid?order=MCARD-${encodeURIComponent(r.customer_id)}&by=${encodeURIComponent(r.added_by)}&back=${r.back}`;
@@ -145,7 +204,7 @@ export async function createCardSetup(env: Env, r: { customer_id: string; stripe
 
 /** The saved card from a finished setup session: its payment method id and what to show. */
 export async function cardFromSetup(env: Env, session: any): Promise<{ payment_method_id: string; brand: string; last4: string; exp: string } | null> {
-  const stripe = stripeClient(env);
+  const stripe = await stripeClient(env);
   if (!stripe || !session.setup_intent) return null;
   const si = await stripe.setupIntents.retrieve(String(session.setup_intent), { expand: ['payment_method'] });
   const pm: any = si.payment_method;
@@ -156,7 +215,7 @@ export async function cardFromSetup(env: Env, session: any): Promise<{ payment_m
 
 /** Charge the saved card now (the holder isn't there). Mock mode always succeeds. */
 export async function chargeSavedCard(env: Env, r: { stripe_customer_id: string | null; payment_method_id: string | null; amount: number; description: string }): Promise<{ ok: true; ref: string } | { ok: false; error: string }> {
-  const stripe = stripeClient(env);
+  const stripe = await stripeClient(env);
   if (!stripe) return { ok: true, ref: `mock_pi_${Date.now()}` };
   if (!r.stripe_customer_id || !r.payment_method_id) return { ok: false, error: 'No card on file' };
   try {
@@ -169,7 +228,7 @@ export async function chargeSavedCard(env: Env, r: { stripe_customer_id: string 
 
 /** A Stripe invoice for a business account's monthly statement, sent by email with a hosted pay link. Null in mock mode. */
 export async function createInvoice(env: Env, inv: { email: string | null; name: string; amount: number; description: string }): Promise<{ id: string; url: string | null } | null> {
-  const stripe = stripeClient(env);
+  const stripe = await stripeClient(env);
   if (!stripe || !inv.email) return null;
   const found = await stripe.customers.list({ email: inv.email, limit: 1 });
   const customer = found.data[0] ?? (await stripe.customers.create({ email: inv.email, name: inv.name }));
@@ -180,11 +239,12 @@ export async function createInvoice(env: Env, inv: { email: string | null; name:
 }
 
 export async function verifyWebhook(env: Env, request: Request): Promise<Stripe.Event> {
-  const stripe = stripeClient(env);
-  if (!stripe || !env.STRIPE_WEBHOOK_SECRET) throw new Error('Stripe is not configured');
+  const stripe = await stripeClient(env);
+  const secret = await webhookSecret(env);
+  if (!stripe || !secret) throw new Error('Stripe is not configured');
   const sig = request.headers.get('stripe-signature') ?? '';
   const raw = await request.text();
-  return stripe.webhooks.constructEventAsync(raw, sig, env.STRIPE_WEBHOOK_SECRET);
+  return stripe.webhooks.constructEventAsync(raw, sig, secret);
 }
 
 // ---- Online faxes (Dec 3 2026): hold, then capture or release ------------------------------------------
@@ -193,7 +253,7 @@ export async function verifyWebhook(env: Env, request: Request): Promise<Stripe.
 // actually sent, never more than the hold) and cancels it when the fax fails, so the customer pays nothing.
 // A card hold lasts about seven days; faxFlow gives up on a fax still pending after five and releases it.
 export async function createFaxCheckout(env: Env, fax: { id: string; email: string; to: string; pages: number; held_usd: number }): Promise<string> {
-  const stripe = stripeClient(env);
+  const stripe = await stripeClient(env);
   const site = env.SITE_URL;
   if (!stripe) return `${site}/api/mock-paid?order=${fax.id}`;
   const session = await stripe.checkout.sessions.create({
@@ -209,20 +269,20 @@ export async function createFaxCheckout(env: Env, fax: { id: string; email: stri
         product_data: { name: `Fax to ${fax.to}, ${fax.pages} page${fax.pages === 1 ? '' : 's'}`, description: `Held on your card, charged only when the fax goes through. ${store.name}, fax ${fax.id}.` },
       },
     }],
-    success_url: `${site}/fax?sent=${fax.id}`,
+    success_url: `${site}/fax?sent=${fax.id}&session_id={CHECKOUT_SESSION_ID}`,
     cancel_url: `${site}/fax?cancelled=${fax.id}`,
   });
   return session.url!;
 }
 /** Charge a held fax. Mock payment ids do nothing. */
 export async function captureHold(env: Env, paymentIntentId: string, amountUsd: number): Promise<void> {
-  const stripe = stripeClient(env);
+  const stripe = await stripeClient(env);
   if (!stripe || paymentIntentId.startsWith('mock_')) return;
   await stripe.paymentIntents.capture(paymentIntentId, { amount_to_capture: Math.round(amountUsd * 100) });
 }
 /** Let a held fax go: the customer is not charged. */
 export async function releaseHold(env: Env, paymentIntentId: string): Promise<void> {
-  const stripe = stripeClient(env);
+  const stripe = await stripeClient(env);
   if (!stripe || paymentIntentId.startsWith('mock_')) return;
   await stripe.paymentIntents.cancel(paymentIntentId);
 }

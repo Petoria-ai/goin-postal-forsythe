@@ -3,7 +3,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 const stripeCalls: string[] = [];
-vi.mock('../src/lib/stripe', () => ({
+vi.mock('../src/lib/stripe', async (importOriginal) => ({
+  ...(await importOriginal<any>()),
   captureHold: vi.fn(async (_env: unknown, pi: string, usd: number) => { stripeCalls.push(`capture ${pi} ${usd.toFixed(2)}`); }),
   releaseHold: vi.fn(async (_env: unknown, pi: string) => { stripeCalls.push(`release ${pi}`); }),
 }));
