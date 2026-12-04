@@ -209,3 +209,26 @@ describe('the Faxage login saved on the website', () => {
     expect((await faxageInfo(env3)).source).toBeNull();
   });
 });
+
+describe('the fax cover page', () => {
+  it('is a one-page PDF with the details, plain text, and a wrapped message', async () => {
+    const { coverPdf, coverText, wrap } = await import('../src/lib/faxCover');
+    const pdf = coverPdf({ to_name: 'Dr. (Smith)', to_number: '(318) 555-1234', from: 'Nguyễn Văn Đức', phone: '318-555-9876', subject: 'Forms', message: 'word '.repeat(400), pages: 3, date: 'December 4, 2026', store: { name: "Goin' Postal Monroe", address: '1800 Forsythe Ave', phone: '318-570-2132' } });
+    expect(await countPdfPages(pdf)).toBe(1);
+    const text = new TextDecoder('latin1').decode(pdf);
+    expect(text).toContain('(Dr. \\(Smith\\)) Tj');            // brackets escaped
+    expect(text).toContain('(Nguyen Van Duc) Tj');               // accents dropped for the built-in font
+    expect(text).toContain('(3 \\(including this cover page\\)) Tj');
+    expect(text).toMatch(/word \.\.\.\) Tj/);                   // a long message is cut to the box
+    expect(coverText('“Hi” — 東京')).toBe('"Hi" - ??');
+    expect(wrap('a '.repeat(200), 12, 100).every((l) => l.length <= 30)).toBe(true);
+  });
+
+  it('goes first, free: the customer pays for their own pages only', async () => {
+    await createFax(env, { id: 'FX-COVER1', customer_id: 'c1', email: 'a@b.c', to_number: '3183221234', to_name: 'Office', file_name: 'a.pdf', pages: 2, held_usd: priceFax(2) });
+    await saveFaxDoc(env, 'FX-COVER1', { file_name: 'a.pdf', data_b64: toBase64(pdf(2)), cover: { from: 'Pat', message: 'Hello' } });
+    await authorizeFax(env, 'FX-COVER1', { session_id: null, payment_intent_id: 'pi_c1' });
+    const f = (await refreshFax(env, 'FX-COVER1'))!;
+    expect(f).toMatchObject({ status: 'sent', pages_sent: 2, charged_usd: priceFax(2) }); // Faxage counted 3 with the cover
+  });
+});

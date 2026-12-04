@@ -8,6 +8,7 @@ import { getCustomer, listFaxes } from '../../shipping/store';
 import { onlineFaxOn } from '../../lib/siteSettings';
 import { FAX_PRICES, formatFaxNumber } from '../../lib/fax';
 import { refreshFax, confirmFaxPayment } from '../../lib/faxFlow';
+import { COVER_LIMITS } from '../../lib/faxCover';
 
 // Online faxing (Peter, Dec 3 2026), on and off at /counter/settings. Sign in (any of the account page's ways,
 // which come back here through ?next=/fax), pick a PDF or photo, type the number, and Proceed with Payment goes to
@@ -29,6 +30,8 @@ const anySending = faxes.some((f) => f.status === 'sending');
 const cancelled = Astro.url.searchParams.get('cancelled');
 const money = (n: number | null) => (n === null ? '' : `$${n.toFixed(2)}`);
 const P = FAX_PRICES;
+const coverStore = JSON.stringify({ name: store.name, address: store.address, phone: store.phone });
+const myPhone = me?.phone && me.phone.replace(/\D/g, '').length === 10 ? formatFaxNumber(me.phone.replace(/\D/g, '')) : (me?.phone ?? '');
 const when = (iso: string) => new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'America/Chicago' });
 ---
 <Base title={`Send a fax online · ${store.name}`} description="Send a fax from your phone or computer. Your card is held, and charged only when the fax goes through." noindex canonical="/business-services/fax">
@@ -61,7 +64,7 @@ const when = (iso: string) => new Date(iso).toLocaleString('en-US', { month: 'sh
     </div>
   ) : (
     <div class="fx-grid">
-      <form id="send" class="card fx-form" autocomplete="off" novalidate>
+      <form id="send" class="card fx-form" autocomplete="off" novalidate data-store={coverStore}>
         <h2 class="fx-h" data-i18n="fax.new">New fax</h2>
         <label><span data-i18n="fax.toname">To (name or office)</span> <input name="to_name" maxlength="60" required /></label>
         <label><span data-i18n="fax.tonumber">Fax number</span> <input name="to_number" type="tel" inputmode="tel" placeholder="(318) 555-1234" required /></label>
@@ -82,10 +85,25 @@ const when = (iso: string) => new Date(iso).toLocaleString('en-US', { month: 'sh
           </span>
         </label>
 
+        <!-- The cover page (Dec 4 2026): free, on unless unticked, sent as the first page (lib/faxCover.ts). -->
+        <div class="fx-cover">
+          <label class="fx-check"><input type="checkbox" id="coverOn" checked /> <span><strong data-i18n="fax.cover">Add a cover page</strong> <span class="fx-free" data-i18n="fax.free">Free</span></span></label>
+          <div id="coverFields" class="fx-cover-fields">
+            <div class="fx-two">
+              <label><span data-i18n="fax.cv.from">From</span> <input id="cvFrom" maxlength={COVER_LIMITS.from} value={me?.name ?? ''} /></label>
+              <label><span data-i18n="fax.cv.phone">Your phone</span> <input id="cvPhone" type="tel" inputmode="tel" maxlength={COVER_LIMITS.phone} value={myPhone} /></label>
+            </div>
+            <label><span data-i18n="fax.cv.subject">Subject (optional)</span> <input id="cvSubject" maxlength={COVER_LIMITS.subject} /></label>
+            <label><span data-i18n="fax.cv.message">Message (optional)</span> <textarea id="cvMessage" rows="4" maxlength={COVER_LIMITS.message}></textarea></label>
+            <button type="button" class="fx-link" id="cvPreview" data-i18n="fax.cv.preview">Preview the cover page</button>
+          </div>
+        </div>
+
         <div class="fx-summary" id="summary" hidden>
           <dl class="fx-sum">
             <div><dt data-i18n="fax.th.pages">Pages</dt><dd id="sPages"></dd></div>
             <div><dt data-i18n="fax.rate">Price per page</dt><dd id="sRate"></dd></div>
+            <div id="sCoverRow"><dt data-i18n="fax.cover.row">Cover page</dt><dd data-i18n="fax.free">Free</dd></div>
             <div class="fx-total"><dt data-i18n="fax.total">Total</dt><dd id="sTotal"></dd></div>
           </dl>
           <p class="fx-fine" id="sBulk"></p>
@@ -129,6 +147,7 @@ const when = (iso: string) => new Date(iso).toLocaleString('en-US', { month: 'sh
     import { t, tf } from '../../i18n';
     import { FAX_PRICES as P, priceFax, faxPageRate } from '../../lib/fax';
     import { countPdfPages } from '../../lib/pdfPages';
+    import { coverPdf, coverDate } from '../../lib/faxCover';
     const form = document.getElementById('send') as HTMLFormElement | null;
     const $ = (id: string) => document.getElementById(id)!;
     const say = (text: string, err = false) => { const m = $('msg'); m.className = err ? 'err' : ''; m.textContent = text; };
@@ -159,7 +178,18 @@ const when = (iso: string) => new Date(iso).toLocaleString('en-US', { month: 'sh
       ($('pay') as HTMLButtonElement).disabled = false;
     }
 
+    const val = (id: string) => ($(id) as HTMLInputElement).value.trim();
+    const coverOn = () => ($('coverOn') as HTMLInputElement).checked;
+    const coverFields = () => ({ from: val('cvFrom'), phone: val('cvPhone'), subject: val('cvSubject'), message: val('cvMessage') });
+
     if (form) {
+      const syncCover = () => { $('coverFields').hidden = !coverOn(); $('sCoverRow').hidden = !coverOn(); };
+      $('coverOn').addEventListener('change', syncCover); syncCover();
+      $('cvPreview').addEventListener('click', () => {
+        const d = new FormData(form), digits = String(d.get('to_number') ?? '').replace(/\D/g, '').replace(/^1(?=\d{10}$)/, '');
+        const pdf = coverPdf({ ...coverFields(), from: val('cvFrom') || '-', to_name: String(d.get('to_name') ?? '').trim() || '-', to_number: digits.length === 10 ? `(${digits.slice(0, 3)}) ${digits.slice(3, 6)}-${digits.slice(6)}` : (String(d.get('to_number') ?? '') || '-'), pages: (picked?.pages ?? 1) + 1, date: coverDate(), store: JSON.parse(form.dataset.store!) });
+        window.open(URL.createObjectURL(new Blob([pdf as BlobPart], { type: 'application/pdf' })), '_blank');
+      });
       const input = $('file') as HTMLInputElement, drop = $('drop');
       input.addEventListener('change', () => pick(input.files?.[0]));
       drop.addEventListener('dragover', (e) => { e.preventDefault(); drop.classList.add('over'); });
@@ -171,12 +201,13 @@ const when = (iso: string) => new Date(iso).toLocaleString('en-US', { month: 'sh
         if (!String(d.get('to_name') ?? '').trim()) return say(t('fax.needname'), true);
         if (String(d.get('to_number') ?? '').replace(/\D/g, '').length < 10) return say(t('fax.neednumber'), true);
         if (!picked) return say(t('fax.pickfirst'), true);
+        if (coverOn() && !val('cvFrom')) return say(t('fax.cv.needfrom'), true);
         const btn = $('pay') as HTMLButtonElement;
         btn.disabled = true; say(t('fax.uploading'));
         const file = picked.file;
         const b64: string = await new Promise((ok, bad) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = () => bad(r.error); r.readAsDataURL(file); });
         try {
-          const res = await fetch('/api/fax', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'send', to_name: d.get('to_name'), to_number: d.get('to_number'), file_name: file.name, file_b64: b64 }) });
+          const res = await fetch('/api/fax', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'send', to_name: d.get('to_name'), to_number: d.get('to_number'), file_name: file.name, file_b64: b64, cover: coverOn() ? coverFields() : null }) });
           const j = await res.json();
           if (!res.ok) throw new Error(j.error);
           location.href = j.next;
@@ -202,6 +233,17 @@ const when = (iso: string) => new Date(iso).toLocaleString('en-US', { month: 'sh
   .fx-drop-empty[hidden], .fx-drop-file[hidden] { display: none; }
   .fx-drop strong { color: var(--navy); font-size: 1.05rem; word-break: break-all; }
   .fx-drop small { color: var(--muted); font-size: .88rem; }
+  .fx-cover { border: 1px solid var(--hair); border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 14px; }
+  .fx-check { display: flex !important; align-items: center; gap: 10px; cursor: pointer; }
+  .fx-check input { width: 22px; height: 22px; min-height: 0; padding: 0; accent-color: var(--navy); flex: none; }
+  .fx-free { display: inline-block; margin-left: 6px; font-size: .78rem; font-weight: 700; color: #067647; background: #ecfdf3; border-radius: 999px; padding: 2px 9px; vertical-align: middle; }
+  .fx-cover-fields { display: flex; flex-direction: column; gap: 14px; }
+  .fx-cover-fields[hidden] { display: none; }
+  .fx-two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 520px) { .fx-two { grid-template-columns: 1fr; } }
+  .fx-cover textarea { min-height: 96px; resize: vertical; }
+  .fx-link { align-self: flex-start; background: none; border: 0; padding: 0; color: var(--navy); font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; }
+  #sCoverRow[hidden] { display: none; }
   .fx-summary { background: #f7f8fb; border: 1px solid var(--hair); border-radius: 12px; padding: 14px 16px; }
   .fx-sum { margin: 0; display: grid; gap: 8px; }
   .fx-sum > div { display: flex; justify-content: space-between; gap: 12px; }

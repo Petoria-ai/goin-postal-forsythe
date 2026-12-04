@@ -114,7 +114,8 @@ export function parseStatusAnswer(text: string): FaxResult {
 }
 
 /** Hand a document to Faxage. Returns the job id. */
-export async function sendFax(env: Env, f: { id: string; to_number: string; to_name: string; file_name: string; data_b64: string; pages: number }): Promise<string> {
+/** files go out in order as one fax (the cover page first when there is one); pages is the whole fax. */
+export async function sendFax(env: Env, f: { id: string; to_number: string; to_name: string; files: { name: string; data_b64: string }[]; pages: number }): Promise<string> {
   if (!(await faxageLive(env))) return `MOCK${f.to_number.endsWith('0000') ? 'FAIL' : ''}-${f.id}-${f.pages}`;
   // Faxage can only call back a public address, so not from the dev server on a PC (the page and the 15-minute poll check instead).
   const key = /^https:\/\//.test(env.SITE_URL ?? '') ? await faxNotifyKey(env) : null;
@@ -125,8 +126,8 @@ export async function sendFax(env: Env, f: { id: string; to_number: string; to_n
     recipname: f.to_name.slice(0, 32),
     tagname: store.name.slice(0, 32),
     tagnumber: store.phone.replace(/\D/g, '').slice(-10),
-    'faxfilenames[]': [f.file_name],
-    'faxfiledata[]': [f.data_b64],
+    'faxfilenames[]': f.files.map((x) => x.name),
+    'faxfiledata[]': f.files.map((x) => x.data_b64),
     ...(notify ? { url_notify: notify } : {}),
   });
   console.log(`[faxage] sendfax ${f.id}: ${text.slice(0, 200)}`);

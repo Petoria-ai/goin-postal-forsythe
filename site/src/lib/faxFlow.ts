@@ -11,7 +11,8 @@
 import { createFax, getFax, listFaxes, moveFax, updateFax, logAudit, type FaxRow } from '../shipping/store';
 import { sendFax, faxStatus, type FaxResult } from './faxage';
 import { captureHold, releaseHold, checkoutHold } from './stripe';
-import { chargeFor, formatFaxNumber } from './fax';
+import { chargeFor, formatFaxNumber, toBase64 } from './fax';
+import { coverPdf, coverDate } from './faxCover';
 import { sendEmail } from '../shipping/notify';
 import { store } from '../data/store';
 
@@ -22,10 +23,14 @@ const memory = new Map<string, string>();
 const kv = (env: Env) => env.ORDERS ?? ({ get: async (k: string) => memory.get(k) ?? null, put: async (k: string, v: string) => { memory.set(k, v); }, delete: async (k: string) => { memory.delete(k); } } as unknown as KVNamespace);
 const docKey = (id: string) => `faxdoc:${id}`;
 
-export async function saveFaxDoc(env: Env, id: string, doc: { file_name: string; data_b64: string }) {
+/** The cover page the customer filled in (lib/faxCover.ts makes the page when the fax is sent). */
+export type FaxCoverFields = { from: string; phone?: string; subject?: string; message?: string };
+export type FaxDoc = { file_name: string; data_b64: string; cover?: FaxCoverFields | null };
+
+export async function saveFaxDoc(env: Env, id: string, doc: FaxDoc) {
   await kv(env).put(docKey(id), JSON.stringify(doc), { expirationTtl: DOC_TTL });
 }
-async function loadFaxDoc(env: Env, id: string): Promise<{ file_name: string; data_b64: string } | null> {
+async function loadFaxDoc(env: Env, id: string): Promise<FaxDoc | null> {
   const raw = await kv(env).get(docKey(id));
   return raw ? JSON.parse(raw) : null;
 }
@@ -55,7 +60,13 @@ async function dispatch(env: Env, fax: FaxRow): Promise<void> {
   const doc = await loadFaxDoc(env, fax.id);
   if (!doc) { await settle(env, fax, { state: 'failure', detail: 'The document was not found. Please upload it again.' }); return; }
   try {
-    const job = await sendFax(env, { id: fax.id, to_number: fax.to_number, to_name: fax.to_name, file_name: doc.file_name, data_b64: doc.data_b64, pages: fax.pages });
+    // The cover page, when asked for, goes first and is free (settle takes it off the pages Faxage reports).
+    const files = [{ name: doc.file_name, data_b64: doc.data_b64 }];
+    if (doc.cover) {
+      const pdf = coverPdf({ ...doc.cover, to_name: fax.to_name, to_number: formatFaxNumber(fax.to_number), pages: fax.pages + 1, date: coverDate(), store: { name: store.name, address: store.address, phone: store.phone } });
+      files.unshift({ name: 'cover.pdf', data_b64: toBase64(pdf) });
+    }
+    const job = await sendFax(env, { id: fax.id, to_number: fax.to_number, to_name: fax.to_name, files, pages: fax.pages + (doc.cover ? 1 : 0) });
     await updateFax(env, fax.id, { faxage_job_id: job });
   } catch (e: any) {
     console.error('faxage send', fax.id, e?.message);
@@ -88,8 +99,12 @@ async function settle(env: Env, fax: FaxRow, r: Exclude<FaxResult, { state: 'pen
   const at = new Date().toISOString();
   const to = formatFaxNumber(fax.to_number);
   if (r.state === 'success') {
-    const charge = chargeFor(fax, r.pages);
-    if (!(await moveFax(env, fax.id, 'sending', 'sent', { pages_sent: r.pages, charged_usd: charge, result: r.detail, finished_at: at }))) return;
+    // Faxage counts the free cover page; the customer pays for their document's pages only.
+    const cover = (await loadFaxDoc(env, fax.id))?.cover ? 1 : 0;
+    const pages = r.pages ? Math.max(1, r.pages - cover) : null;
+    r = { ...r, pages };
+    const charge = chargeFor(fax, pages);
+    if (!(await moveFax(env, fax.id, 'sending', 'sent', { pages_sent: pages, charged_usd: charge, result: r.detail, finished_at: at }))) return;
     try { if (fax.payment_intent_id) await captureHold(env, fax.payment_intent_id, charge); }
     catch (e: any) { await updateFax(env, fax.id, { payment_error: `Capture failed: ${e?.message ?? e}` }); }
     await dropFaxDoc(env, fax.id);

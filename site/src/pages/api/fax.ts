@@ -8,11 +8,12 @@ import { getCustomer, getFax, listFaxes, logAudit, type FaxRow, type FaxStatus }
 import { onlineFaxOn } from '../../lib/siteSettings';
 import { FAX_PRICES, newFaxId, normalizeFaxNumber, formatFaxNumber, priceFax, sniffFaxFile, faxPages, fromBase64, toBase64 } from '../../lib/fax';
 import { createFax, saveFaxDoc, refreshFax, retryPayment, cancelFax } from '../../lib/faxFlow';
+import { COVER_LIMITS } from '../../lib/faxCover';
 import { createFaxCheckout } from '../../lib/stripe';
 
 // Online faxing (Peter, Dec 3 2026), switched on and off at /counter/settings.
 // GET answers { open } for the static Fax service page, which shows its "Send a fax online" button only while open.
-// Customers (session cookie from /account): send { to_name, to_number, file_name, file_b64 } (pages are counted from the file) makes the fax
+// Customers (session cookie from /account): send { to_name, to_number, file_name, file_b64, cover?: { from, phone, subject, message } } (pages are counted from the file; the cover page is free) makes the fax
 // and answers the Stripe Checkout link that holds the card; list; refresh { id }.
 // Staff (PIN): staff_list { status? }, staff_refresh { id }, retry_payment { id }, cancel { id, why }.
 const view = (f: FaxRow) => ({
@@ -71,7 +72,12 @@ export const POST: APIRoute = async ({ request }) => {
       const file_name = `${base}.${kind}`;
       const held_usd = priceFax(pages);
       const id = newFaxId();
-      await saveFaxDoc(env, id, { file_name, data_b64: toBase64(bytes) });
+      // The cover page (Dec 4 2026), free and optional: who it's from (the account's name unless typed), a phone,
+      // a subject and a message; faxFlow makes the page when the fax is sent.
+      const c = b.cover && typeof b.cover === 'object' ? b.cover : null;
+      const clip = (v: unknown, n: number) => String(v ?? '').replace(/[\u0000-\u0009\u000b-\u001f]/g, ' ').trim().slice(0, n);
+      const cover = c ? { from: clip(c.from, COVER_LIMITS.from) || me.name || me.email || 'Customer', phone: clip(c.phone, COVER_LIMITS.phone), subject: clip(c.subject, COVER_LIMITS.subject), message: clip(c.message, COVER_LIMITS.message) } : null;
+      await saveFaxDoc(env, id, { file_name, data_b64: toBase64(bytes), cover });
       await createFax(env, { id, customer_id: me.id, email: me.email, to_number, to_name, file_name, pages, held_usd });
       const next = await createFaxCheckout(env, { id, email: me.email, to: formatFaxNumber(to_number), pages, held_usd });
       return json({ id, pages, held_usd, next });
