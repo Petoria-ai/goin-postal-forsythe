@@ -9,7 +9,6 @@ import { store, telHref } from '../data/store';
 import mailboxes from '../data/mailboxes.json';
 import { PRINT_CATALOG, ALL_PRINTING } from '../data/printCatalog';
 import PrintArt from '../components/PrintArt.astro';
-import OpenStatus from '../components/seo/OpenStatus.astro';
 import VisitUs from '../components/seo/VisitUs.astro';
 // The owners' switch (/counter/settings, Peter Nov 14 2026): Off means the page talks about shipping in the store, not
 // online. Reading the switch means the home page is built on each visit instead of once at deploy.
@@ -29,7 +28,6 @@ const money = (n: number) => `$${n.toFixed(2).replace(/\.00$/, '')}`;
   <!-- 1. Opening: one message, tracking, three doors, Cash -->
   <section class="h2-hero" aria-labelledby="h2-title">
     <div class="h2-hero-text">
-      <OpenStatus />
       <h1 id="h2-title" data-i18n="home.v2.h1" data-print-alt="Shipping and mailboxes in Monroe." data-print-alt-key="home.v2.h1.np">Shipping, mailboxes and printing in Monroe.</h1>
       {online
         ? <p class="h2-lead" data-i18n="home.ps.lead">Enter the address and the box, see USPS, UPS, FedEx and DHL side by side, pay by card, then print at home or show us the QR code at the counter.</p>

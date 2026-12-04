@@ -14,6 +14,7 @@ import Analytics from '../components/seo/Analytics.astro';
 import ConsentBanner from '../components/seo/ConsentBanner.astro';
 import Breadcrumbs from '../components/seo/Breadcrumbs.astro';
 import SiteFooter from '../components/seo/SiteFooter.astro';
+import OpenStatus from '../components/seo/OpenStatus.astro';
 
 // SEO for every page comes from one place. A page that is in the route registry (src/lib/routes.ts:
 // every public page, service, guide and product) gets its title, description, canonical, robots and
@@ -136,7 +137,8 @@ import PrintArt from '../components/PrintArt.astro';
       <div class="wrap">
         <div class="top-row">
           <!-- The franchise's own logo file, used as supplied: never redrawn or recolored. -->
-          <a class="brand" href="/"><img src="/brand/goin-postal-logo.png" alt="Goin' Postal" width="170" height="35" /><span class="brand-store">{brandRest}</span></a>
+          <!-- Beside it the address (to Contact & Hours) and, under it, open or closed right now, on every page (Peter, Dec 4 2026). -->
+          <div class="brand"><a class="brand-logo" href="/"><img src="/brand/goin-postal-logo.png" alt="Goin' Postal" width="170" height="35" /></a><span class="brand-store"><a href="/contact">{brandRest}</a><OpenStatus compact /></span></div>
           <!-- The carriers the store ships with (Peter, Nov 15 2026), in the space between the logo and Log in. Wide screens only. -->
           <div class="hdr-carriers"><span class="muted" data-i18n="carr.weship">Authorized for</span><CarrierBadges /></div>
           <!-- Log in, top right of every page (Peter, Nov 14 2026). Signed in, it greets the customer and opens their account. -->

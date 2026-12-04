@@ -6,9 +6,15 @@
 import { store } from '../../data/store';
 // Yearly holidays travel as rules and are expanded in the browser with today's date, so a page built
 // long ago still knows next year's Thanksgiving.
+// compact: the small pill under the address in the header on every page (Peter, Dec 4 2026: "have that status at the
+// top of the page right next to the address ... so it allows customers to see it on every page").
+interface Props { compact?: boolean }
+const { compact = false } = Astro.props;
 const data = { weekly: store.weeklyHours, special: store.specialHours, holidays: store.holidayClosures, tz: store.timezone };
 ---
-<p class="open-status" data-open-status aria-live="polite"><span class="dot" aria-hidden="true"></span><span class="txt">Open 7 days a week</span></p>
+{compact
+  ? <span class="open-status compact" data-open-status><span class="dot" aria-hidden="true"></span><span class="txt">Open 7 days a week</span></span>
+  : <p class="open-status" data-open-status aria-live="polite"><span class="dot" aria-hidden="true"></span><span class="txt">Open 7 days a week</span></p>}
 <script is:inline type="application/json" data-hours-json set:html={JSON.stringify(data)}></script>
 <script>
   import { statusAt, expandHolidays, type SpecialHours } from '../../lib/hours';

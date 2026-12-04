@@ -1403,6 +1403,15 @@ table.hours td { padding: 2px 0; }
 @keyframes os-pulse { 0% { box-shadow: 0 0 0 0 rgba(23, 178, 106, .5); } 70% { box-shadow: 0 0 0 .45em rgba(23, 178, 106, 0); } 100% { box-shadow: 0 0 0 0 rgba(23, 178, 106, 0); } }
 @media (prefers-reduced-motion: reduce) { .open-status.is-open .dot { animation: none; } }
 @media (max-width: 480px) { .open-status { font-size: .8rem; } }
+/* In the header, under the address (Dec 4 2026): small, on every page. */
+.brand-logo { display: block; line-height: 0; }
+.brand-store { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; }
+.brand-store { max-width: none; }
+.brand-store > a { color: inherit; text-decoration: none; max-width: 15rem; }
+@media (max-width: 700px) { .brand-store > a { max-width: 14rem; } }
+.brand-store a:hover { text-decoration: underline; }
+.open-status.compact { font-size: .74rem; margin: 0; padding: .18em .7em .18em .55em; letter-spacing: 0; }
+@media (max-width: 700px) { .open-status.compact { font-size: .66rem; padding: .12em .6em .12em .5em; } }
 .link-grid { list-style: none; padding: 0; margin: 16px 0; display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
 .link-grid a { display: block; height: 100%; background: var(--paper); border: 1px solid var(--hair); border-radius: 10px; padding: 14px 16px; text-decoration: none; color: var(--ink); }
 .link-grid a:hover, .link-grid a:focus-visible { border-color: var(--blue); }
