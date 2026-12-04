@@ -51,17 +51,17 @@ describe('open-now status', () => {
   const tz = 'America/Chicago';
   // 2026-11-30 is a Monday. Chicago is UTC-6 in winter.
   it('weekday evenings are open until 6:30 PM', () => {
-    expect(statusAt(new Date('2026-11-30T23:59:00Z'), w, [], tz)).toMatchObject({ open: true, text: 'Open now until 6:30 PM' }); // 5:59 pm
-    expect(statusAt(new Date('2026-12-01T00:31:00Z'), w, [], tz)).toMatchObject({ open: false, text: 'Closed · opens tomorrow at 9:00 AM' }); // 6:31 pm
+    expect(statusAt(new Date('2026-11-30T23:59:00Z'), w, [], tz)).toMatchObject({ open: true, text: 'Open Now until 6:30 PM' }); // 5:59 pm
+    expect(statusAt(new Date('2026-12-01T00:31:00Z'), w, [], tz)).toMatchObject({ open: false, text: 'Closed · Opens Tomorrow at 9:00 AM' }); // 6:31 pm
   });
   it('Sunday opens at 10', () => {
-    expect(statusAt(new Date('2026-11-29T15:30:00Z'), w, [], tz)).toMatchObject({ open: false, text: 'Closed · opens today at 10:00 AM' }); // Sun 9:30 am
+    expect(statusAt(new Date('2026-11-29T15:30:00Z'), w, [], tz)).toMatchObject({ open: false, text: 'Closed · Opens Today at 10:00 AM' }); // Sun 9:30 am
     expect(statusAt(new Date('2026-11-29T16:00:00Z'), w, [], tz).open).toBe(true);
-    expect(statusAt(new Date('2026-11-29T21:01:00Z'), w, [], tz).text).toBe('Closed · opens tomorrow at 9:00 AM'); // Sun 3:01 pm
+    expect(statusAt(new Date('2026-11-29T21:01:00Z'), w, [], tz).text).toBe('Closed · Opens Tomorrow at 9:00 AM'); // Sun 3:01 pm
   });
   it('special hours and closures win over the weekly table', () => {
     const special = [{ date: '2026-12-25', closed: true, label: 'Christmas Day' }, { date: '2026-12-24', opens: '09:00', closes: '12:00', label: 'Christmas Eve' }];
-    expect(statusAt(new Date('2026-12-25T18:00:00Z'), w, special, tz)).toMatchObject({ open: false, text: 'Closed for Christmas Day · opens tomorrow at 9:00 AM' });
+    expect(statusAt(new Date('2026-12-25T18:00:00Z'), w, special, tz)).toMatchObject({ open: false, text: 'Closed for Christmas Day · Opens Tomorrow at 9:00 AM' });
     expect(statusAt(new Date('2026-12-24T19:00:00Z'), w, special, tz)).toMatchObject({ open: false }); // 1 pm, closed early
     expect(specialOpeningHoursSpecification(special, '2026-12-01')[0]).toMatchObject({ validFrom: '2026-12-25', opens: '00:00', closes: '00:00' });
     expect(checkHours(w, [{ date: '2026-13-40', closed: true }])).toHaveLength(1);
@@ -73,7 +73,7 @@ describe('open-now status', () => {
     expect(thanksgiving(2029)).toBe('2029-11-22');
     expect(expandHolidays(defaults.holidayClosures, 2027, 2).map((x) => x.date)).toEqual(['2027-11-25', '2027-12-25', '2028-11-23', '2028-12-25']);
     expect(holidayText(defaults.holidayClosures)).toBe('Closed Thanksgiving Day and Christmas Day.');
-    expect(statusAt(new Date('2027-11-25T18:00:00Z'), defaults.weeklyHours, expandHolidays(defaults.holidayClosures, 2027), 'America/Chicago').text).toBe('Closed for Thanksgiving Day · opens tomorrow at 9:00 AM');
+    expect(statusAt(new Date('2027-11-25T18:00:00Z'), defaults.weeklyHours, expandHolidays(defaults.holidayClosures, 2027), 'America/Chicago').text).toBe('Closed for Thanksgiving Day · Opens Tomorrow at 9:00 AM');
   });
   it('zoned() reads the store clock', () => {
     expect(zoned(new Date('2026-11-30T05:30:00Z'), tz)).toMatchObject({ ymd: '2026-11-29', day: 'Sunday', minute: 23 * 60 + 30 });

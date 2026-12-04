@@ -90,12 +90,12 @@ export function hoursOn(ymd: string, weekly: DayHours[], special: SpecialHours[]
 }
 
 export interface OpenStatus { open: boolean; text: string; closesAt?: string; opensAt?: string; opensDay?: string; special?: string }
-/** "Open now until 6:30 PM" or "Closed, opens Sunday at 10:00 AM", for any moment. */
+/** "Open Now until 6:30 PM" or "Closed · Opens Sunday at 10:00 AM" (title case, Peter Dec 4 2026), for any moment. */
 export function statusAt(date: Date, weekly: DayHours[], special: SpecialHours[], timeZone: string): OpenStatus {
   const z = zoned(date, timeZone);
   const today = hoursOn(z.ymd, weekly, special);
   if ('opens' in today && z.minute >= minutes(today.opens) && z.minute < minutes(today.closes)) {
-    return { open: true, closesAt: today.closes, special: today.label, text: `Open now until ${fmt12(today.closes)}${today.label ? ` (${today.label})` : ''}` };
+    return { open: true, closesAt: today.closes, special: today.label, text: `Open Now until ${fmt12(today.closes)}${today.label ? ` (${today.label})` : ''}` };
   }
   // Closed: find the next opening, today later or one of the next 14 days.
   for (let i = 0; i < 15; i++) {
@@ -105,7 +105,7 @@ export function statusAt(date: Date, weekly: DayHours[], special: SpecialHours[]
     if (i === 0 && z.minute >= minutes(h.opens)) continue;
     const when = i === 0 ? 'today' : i === 1 ? 'tomorrow' : weekdayOf(ymd);
     const todaySpecial = special.find((s) => s.date === z.ymd);
-    return { open: false, opensAt: h.opens, opensDay: when, special: todaySpecial?.label, text: `Closed${todaySpecial?.label ? ` for ${todaySpecial.label}` : ''} · opens ${when} at ${fmt12(h.opens)}` };
+    return { open: false, opensAt: h.opens, opensDay: when, special: todaySpecial?.label, text: `Closed${todaySpecial?.label ? ` for ${todaySpecial.label}` : ''} · Opens ${when[0].toUpperCase() + when.slice(1)} at ${fmt12(h.opens)}` };
   }
   return { open: false, text: 'Closed' };
 }
