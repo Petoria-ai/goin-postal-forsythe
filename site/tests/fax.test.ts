@@ -21,6 +21,19 @@ import { getFax, moveFax } from '../src/shipping/store';
 
 const env = {} as any;
 const enc = (s: string) => new TextEncoder().encode(s);
+import { deflateSync } from 'node:zlib';
+// A newer-style PDF: the catalog, the page tree and every page packed in one compressed object stream.
+function packedPdf(pages: number): Uint8Array {
+  const objs = [`<< /Type /Catalog /Pages 2 0 R >>`, `<< /Type /Pages /Kids [${Array.from({ length: pages }, (_, i) => `${i + 3} 0 R`).join(' ')}] /Count ${pages} >>`, ...Array.from({ length: pages }, () => `<< /Type /Page /Parent 2 0 R >>`)];
+  let body = '', head = '';
+  objs.forEach((o, i) => { head += `${i + 1} ${body.length} `; body += o + '\n'; });
+  const inner = Buffer.from(head + body, 'latin1');
+  const z = deflateSync(inner);
+  const first = head.length;
+  const pre = Buffer.from(`%PDF-1.7\n%\xe2\xe3\xcf\xd3\n${objs.length + 1} 0 obj << /Type /ObjStm /N ${objs.length} /First ${first} /Filter /FlateDecode /Length ${z.length} >>\nstream\n`, 'latin1');
+  const post = Buffer.from(`\nendstream\nendobj\n${objs.length + 2} 0 obj << /Type /XRef /Root 1 0 R >>\nstream\nxx\nendstream\nendobj\nstartxref\n0\n%%EOF`, 'latin1');
+  return new Uint8Array(Buffer.concat([pre, z, post]));
+}
 const pdf = (pages: number) => enc(`%PDF-1.4\n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n2 0 obj << /Type /Pages /Kids [] /Count ${pages} >> endobj\n` + Array.from({ length: pages }, (_, i) => `${i + 3} 0 obj << /Type /Page /Parent 2 0 R >> endobj\n`).join('') + '%%EOF');
 
 describe('fax numbers, prices and files', () => {
@@ -36,28 +49,37 @@ describe('fax numbers, prices and files', () => {
     expect(formatFaxNumber('3183221234')).toBe('(318) 322-1234');
   });
   it('prices by the page and never captures more than the hold', () => {
-    expect(priceFax(1)).toBe(FAX_PRICES.first_page_usd);
-    expect(priceFax(3)).toBe(Math.round((FAX_PRICES.first_page_usd + 2 * FAX_PRICES.each_more_page_usd) * 100) / 100);
+    // $2.00 a page; 5 pages or more, $1.50 a page (Peter, Dec 4 2026).
+    expect(FAX_PRICES).toMatchObject({ per_page_usd: 2, bulk_from_pages: 5, bulk_per_page_usd: 1.5 });
+    expect(priceFax(1)).toBe(2);
+    expect(priceFax(3)).toBe(6);
+    expect(priceFax(4)).toBe(8);
+    expect(priceFax(5)).toBe(7.5);
+    expect(priceFax(10)).toBe(15);
     const fax = { pages: 3, held_usd: priceFax(3) };
     expect(chargeFor(fax, 2)).toBe(priceFax(2));     // fewer pages went: charge fewer
     expect(chargeFor(fax, 9)).toBe(fax.held_usd);   // more than held: the hold is the ceiling
     expect(chargeFor(fax, null)).toBe(fax.held_usd); // Faxage gave no count: the priced pages
   });
-  it('tells files by their bytes and counts PDF pages', () => {
+  it('tells files by their bytes and counts PDF pages', async () => {
     expect(sniffFaxFile(pdf(1))).toBe('pdf');
     expect(sniffFaxFile(new Uint8Array([0xff, 0xd8, 0xff, 0xe0]))).toBe('jpg');
     expect(sniffFaxFile(new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]))).toBe('png');
     expect(sniffFaxFile(enc('MZ not a document'))).toBeNull();
-    expect(countPdfPages(pdf(3))).toBe(3);
-    expect(countPdfPages(enc('%PDF-1.7 << /Type /Pages /Count 7 >> (pages in object streams)'))).toBe(7);
-    expect(countPdfPages(enc('%PDF-1.7 compressed'))).toBeNull();
+    expect(await countPdfPages(pdf(3))).toBe(3);
+    expect(await countPdfPages(packedPdf(1))).toBe(1);
+    expect(await countPdfPages(packedPdf(12))).toBe(12);   // pages inside a compressed object stream
+    // An edited PDF keeps its old page tree; the newest copy of the object wins (5 pages, then 2 after deleting 3).
+    expect(await countPdfPages(enc(new TextDecoder().decode(pdf(5)).replace('%%EOF', '') + '2 0 obj << /Type /Pages /Kids [] /Count 2 >> endobj\n%%EOF'))).toBe(2);
+    expect(await countPdfPages(enc('%PDF-1.7 compressed'))).toBeNull();
+    expect(await countPdfPages(enc('not a pdf'))).toBeNull();
   });
-  it('uses the counted pages, falls back to what the customer typed, and caps the length', () => {
-    expect(faxPages('pdf', pdf(4), 1)).toEqual({ pages: 4, counted: true });
-    expect(faxPages('jpg', new Uint8Array([0xff, 0xd8, 0xff]), undefined)).toEqual({ pages: 1, counted: true });
-    expect(faxPages('pdf', enc('%PDF-1.7 compressed'), '5')).toEqual({ pages: 5, counted: false });
-    expect(() => faxPages('pdf', enc('%PDF-1.7 compressed'), '')).toThrow(/How many pages/);
-    expect(() => faxPages('pdf', pdf(FAX_PRICES.max_pages + 1), undefined)).toThrow(/up to/);
+  it('always counts the pages itself, and caps the length', async () => {
+    expect(await faxPages('pdf', pdf(4))).toBe(4);
+    expect(await faxPages('pdf', packedPdf(3))).toBe(3);
+    expect(await faxPages('jpg', new Uint8Array([0xff, 0xd8, 0xff]))).toBe(1);
+    await expect(faxPages('pdf', enc('%PDF-1.7 compressed'))).rejects.toThrow(/could not count/);
+    await expect(faxPages('pdf', pdf(FAX_PRICES.max_pages + 1))).rejects.toThrow(/up to/);
   });
   it('round-trips base64, with or without a data: prefix', () => {
     const b = pdf(2);

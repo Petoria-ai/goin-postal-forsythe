@@ -1,7 +1,8 @@
 {
-  "_note": "Online fax prices (Dec 3 2026). The owners edit these. TODO: confirm against the counter's fax prices and Faxage's per-page cost. Faxes are not charged sales tax here; confirm with the accountant.",
-  "first_page_usd": 2.0,
-  "each_more_page_usd": 1.0,
+  "_note": "Online fax prices (Peter, Dec 4 2026: \"its 2 bucks a page until they got 5 or more, its $1.5\"). Every page is per_page_usd; a fax of bulk_from_pages or more is bulk_per_page_usd for every page. The owners edit these. Faxes are not charged sales tax here; confirm with the accountant.",
+  "per_page_usd": 2.0,
+  "bulk_from_pages": 5,
+  "bulk_per_page_usd": 1.5,
   "max_pages": 40,
   "max_mb": 10
 }

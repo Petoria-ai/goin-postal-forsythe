@@ -12,7 +12,7 @@ import { createFaxCheckout } from '../../lib/stripe';
 
 // Online faxing (Peter, Dec 3 2026), switched on and off at /counter/settings.
 // GET answers { open } for the static Fax service page, which shows its "Send a fax online" button only while open.
-// Customers (session cookie from /account): send { to_name, to_number, file_name, file_b64, pages? } makes the fax
+// Customers (session cookie from /account): send { to_name, to_number, file_name, file_b64 } (pages are counted from the file) makes the fax
 // and answers the Stripe Checkout link that holds the card; list; refresh { id }.
 // Staff (PIN): staff_list { status? }, staff_refresh { id }, retry_payment { id }, cancel { id, why }.
 const view = (f: FaxRow) => ({
@@ -66,7 +66,7 @@ export const POST: APIRoute = async ({ request }) => {
       if (bytes.length > FAX_PRICES.max_mb * 1024 * 1024) return json({ error: `The file is over ${FAX_PRICES.max_mb} MB` }, 400);
       const kind = sniffFaxFile(bytes);
       if (!kind) return json({ error: 'Send a PDF, JPG or PNG' }, 400);
-      const { pages } = faxPages(kind, bytes, b.pages);
+      const pages = await faxPages(kind, bytes);
       const base = String(b.file_name ?? '').replace(/[^\w .()-]/g, '').trim().slice(0, 60).replace(/\.[^.]*$/, '') || 'document';
       const file_name = `${base}.${kind}`;
       const held_usd = priceFax(pages);

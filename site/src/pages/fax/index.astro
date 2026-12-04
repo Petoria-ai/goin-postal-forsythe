@@ -6,14 +6,16 @@ import { env } from '../../lib/env';
 import { readSession } from '../../lib/session';
 import { getCustomer, listFaxes } from '../../shipping/store';
 import { onlineFaxOn } from '../../lib/siteSettings';
-import { FAX_PRICES, formatFaxNumber, priceFax } from '../../lib/fax';
+import { FAX_PRICES, formatFaxNumber } from '../../lib/fax';
 import { refreshFax, confirmFaxPayment } from '../../lib/faxFlow';
 
 // Online faxing (Peter, Dec 3 2026), on and off at /counter/settings. Sign in (any of the account page's ways,
-// which come back here through ?next=/fax), upload a PDF or photo, type the number, and the card is held for
-// the price. Faxage sends it; the hold is charged only when the fax goes through and released when it does not.
-// The list shows every fax on the account; faxes still sending are checked with Faxage as the page loads, and
-// the page reloads itself while any are still going. The SEO page for faxing is /business-services/fax.
+// which come back here through ?next=/fax), pick a PDF or photo, type the number, and Proceed with Payment goes to
+// Stripe Checkout, where the card is held for the price. Faxage sends it; the hold is charged only when the fax
+// goes through and released when it does not. The pages are counted from the file, in the browser as soon as
+// it is picked (lib/pdfPages.ts) and again on the server, never typed (Peter, Dec 4 2026). The list shows every
+// fax on the account; faxes still sending are checked with Faxage as the page loads, and the page reloads
+// itself while any are still going. The SEO page for faxing is /business-services/fax.
 const on = await onlineFaxOn(env);
 const id = await readSession(env, Astro.request.headers.get('cookie'));
 const me = id ? await getCustomer(env, id) : null;
@@ -26,58 +28,97 @@ for (const f of faxes) if (f.status === 'sending') Object.assign(f, await refres
 const anySending = faxes.some((f) => f.status === 'sending');
 const cancelled = Astro.url.searchParams.get('cancelled');
 const money = (n: number | null) => (n === null ? '' : `$${n.toFixed(2)}`);
-const examples = [1, 3, 10].map((n) => ({ n, usd: priceFax(n) }));
+const P = FAX_PRICES;
+const when = (iso: string) => new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'America/Chicago' });
 ---
 <Base title={`Send a fax online · ${store.name}`} description="Send a fax from your phone or computer. Your card is held, and charged only when the fax goes through." noindex canonical="/business-services/fax">
   <section class="hero">
     <h1 data-i18n="fax.h1">Send a fax</h1>
     <p class="lead" data-i18n="fax.lead">Upload a PDF or a photo, type the fax number, and we send it. Your card is held for the price and only charged once the fax goes through. If it does not go through, you pay nothing.</p>
-    {sent && <p class="card" data-i18n="fax.sentnote">Your card is held and the fax is on its way. This page updates when it goes through.</p>}
-    {cancelled && <p class="card" data-i18n="fax.cancelnote">Payment was cancelled, so the fax was not sent.</p>}
+    {sent && <p class="fx-note ok" data-i18n="fax.sentnote">Your card is held and the fax is on its way. This page updates when it goes through.</p>}
+    {cancelled && <p class="fx-note" data-i18n="fax.cancelnote">Payment was cancelled, so the fax was not sent.</p>}
   </section>
 
   {!on ? (
     <div class="card">
       <p data-i18n="fax.off">Online faxing is coming soon. You can send a fax at the counter today.</p>
-      <p><a class="btn" href="/business-services/fax" data-i18n="fax.instore">Faxing at the store</a></p>
+      <p style="margin-top:12px"><a class="btn" href="/business-services/fax" data-i18n="fax.instore">Faxing at the store</a></p>
     </div>
   ) : !me ? (
-    <div class="grid">
+    <div class="fx-grid">
       <div class="card">
-        <p data-i18n="fax.signin">Sign in to send a fax and see the faxes you sent.</p>
-        <p><a class="btn" href="/account?next=/fax" data-i18n="fax.signinbtn">Sign in or create an account</a></p>
+        <h3 data-i18n="fax.signin">Sign in to send a fax and see the faxes you sent.</h3>
+        <p style="margin-top:14px"><a class="btn" href="/account?next=/fax" data-i18n="fax.signinbtn">Sign in or create an account</a></p>
       </div>
       <div class="card">
         <h3 data-i18n="fax.prices">Prices</h3>
-        <ul>{examples.map((e) => <li>{e.n} <span data-i18n={e.n === 1 ? 'fax.page' : 'fax.pages'}>{e.n === 1 ? 'page' : 'pages'}</span>: ${e.usd.toFixed(2)}</li>)}</ul>
-        <p class="muted" data-i18n="fax.limits">US and Canada numbers. PDF, JPG or PNG, up to 40 pages.</p>
+        <dl class="fx-sum">
+          <div><dt><span>1–{P.bulk_from_pages - 1}</span> <span data-i18n="fax.pages">pages</span></dt><dd>${P.per_page_usd.toFixed(2)} <span data-i18n="fax.apage">a page</span></dd></div>
+          <div><dt><span>{P.bulk_from_pages}+</span> <span data-i18n="fax.pages">pages</span></dt><dd>${P.bulk_per_page_usd.toFixed(2)} <span data-i18n="fax.apage">a page</span></dd></div>
+        </dl>
+        <p class="fx-fine" data-i18n="fax.limits">US and Canada numbers. PDF, JPG or PNG, up to 40 pages.</p>
       </div>
     </div>
   ) : (
-    <div class="grid">
-      <form id="send" class="card" autocomplete="off">
-        <h3 data-i18n="fax.new">New fax</h3>
+    <div class="fx-grid">
+      <form id="send" class="card fx-form" autocomplete="off" novalidate>
+        <h2 class="fx-h" data-i18n="fax.new">New fax</h2>
         <label><span data-i18n="fax.toname">To (name or office)</span> <input name="to_name" maxlength="60" required /></label>
         <label><span data-i18n="fax.tonumber">Fax number</span> <input name="to_number" type="tel" inputmode="tel" placeholder="(318) 555-1234" required /></label>
-        <label><span data-i18n="fax.file">Document (PDF, JPG or PNG)</span> <input name="file" type="file" accept="application/pdf,image/jpeg,image/png" required /></label>
-        <label><span data-i18n="fax.pagecount">Pages (only if we ask)</span> <input name="pages" type="number" min="1" max={FAX_PRICES.max_pages} /></label>
-        <p class="muted"><span data-i18n="fax.price">Price:</span> ${FAX_PRICES.first_page_usd.toFixed(2)} <span data-i18n="fax.first">first page</span>, ${FAX_PRICES.each_more_page_usd.toFixed(2)} <span data-i18n="fax.each">each page after</span>. <span data-i18n="fax.hold">Held on your card, charged only when the fax goes through.</span></p>
-        <p><button class="btn" type="submit" data-i18n="fax.go">Hold my card and send</button></p>
+
+        <span class="fx-label" data-i18n="fax.file">Document (PDF, JPG or PNG)</span>
+        <label class="fx-drop" id="drop">
+          <input id="file" name="file" type="file" accept="application/pdf,image/jpeg,image/png" />
+          <svg viewBox="0 0 24 24" width="34" height="34" aria-hidden="true"><path fill="currentColor" d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6Zm0 2.5L17.5 8H14V4.5ZM12 11l4 4h-3v4h-2v-4H8l4-4Z"/></svg>
+          <span class="fx-drop-empty">
+            <strong data-i18n="fax.choose">Choose a PDF or photo</strong>
+            <span data-i18n="fax.drag">or drag it here</span>
+            <small>PDF, JPG, PNG · {P.max_mb} MB · {P.max_pages} <span data-i18n="fax.pages">pages</span></small>
+          </span>
+          <span class="fx-drop-file" hidden>
+            <strong id="fname"></strong>
+            <span id="fpages"></span>
+            <small data-i18n="fax.change">Choose a different file</small>
+          </span>
+        </label>
+
+        <div class="fx-summary" id="summary" hidden>
+          <dl class="fx-sum">
+            <div><dt data-i18n="fax.th.pages">Pages</dt><dd id="sPages"></dd></div>
+            <div><dt data-i18n="fax.rate">Price per page</dt><dd id="sRate"></dd></div>
+            <div class="fx-total"><dt data-i18n="fax.total">Total</dt><dd id="sTotal"></dd></div>
+          </dl>
+          <p class="fx-fine" id="sBulk"></p>
+        </div>
+
         <p id="msg" role="alert"></p>
+        <button class="btn fx-pay" type="submit" id="pay" disabled>
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M17 9V7A5 5 0 0 0 7 7v2H5v13h14V9h-2Zm-8-2a3 3 0 0 1 6 0v2H9V7Zm4 9.7V19h-2v-2.3a2 2 0 1 1 2 0Z"/></svg>
+          <span data-i18n="fax.proceed">Proceed with Payment</span>
+        </button>
+        <p class="fx-secure">
+          <span data-i18n="fax.secure">Secure checkout by Stripe. Your card is held for the total and charged only when the fax goes through. If it does not go through, the hold is released and you pay nothing.</span>
+        </p>
       </form>
+
       <div class="card">
-        <h3 data-i18n="fax.yours">Your faxes</h3>
+        <h2 class="fx-h" data-i18n="fax.yours">Your faxes</h2>
         {!faxes.length && <p class="muted" data-i18n="fax.none">No faxes yet.</p>}
-        {faxes.length > 0 && <table class="list">
-          <thead><tr><th data-i18n="fax.th.when">When</th><th data-i18n="fax.th.to">To</th><th data-i18n="fax.th.pages">Pages</th><th data-i18n="fax.th.status">Status</th><th data-i18n="fax.th.paid">Paid</th></tr></thead>
-          <tbody>{faxes.map((f) => <tr>
-            <td>{f.created_at.slice(0, 10)}<br /><small>{f.id}</small></td>
-            <td>{f.to_name}<br /><small>{formatFaxNumber(f.to_number)}</small></td>
-            <td>{f.pages_sent ?? f.pages}</td>
-            <td><span data-i18n={`fax.st.${f.status}`}>{f.status.replace('_', ' ')}</span>{f.status === 'failed' && f.result ? <><br /><small>{f.result}</small></> : null}</td>
-            <td>{f.status === 'sent' ? money(f.charged_usd) : f.status === 'sending' ? <span><span data-i18n="fax.held">held</span> {money(f.held_usd)}</span> : f.status === 'failed' ? <span data-i18n="fax.notcharged">not charged</span> : ''}</td>
-          </tr>)}</tbody>
-        </table>}
+        {faxes.length > 0 && <ul class="fx-list">
+          {faxes.map((f) => <li>
+            <div class="fx-row1">
+              <strong>{f.to_name}</strong>
+              <span class={`fx-badge st-${f.status}`} data-i18n={`fax.st.${f.status}`}>{f.status.replace('_', ' ')}</span>
+            </div>
+            <div class="fx-row2">
+              <span>{formatFaxNumber(f.to_number)}</span>
+              <span>{f.pages_sent ?? f.pages} <span data-i18n={(f.pages_sent ?? f.pages) === 1 ? 'fax.page' : 'fax.pages'}>{(f.pages_sent ?? f.pages) === 1 ? 'page' : 'pages'}</span></span>
+              <span class="fx-amt">{f.status === 'sent' ? money(f.charged_usd) : f.status === 'sending' ? <><span data-i18n="fax.held">held</span> {money(f.held_usd)}</> : f.status === 'failed' ? <span data-i18n="fax.notcharged">not charged</span> : ''}</span>
+            </div>
+            <div class="fx-row3"><span>{when(f.created_at)}</span> · <span>{f.id}</span></div>
+            {f.status === 'failed' && f.result && <div class="fx-why">{f.result}</div>}
+          </li>)}
+        </ul>}
       </div>
     </div>
   )}
@@ -85,24 +126,105 @@ const examples = [1, 3, 10].map((n) => ({ n, usd: priceFax(n) }));
     if (anySending) setTimeout(() => location.reload(), 15000);
   </script>
   <script>
-    import { t } from '../../i18n';
+    import { t, tf } from '../../i18n';
+    import { FAX_PRICES as P, priceFax, faxPageRate } from '../../lib/fax';
+    import { countPdfPages } from '../../lib/pdfPages';
     const form = document.getElementById('send') as HTMLFormElement | null;
-    const msg = document.getElementById('msg');
-    const say = (text: string, err = false) => { if (msg) { msg.className = err ? 'err' : ''; msg.textContent = text; } };
-    form?.addEventListener('submit', async (ev) => {
-      ev.preventDefault();
-      const btn = form.querySelector('button')!;
-      const file = (form.elements.namedItem('file') as HTMLInputElement).files?.[0];
-      if (!file) return;
-      btn.disabled = true; say(t('fax.uploading'));
-      const b64: string = await new Promise((ok, bad) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = () => bad(r.error); r.readAsDataURL(file); });
-      const d = new FormData(form);
-      try {
-        const res = await fetch('/api/fax', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'send', to_name: d.get('to_name'), to_number: d.get('to_number'), pages: d.get('pages') || undefined, file_name: file.name, file_b64: b64 }) });
-        const j = await res.json();
-        if (!res.ok) throw new Error(j.error);
-        location.href = j.next;
-      } catch (e: any) { say(e.message, true); btn.disabled = false; }
-    });
+    const $ = (id: string) => document.getElementById(id)!;
+    const say = (text: string, err = false) => { const m = $('msg'); m.className = err ? 'err' : ''; m.textContent = text; };
+    const usd = (n: number) => `$${n.toFixed(2)}`;
+    let picked: { file: File; pages: number } | null = null;
+
+    async function pick(file: File | undefined) {
+      picked = null; ($('pay') as HTMLButtonElement).disabled = true; $('summary').hidden = true; say('');
+      const empty = document.querySelector('.fx-drop-empty') as HTMLElement, full = document.querySelector('.fx-drop-file') as HTMLElement;
+      if (!file) { empty.hidden = false; full.hidden = true; return; }
+      empty.hidden = true; full.hidden = false;
+      $('fname').textContent = file.name; $('fpages').textContent = t('fax.counting');
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const isPdf = bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46; // %PDF
+      const isImg = (bytes[0] === 0xff && bytes[1] === 0xd8) || (bytes[0] === 0x89 && bytes[1] === 0x50);
+      if (!isPdf && !isImg) { $('fpages').textContent = ''; return say(t('fax.badtype'), true); }
+      if (file.size > P.max_mb * 1024 * 1024) { $('fpages').textContent = ''; return say(tf('fax.toobig', { mb: P.max_mb }), true); }
+      const pages = isPdf ? await countPdfPages(bytes) : 1;
+      if (!pages) { $('fpages').textContent = ''; return say(t('fax.cantcount'), true); }
+      if (pages > P.max_pages) { $('fpages').textContent = ''; return say(tf('fax.toolong', { n: P.max_pages }), true); }
+      picked = { file, pages };
+      $('fpages').textContent = `${pages} ${t(pages === 1 ? 'fax.page' : 'fax.pages')}`;
+      $('sPages').textContent = String(pages);
+      $('sRate').textContent = usd(faxPageRate(pages));
+      $('sTotal').textContent = usd(priceFax(pages));
+      $('sBulk').textContent = pages >= P.bulk_from_pages ? tf('fax.bulkon', { n: P.bulk_from_pages, rate: usd(P.bulk_per_page_usd) }) : tf('fax.bulkoff', { n: P.bulk_from_pages, rate: usd(P.bulk_per_page_usd) });
+      $('summary').hidden = false;
+      ($('pay') as HTMLButtonElement).disabled = false;
+    }
+
+    if (form) {
+      const input = $('file') as HTMLInputElement, drop = $('drop');
+      input.addEventListener('change', () => pick(input.files?.[0]));
+      drop.addEventListener('dragover', (e) => { e.preventDefault(); drop.classList.add('over'); });
+      drop.addEventListener('dragleave', () => drop.classList.remove('over'));
+      drop.addEventListener('drop', (e) => { e.preventDefault(); drop.classList.remove('over'); const f = e.dataTransfer?.files?.[0]; if (f) { const dt = new DataTransfer(); dt.items.add(f); input.files = dt.files; pick(f); } });
+      form.addEventListener('submit', async (ev) => {
+        ev.preventDefault();
+        const d = new FormData(form);
+        if (!String(d.get('to_name') ?? '').trim()) return say(t('fax.needname'), true);
+        if (String(d.get('to_number') ?? '').replace(/\D/g, '').length < 10) return say(t('fax.neednumber'), true);
+        if (!picked) return say(t('fax.pickfirst'), true);
+        const btn = $('pay') as HTMLButtonElement;
+        btn.disabled = true; say(t('fax.uploading'));
+        const file = picked.file;
+        const b64: string = await new Promise((ok, bad) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = () => bad(r.error); r.readAsDataURL(file); });
+        try {
+          const res = await fetch('/api/fax', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'send', to_name: d.get('to_name'), to_number: d.get('to_number'), file_name: file.name, file_b64: b64 }) });
+          const j = await res.json();
+          if (!res.ok) throw new Error(j.error);
+          location.href = j.next;
+        } catch (e: any) { say(e.message, true); btn.disabled = false; }
+      });
+    }
   </script>
 </Base>
+
+<style>
+  .fx-grid { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+  @media (max-width: 860px) { .fx-grid { grid-template-columns: 1fr; } }
+  .fx-h { font-size: 1.35rem; margin: 0 0 18px; }
+  .fx-note { background: #ecfdf3; border: 1px solid #abefc6; color: #05603a; border-radius: 10px; padding: 12px 16px; margin: 12px 0 0; max-width: 720px; }
+  .fx-note:not(.ok) { background: #fff6ed; border-color: #fddcab; color: #9c4a12; }
+  .fx-form { display: flex; flex-direction: column; gap: 16px; }
+  .fx-form label { display: block; }
+  .fx-label { display: block; font-weight: 700; font-size: 1.02rem; margin-bottom: -10px; }
+  .fx-drop { position: relative; display: flex !important; align-items: center; gap: 14px; padding: 18px; border: 2px dashed #b8bfcc; border-radius: 12px; background: #fafbfd; cursor: pointer; color: var(--navy); transition: border-color .15s, background .15s; }
+  .fx-drop:hover, .fx-drop.over, .fx-drop:focus-within { border-color: var(--navy); background: var(--soft-blue, #eef2ff); }
+  .fx-drop input { position: absolute; inset: 0; opacity: 0; cursor: pointer; min-height: 0; }
+  .fx-drop-empty, .fx-drop-file { display: flex; flex-direction: column; gap: 2px; font-weight: 400; color: var(--ink); }
+  .fx-drop-empty[hidden], .fx-drop-file[hidden] { display: none; }
+  .fx-drop strong { color: var(--navy); font-size: 1.05rem; word-break: break-all; }
+  .fx-drop small { color: var(--muted); font-size: .88rem; }
+  .fx-summary { background: #f7f8fb; border: 1px solid var(--hair); border-radius: 12px; padding: 14px 16px; }
+  .fx-sum { margin: 0; display: grid; gap: 8px; }
+  .fx-sum > div { display: flex; justify-content: space-between; gap: 12px; }
+  .fx-sum dt { color: var(--muted); }
+  .fx-sum dd { margin: 0; font-weight: 700; color: var(--ink); }
+  .fx-total { border-top: 1px solid var(--hair); padding-top: 10px; margin-top: 2px; font-size: 1.15rem; }
+  .fx-total dt { color: var(--ink); font-weight: 700; }
+  .fx-fine { color: var(--muted); font-size: .9rem; margin: 10px 0 0 !important; }
+  .fx-pay { width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 1.12rem; }
+  .fx-pay:disabled { opacity: .45; cursor: not-allowed; }
+  .fx-secure { color: var(--muted); font-size: .88rem; text-align: center; margin: -6px 0 0 !important; line-height: 1.45; }
+  #msg:empty { display: none; }
+  #msg { margin: 0; }
+  .fx-list { list-style: none; margin: 0; padding: 0; }
+  .fx-list li { padding: 14px 0; border-top: 1px solid var(--hair); }
+  .fx-list li:first-child { border-top: 0; padding-top: 0; }
+  .fx-row1, .fx-row2 { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .fx-row2 { color: var(--muted); margin-top: 4px; }
+  .fx-row3 { color: var(--muted); font-size: .85rem; margin-top: 2px; }
+  .fx-amt { font-weight: 700; color: var(--ink); margin-left: auto; }
+  .fx-why { margin-top: 6px; font-size: .88rem; color: #9c2a20; }
+  .fx-badge { font-size: .82rem; font-weight: 700; padding: 3px 10px; border-radius: 999px; background: #eef0f4; color: #3b4252; white-space: nowrap; }
+  .fx-badge.st-sent { background: #ecfdf3; color: #067647; }
+  .fx-badge.st-sending, .fx-badge.st-awaiting_payment { background: #eff4ff; color: #2448b5; }
+  .fx-badge.st-failed { background: #fef3f2; color: #b42318; }
+</style>

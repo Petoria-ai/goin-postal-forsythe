@@ -2,7 +2,7 @@
 // page counts and file checks. Nothing here talks to Faxage or Stripe.
 import prices from '../data/fax.json';
 
-export interface FaxPrices { first_page_usd: number; each_more_page_usd: number; max_pages: number; max_mb: number }
+export interface FaxPrices { per_page_usd: number; bulk_from_pages: number; bulk_per_page_usd: number; max_pages: number; max_mb: number }
 export const FAX_PRICES: FaxPrices = prices;
 
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -24,10 +24,13 @@ export function normalizeFaxNumber(raw: unknown): string | null {
 }
 export const formatFaxNumber = (d: string) => (d.length === 10 ? `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}` : d);
 
-/** What a page count costs. Rounded to cents. */
+/** The price of each page for a fax this long: per_page_usd, or bulk_per_page_usd from bulk_from_pages pages on. */
+export const faxPageRate = (pages: number, p: FaxPrices = FAX_PRICES) => (pages >= p.bulk_from_pages ? p.bulk_per_page_usd : p.per_page_usd);
+
+/** What a page count costs ($2.00 a page; 5 pages or more, $1.50 a page). Rounded to cents. */
 export function priceFax(pages: number, p: FaxPrices = FAX_PRICES): number {
   const n = Math.max(1, Math.floor(pages));
-  return Math.round((p.first_page_usd + (n - 1) * p.each_more_page_usd) * 100) / 100;
+  return Math.round(n * faxPageRate(n, p) * 100) / 100;
 }
 
 export type FaxFileKind = 'pdf' | 'jpg' | 'png';
@@ -40,32 +43,18 @@ export function sniffFaxFile(bytes: Uint8Array): FaxFileKind | null {
   return null;
 }
 
-/**
- * Pages in a PDF, or null when they cannot be counted from the raw file (pages kept inside compressed
- * object streams, which newer PDFs do). Counts page objects; falls back to the largest /Count in a /Pages node.
- */
-export function countPdfPages(bytes: Uint8Array): number | null {
-  // latin1 keeps one character per byte, so binary stream bodies cannot break the scan.
-  let text = '';
-  for (let i = 0; i < bytes.length; i += 65536) text += String.fromCharCode(...bytes.subarray(i, i + 65536));
-  const pages = (text.match(/\/Type\s*\/Page(?![a-zA-Z])/g) ?? []).length;
-  if (pages > 0) return pages;
-  let best = 0;
-  for (const m of text.matchAll(/\/Type\s*\/Pages\b[^>]*?\/Count\s+(\d+)|\/Count\s+(\d+)[^>]*?\/Type\s*\/Pages\b/g)) best = Math.max(best, Number(m[1] ?? m[2]));
-  return best > 0 ? best : null;
-}
+import { countPdfPages } from './pdfPages';
+export { countPdfPages };
 
 /**
- * The page count the hold is priced on. Counted from the file when possible (a photo is one page);
- * otherwise what the customer typed. Refuses more than max_pages.
+ * The page count the hold is priced on, always counted from the file (a photo is one page); the customer never
+ * types it (Peter, Dec 4 2026). Refuses a PDF that can't be counted and more than max_pages.
  */
-export function faxPages(kind: FaxFileKind, bytes: Uint8Array, declared: unknown, p: FaxPrices = FAX_PRICES): { pages: number; counted: boolean } {
-  const counted = kind === 'pdf' ? countPdfPages(bytes) : 1;
-  const typed = Math.floor(Number(declared));
-  const pages = counted ?? (Number.isFinite(typed) && typed > 0 ? typed : 0);
-  if (!pages) throw new Error('How many pages is the document? We could not count them from the file.');
+export async function faxPages(kind: FaxFileKind, bytes: Uint8Array, p: FaxPrices = FAX_PRICES): Promise<number> {
+  const pages = kind === 'pdf' ? await countPdfPages(bytes) : 1;
+  if (!pages) throw new Error('We could not count the pages in this PDF. Save or print it as a PDF again and try once more, or bring it to the counter.');
   if (pages > p.max_pages) throw new Error(`Faxes from the website are up to ${p.max_pages} pages. Bring longer ones to the counter.`);
-  return { pages, counted: counted !== null };
+  return pages;
 }
 
 /** What to capture when the fax went through: the pages Faxage reported, never more than the hold covers. */
