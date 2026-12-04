@@ -13,12 +13,11 @@ import { CONSENT_WORDING } from '../../lib/consent';
 // ends a fax stuck sending and lets the card hold go; "Retry payment" re-runs a capture or release that Stripe
 // refused (the row says which).
 // Walk-ins (Dec 4 2026: "if i can just punch in their credit card, that may be more simple"): "Send a fax for a
-// customer" finds or makes the customer by phone number, asks the two text questions, and then either
-//   - Type card: Stripe's payment page opens on this computer, staff type the card, and it is held exactly like an
-//     online fax (charged when it goes through, released if not); Stripe comes back here and the fax goes, or
-//   - Cash ("whats the flow if they pay cash in person?"): the fax goes at once with no card; collect the price
-//     when the row says Went through, and nothing if it fails.
-// The customer gets a text either way when they said yes to fax updates (lib/faxFlow.ts tellCustomer).
+// customer" finds or makes the customer by phone number, asks the two text questions, and then Type card opens
+// Stripe's payment page on this computer: staff type the card and it is held exactly like an online fax (charged
+// when it goes through, released if not); Stripe comes back here and the fax goes. Card only, no cash (Peter: "that
+// way i can have the customer flow to be in and out"): the customer leaves, and gets a text when it goes through or
+// fails if they said yes to fax updates (lib/faxFlow.ts tellCustomer).
 // Back from Stripe the hold is confirmed with Stripe itself (no PIN needed: Stripe proves it was paid).
 const sent = Astro.url.searchParams.get('sent')?.toUpperCase() ?? null;
 const sessionId = Astro.url.searchParams.get('session_id');
@@ -80,7 +79,7 @@ const coverStore = JSON.stringify({ name: store.name, address: store.address, ph
       </div>
       <label><span data-i18n="st.fx.w.file">The scanned document (PDF, JPG or PNG)</span> <input id="wFile" type="file" accept="application/pdf,image/jpeg,image/png" /></label>
       <p id="wPages" class="muted"></p>
-      <label class="fx-check"><input type="checkbox" id="wCover" checked /> <span data-i18n="fax.cover">Add a cover page</span> (<span data-i18n="fax.free">Free</span>)</label>
+      <label class="fx-check"><input type="checkbox" id="wCover" checked /> <span><span data-i18n="fax.cover">Add a cover page</span> (<span data-i18n="fax.free">Free</span>)</span></label>
       <div id="wCoverFields">
         <div class="fx-row">
           <label><span data-i18n="fax.cv.from">From</span> <input id="wcFrom" maxlength="60" /></label>
@@ -97,9 +96,8 @@ const coverStore = JSON.stringify({ name: store.name, address: store.address, ph
       <p class="fx-total"><span data-i18n="fax.total">Total</span>: <strong id="wTotal">–</strong> <span id="wRate" class="muted"></span></p>
       <p class="btnrow">
         <button class="btn" type="submit" id="wCard" disabled data-i18n="st.fx.w.card">Type card (held until it goes through)</button>
-        <button class="btn kraft" type="button" id="wCash" disabled data-i18n="st.fx.w.cash">Cash: send now</button>
       </p>
-      <p class="muted" data-i18n="st.fx.w.cardp">Card: Stripe's payment page opens here; type the card and it is held, charged only when the fax goes through. Cash: the fax goes now; take the money when the row says Went through. If it fails, they owe nothing.</p>
+      <p class="muted" data-i18n="st.fx.w.cardp">Stripe's payment page opens here. Type their card: it is held, charged only when the fax goes through, and released if it doesn't. They can leave; they get a text either way.</p>
       <p id="wMsg" role="alert"></p>
     </fieldset>
   </form>
@@ -110,7 +108,6 @@ const coverStore = JSON.stringify({ name: store.name, address: store.address, ph
   </div>
   <style>
     .needs td { background: #fecaca; }
-    .collect td { background: #fef3c7; }
     .fx-walk fieldset { border: 1px solid #d8dde6; border-radius: 10px; padding: 12px 16px; margin: 0 0 14px; }
     .fx-walk legend { font-weight: 700; padding: 0 6px; }
     .fx-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
@@ -139,7 +136,6 @@ const coverStore = JSON.stringify({ name: store.name, address: store.address, ph
     const money = (n: number | null | undefined) => (n === null || n === undefined ? '' : '$' + Number(n).toFixed(2));
     const button = (act: string, id: string, label: string, kraft = false) => `<button type="button" class="btn small${kraft ? ' kraft' : ''}" data-act="${act}" data-id="${esc(id)}">${esc(label)}</button>`;
     function paidCell(f: any): string {
-      if (f.cash) return f.status === 'sent' ? tf('st.fx.w.collect', { amount: money(f.charged_usd) }) : f.status === 'sending' ? tf('st.fx.w.cashwait', { amount: money(f.held_usd) }) : f.status === 'failed' ? t('st.fx.w.owenothing') : '';
       return f.status === 'sent' ? money(f.charged_usd) : f.status === 'sending' ? `${t('fax.held')} ${money(f.held_usd)}` : f.status === 'failed' ? t('fax.notcharged') : '';
     }
     async function load() {
@@ -151,7 +147,6 @@ const coverStore = JSON.stringify({ name: store.name, address: store.address, ph
           const tr = document.createElement('tr');
           const stuck = f.status === 'sending' && Date.now() - Date.parse(f.created_at) > 3_600_000;
           if (f.payment_error || stuck) tr.className = 'needs';
-          else if (f.cash && f.status === 'sent') tr.className = 'collect';
           const btns = [
             f.status === 'sending' ? button('staff_refresh', f.id, t('st.fx.check')) : '',
             f.status === 'sending' || f.status === 'awaiting_payment' ? button('cancel', f.id, t('st.fx.stop'), true) : '',
@@ -183,7 +178,7 @@ const coverStore = JSON.stringify({ name: store.name, address: store.address, ph
     let picked: { file: File; pages: number } | null = null;
     $('openWalk').addEventListener('click', () => { walk.hidden = false; inp('wPhone').focus(); walk.scrollIntoView({ behavior: 'smooth' }); });
 
-    const ready = (on: boolean) => { ($('wCard') as HTMLButtonElement).disabled = !on; ($('wCash') as HTMLButtonElement).disabled = !on; };
+    const ready = (on: boolean) => { ($('wCard') as HTMLButtonElement).disabled = !on; };
     $('wFind').addEventListener('click', async () => {
       say('');
       try {
@@ -234,32 +229,26 @@ const coverStore = JSON.stringify({ name: store.name, address: store.address, ph
       window.open(URL.createObjectURL(new Blob([pdf as BlobPart], { type: 'application/pdf' })), '_blank');
     });
 
-    async function send(pay: 'card' | 'cash') {
+    async function send() {
       if (!inp('pin').value) return say(t('st.fx.w.needpin'), true);
       if (val('wPhone').replace(/\D/g, '').length < 10) return say(t('st.fx.w.needphone'), true);
       if (!val('wName')) return say(t('st.fx.w.needname'), true);
       if (!val('wTo')) return say(t('fax.needname'), true);
       if (val('wNumber').replace(/\D/g, '').length < 10) return say(t('fax.neednumber'), true);
       if (!picked) return say(t('fax.pickfirst'), true);
-      const total = usd(priceFax(picked.pages));
-      if (pay === 'cash' && !confirm(tf('st.fx.w.cashq', { amount: total }))) return;
       ready(false); say(t('fax.uploading'));
       const file = picked.file;
       const b64: string = await new Promise((ok, bad) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = () => bad(r.error); r.readAsDataURL(file); });
       try {
         const j = await api({
-          action: 'staff_send', pay, phone: val('wPhone'), name: val('wName'), email: val('wEmail'),
+          action: 'staff_send', phone: val('wPhone'), name: val('wName'), email: val('wEmail'),
           sms_updates: inp('wSms').checked, marketing_sms: inp('wMkt').checked && !inp('wMkt').disabled,
           to_name: val('wTo'), to_number: val('wNumber'), file_name: file.name, file_b64: b64,
           cover: inp('wCover').checked ? { from: val('wcFrom') || val('wName'), phone: val('wcPhone'), subject: val('wcSubject'), message: val('wcMessage') } : null,
         });
-        if (j.next) { location.href = j.next; return; }
-        say(tf('st.fx.w.cashsent', { amount: usd(j.held_usd) }));
-        walk.reset(); picked = null; syncCover(); $('wFound').textContent = ''; $('wPages').textContent = ''; $('wTotal').textContent = '–'; $('wRate').textContent = '';
-        await load();
+        location.href = j.next;
       } catch (e: any) { say(e.message, true); ready(true); }
     }
-    walk.addEventListener('submit', (ev) => { ev.preventDefault(); send('card'); });
-    $('wCash').addEventListener('click', () => send('cash'));
+    walk.addEventListener('submit', (ev) => { ev.preventDefault(); send(); });
   </script>
 </Base>

@@ -8,7 +8,7 @@ import { getCustomer, getFax, listFaxes, logAudit, findCustomer, upsertCustomer,
 import { loggedWording } from '../../lib/consent';
 import { onlineFaxOn } from '../../lib/siteSettings';
 import { FAX_PRICES, newFaxId, normalizeFaxNumber, formatFaxNumber, priceFax, sniffFaxFile, faxPages, fromBase64, toBase64 } from '../../lib/fax';
-import { createFax, saveFaxDoc, refreshFax, retryPayment, cancelFax, authorizeFax, CASH } from '../../lib/faxFlow';
+import { createFax, saveFaxDoc, refreshFax, retryPayment, cancelFax } from '../../lib/faxFlow';
 import { COVER_LIMITS } from '../../lib/faxCover';
 import { createFaxCheckout } from '../../lib/stripe';
 
@@ -17,10 +17,10 @@ import { createFaxCheckout } from '../../lib/stripe';
 // Customers (session cookie from /account): send { to_name, to_number, file_name, file_b64, cover?: { from, phone, subject, message } } (pages are counted from the file; the cover page is free) makes the fax
 // and answers the Stripe Checkout link that holds the card; list; refresh { id }.
 // Staff (PIN): staff_list { status? }, staff_refresh { id }, retry_payment { id }, cancel { id, why };
-// walk-ins: staff_find { phone }, staff_send { phone, name, email?, sms_updates, marketing_sms, pay: 'card' | 'cash', ...the fax }.
+// walk-ins: staff_find { phone }, staff_send { phone, name, email?, sms_updates, marketing_sms, ...the fax }.
 const view = (f: FaxRow) => ({
   id: f.id, created_at: f.created_at, to_name: f.to_name, to: formatFaxNumber(f.to_number), file_name: f.file_name,
-  pages: f.pages, pages_sent: f.pages_sent, held_usd: f.held_usd, charged_usd: f.charged_usd, cash: f.payment_intent_id === CASH, status: f.status, result: f.result, finished_at: f.finished_at,
+  pages: f.pages, pages_sent: f.pages_sent, held_usd: f.held_usd, charged_usd: f.charged_usd, status: f.status, result: f.result, finished_at: f.finished_at,
 });
 
 class Bad extends Error {}
@@ -70,8 +70,9 @@ export const POST: APIRoute = async ({ request }) => {
         const c = await findCustomer(env, null, phone);
         return json({ customer: c ? { id: c.id, name: c.name, email: c.email, phone: c.phone, sms_updates: !!c.consent_sms, marketing_sms: (await marketingConsent(env, c.id)).sms } : null });
       }
-      // Send for a walk-in: the customer is found or made by phone, then either the card is typed into Stripe's
-      // page on this computer (held like an online fax) or they pay cash and the fax goes now.
+      // Send for a walk-in: the customer is found or made by phone, then staff type the card into Stripe's page on
+      // this computer and it is held like an online fax, so the customer can leave (card only, Dec 4 2026: "that
+      // way i can have the customer flow to be in and out"); a text tells them how it went.
       if (b.action === 'staff_send') {
         const phone = normalizePhone(b.phone);
         if (!phone) return json({ error: "Type the customer's 10-digit phone number" }, 400);
@@ -79,7 +80,6 @@ export const POST: APIRoute = async ({ request }) => {
         if (!name) return json({ error: "Type the customer's name" }, 400);
         const email = clip(b.email, 120).toLowerCase();
         if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return json({ error: 'That email does not look right' }, 400);
-        const pay = b.pay === 'cash' ? 'cash' : 'card';
         const found = await findCustomer(env, null, phone);
         const customer_id = await upsertCustomer(env, { name, email: email || found?.email || null, phone, sms: !!b.sms_updates });
         if (!customer_id) return json({ error: 'Could not save the customer' }, 500);
@@ -89,11 +89,7 @@ export const POST: APIRoute = async ({ request }) => {
         const f = await buildFax(env, b, name);
         const faxEmail = email || found?.email || '';
         await createFax(env, { id: f.id, customer_id, email: faxEmail, to_number: f.to_number, to_name: f.to_name, file_name: f.file_name, pages: f.pages, held_usd: f.held_usd });
-        await logAudit(env, user, 'fax.counter_send', f.id, `${pay} ${formatFaxNumber(f.to_number)} $${f.held_usd.toFixed(2)}`);
-        if (pay === 'cash') {
-          const fax = await authorizeFax(env, f.id, { session_id: null, payment_intent_id: CASH });
-          return json({ id: f.id, pages: f.pages, held_usd: f.held_usd, fax: fax && view(fax) });
-        }
+        await logAudit(env, user, 'fax.counter_send', f.id, `${formatFaxNumber(f.to_number)} $${f.held_usd.toFixed(2)}`);
         const next = await createFaxCheckout(env, { id: f.id, email: faxEmail, to: formatFaxNumber(f.to_number), pages: f.pages, held_usd: f.held_usd }, 'counter');
         return json({ id: f.id, pages: f.pages, held_usd: f.held_usd, next });
       }

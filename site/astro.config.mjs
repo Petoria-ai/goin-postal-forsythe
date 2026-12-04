@@ -15,6 +15,16 @@ const legacyRedirects = {
       const lines = Object.entries(redirects).map(([from, to]) => `${from} ${to} 301`);
       writeFileSync(new URL('_redirects', dir), `# Generated from src/data/redirects.json by astro.config.mjs. Do not edit here.\n${lines.join('\n')}\n`);
       logger.info(`_redirects: ${lines.length} legacy URLs`);
+      // The print shop switch (src/lib/printGate.ts) has to see the pages built ahead too, so on Cloudflare every page
+      // request goes through the Worker first; images, CSS and scripts are still served straight from the assets.
+      // Only in the built config: in wrangler.jsonc it would stop the dev server serving its own scripts.
+      const cfg = new URL('../server/wrangler.json', dir);
+      try {
+        const w = JSON.parse(readFileSync(cfg, 'utf8'));
+        w.assets = { ...w.assets, run_worker_first: ['/*', '!/_astro/*', '!/*.png', '!/*.jpg', '!/*.jpeg', '!/*.svg', '!/*.webp', '!/*.ico', '!/*.css', '!/*.js', '!/*.woff2', '!/*.txt', '!/*.webmanifest'] };
+        writeFileSync(cfg, JSON.stringify(w));
+        logger.info('wrangler.json: pages run through the Worker first (print shop switch)');
+      } catch (e) { logger.warn(`wrangler.json not patched: ${e}`); }
     },
   },
 };

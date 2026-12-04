@@ -27,6 +27,22 @@ import StaffNav from '../../components/StaffNav.astro';
   </div>
 
   <div id="panel" class="hidden">
+    <!-- The print shop (Peter, Dec 4 2026): hide it from customers while it's being worked on; preview it here. -->
+    <div class="card setting" data-switch="print_shop">
+      <h3 data-i18n="st.set.print">Print shop</h3>
+      <p data-i18n="st.set.print.p">On: customers see custom printing everywhere (the print menu, the home page, the print pages). Off: every print page and link is taken off the website, so customers don't see it; shipping, mailboxes and faxing are not affected. Press Preview to keep seeing it on this computer while it's off.</p>
+      <p class="btnrow">
+        <strong class="state"></strong>
+        <button class="btn turnOn" type="button" data-i18n="st.set.turnon">Turn on</button>
+        <button class="btn kraft turnOff" type="button" data-i18n="st.set.turnoff">Turn off</button>
+      </p>
+      <p class="btnrow">
+        <button class="btn small" type="button" id="pvOn" data-i18n="st.set.print.pvon">Preview on this computer</button>
+        <button class="btn small kraft" type="button" id="pvOff" data-i18n="st.set.print.pvoff">Stop previewing</button>
+      </p>
+      <p class="muted changed"></p>
+      <p class="muted ownerOnly" hidden data-i18n="st.set.owneronly">Only an owner PIN can change this.</p>
+    </div>
     <div class="card setting" data-switch="online_labels">
       <h3 data-i18n="st.set.labels">Online shipping: prices and labels</h3>
       <p data-i18n="st.set.labels.p">On: customers see shipping prices on the website and buy labels by card. Off: the website shows no shipping prices at all; the Ship page tells customers to bring their package to the store. Your quotes on the Queue page work either way.</p>
@@ -134,7 +150,9 @@ import StaffNav from '../../components/StaffNav.astro';
     $('load').addEventListener('click', () => run({ action: 'get' }));
     $('pin').addEventListener('keydown', (e) => { if ((e as KeyboardEvent).key === 'Enter') run({ action: 'get' }); });
     // Each switch asks its own question first (st.set.confirmon / confirmoff for shipping, st.set.fax.confirmon / confirmoff for faxing).
-    const ASK: Record<string, [string, string]> = { online_labels: ['st.set.confirmon', 'st.set.confirmoff'], online_fax: ['st.set.fax.confirmon', 'st.set.fax.confirmoff'] };
+    const ASK: Record<string, [string, string]> = { print_shop: ['st.set.print.confirmon', 'st.set.print.confirmoff'], online_labels: ['st.set.confirmon', 'st.set.confirmoff'], online_fax: ['st.set.fax.confirmon', 'st.set.fax.confirmoff'] };
+    $('pvOn').addEventListener('click', () => run({ action: 'print_preview', on: true }).then(() => { if (msg.className !== 'err') msg.textContent = t('st.set.print.pvdone'); }));
+    $('pvOff').addEventListener('click', () => run({ action: 'print_preview', on: false }).then(() => { if (msg.className !== 'err') msg.textContent = t('st.set.print.pvstop'); }));
     $('stSave').addEventListener('click', () => {
       const key = ($('stKey') as HTMLInputElement).value.trim(), webhook = ($('stHook') as HTMLInputElement).value.trim();
       run({ action: 'stripe_save', ...(key ? { key } : {}), ...(webhook ? { webhook } : {}) }, true);

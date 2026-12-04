@@ -3,6 +3,7 @@
 // switched-off page (online shipping) never becomes a link.
 import { allRoutes } from '../../lib/routes';
 import { canonicalPath } from '../../lib/seo';
+import { isPrintPath } from '../../lib/printGate';
 interface Props { paths: string[]; heading?: string }
 const { paths, heading = 'Related services' } = Astro.props;
 const routes = allRoutes();
@@ -12,7 +13,7 @@ const items = paths.map((p) => routes.find((r) => r.path === canonicalPath(p) &&
   <section class="related" aria-labelledby="related-h">
     <h2 id="related-h">{heading}</h2>
     <ul class="link-grid">
-      {items.map((r) => <li><a href={r.path}><strong>{r.h1}</strong><span>{r.blurb ?? r.description}</span></a></li>)}
+      {items.map((r) => <li data-print={isPrintPath(r.path) || undefined}><a href={r.path}><strong>{r.h1}</strong><span>{r.blurb ?? r.description}</span></a></li>)}
     </ul>
   </section>
 )}

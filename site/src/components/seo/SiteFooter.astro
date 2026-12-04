@@ -6,6 +6,7 @@ import { store, telHref, directionsUrl, verifiedProfiles } from '../../data/stor
 import { groupHours, holidayText } from '../../lib/hours';
 import { anyTracking } from '../../lib/analytics-config';
 import OpenStatus from './OpenStatus.astro';
+import { isPrintPath } from '../../lib/printGate';
 const groups = groupHours(store.weeklyHours);
 const profiles = verifiedProfiles().filter((p) => !/location page/i.test(p.name));
 const cols = [
@@ -34,7 +35,7 @@ const cols = [
       {cols.map((c) => (
         <div>
           <h2 class="foot-h">{c.h}</h2>
-          <ul>{c.links.map(([label, href]) => <li><a href={href}>{label}</a></li>)}</ul>
+          <ul>{c.links.map(([label, href]) => <li data-print={isPrintPath(href) || undefined}><a href={href}>{label}</a></li>)}</ul>
         </div>
       ))}
     </nav>

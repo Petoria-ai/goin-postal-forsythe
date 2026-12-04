@@ -54,6 +54,7 @@ Until step 7, the site runs only on your own computer (`npm run dev` in `site/`)
 - [ ] **Gelato API key** pasted on Counter → Print orders on the live site.
 - [ ] **Stripe webhook** (if taking online payments): event `checkout.session.completed`, URL `https://<your domain>/api/stripe-webhook`. Paste its signing secret (`whsec_...`) on Counter → Settings → Stripe account.
 - [ ] **Online faxing**: an owner types the Faxage login (company 220344, username, password) on **Counter → Settings → Faxage account**; the password is locked and never shown again. If Faxage refuses it, ask Faxage support to enable the HTTPS API for the account. Send one test fax to the store's own fax number from `/fax`, watch it on Counter → Faxes (the card hold is charged only once it goes through), then an owner turns **Online faxing** on at Counter → Settings. It starts off.
+- [ ] **Print shop**: to keep custom printing hidden from customers, an owner turns **Print shop** off at Counter → Settings on the live site (each database starts with it on). Press **Preview on this computer** there to keep seeing it yourself.
 
 ## 6. Staff and the counter
 

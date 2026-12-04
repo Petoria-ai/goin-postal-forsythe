@@ -38,11 +38,6 @@ const dropFaxDoc = (env: Env, id: string) => kv(env).delete(docKey(id));
 
 export { createFax };
 
-/** Paid in cash at the counter (Dec 4 2026): stands in for the payment intent, so no card is held, captured or
- *  released; the counter collects the price once the fax goes through (or hands it back if it fails). */
-export const CASH = 'cash';
-const onCard = (fax: FaxRow) => !!fax.payment_intent_id && fax.payment_intent_id !== CASH;
-
 /** The card is held: record it and send the fax. Safe to call twice (Stripe retries webhooks). */
 export async function authorizeFax(env: Env, id: string, pay: { session_id: string | null; payment_intent_id: string }): Promise<FaxRow | null> {
   const moved = await moveFax(env, id, 'awaiting_payment', 'sending', { stripe_session_id: pay.session_id, payment_intent_id: pay.payment_intent_id, authorized_at: new Date().toISOString() });
@@ -118,29 +113,29 @@ async function settle(env: Env, fax: FaxRow, r: Exclude<FaxResult, { state: 'pen
     r = { ...r, pages };
     const charge = chargeFor(fax, pages);
     if (!(await moveFax(env, fax.id, 'sending', 'sent', { pages_sent: pages, charged_usd: charge, result: r.detail, finished_at: at }))) return;
-    try { if (onCard(fax)) await captureHold(env, fax.payment_intent_id!, charge); }
+    try { if (fax.payment_intent_id) await captureHold(env, fax.payment_intent_id, charge); }
     catch (e: any) { await updateFax(env, fax.id, { payment_error: `Capture failed: ${e?.message ?? e}` }); }
     await dropFaxDoc(env, fax.id);
     await logAudit(env, { id: null, name: 'Faxage' }, 'fax.sent', fax.id, `${to} $${charge.toFixed(2)}`);
-    await tellCustomer(env, fax, `Your fax ${fax.id} went through`, `Your fax to ${fax.to_name} at ${to} went through${r.pages ? ` (${r.pages} page${r.pages === 1 ? '' : 's'})` : ''}.\n\n${onCard(fax) ? `We charged $${charge.toFixed(2)} to the card we held${charge < fax.held_usd ? ` (the hold was $${fax.held_usd.toFixed(2)}; the rest is released)` : ''}.` : `The price is $${charge.toFixed(2)}, paid at the counter.`}\n\nYour faxes: ${env.SITE_URL}/fax\n\n${store.name}\n${store.address}`,
-      `your fax to ${fax.to_name} ${to} went through${r.pages ? ` (${r.pages} page${r.pages === 1 ? '' : 's'})` : ''}. ${onCard(fax) ? `Charged $${charge.toFixed(2)}.` : `Price $${charge.toFixed(2)}, pay at the counter.`}`);
+    await tellCustomer(env, fax, `Your fax ${fax.id} went through`, `Your fax to ${fax.to_name} at ${to} went through${r.pages ? ` (${r.pages} page${r.pages === 1 ? '' : 's'})` : ''}.\n\nWe charged $${charge.toFixed(2)} to the card we held${charge < fax.held_usd ? ` (the hold was $${fax.held_usd.toFixed(2)}; the rest is released)` : ''}.\n\nYour faxes: ${env.SITE_URL}/fax\n\n${store.name}\n${store.address}`,
+      `your fax to ${fax.to_name} ${to} went through${r.pages ? ` (${r.pages} page${r.pages === 1 ? '' : 's'})` : ''}. Charged $${charge.toFixed(2)}.`);
     return;
   }
   if (!(await moveFax(env, fax.id, 'sending', 'failed', { result: r.detail, finished_at: at }))) return;
-  try { if (onCard(fax)) await releaseHold(env, fax.payment_intent_id!); }
+  try { if (fax.payment_intent_id) await releaseHold(env, fax.payment_intent_id); }
   catch (e: any) { await updateFax(env, fax.id, { payment_error: `Release failed: ${e?.message ?? e}` }); }
   await dropFaxDoc(env, fax.id);
   await logAudit(env, { id: null, name: 'Faxage' }, 'fax.failed', fax.id, `${to}: ${r.detail}`);
-  await tellCustomer(env, fax, `Your fax ${fax.id} did not go through`, `Your fax to ${fax.to_name} at ${to} did not go through: ${r.detail}\n\n${onCard(fax) ? 'You have not been charged. The hold on your card is released (your bank may take a few days to show it).' : 'You owe nothing for it.'}\n\nCheck the number and try again: ${env.SITE_URL}/fax\n\n${store.name}\n${store.address}`,
-    `your fax to ${fax.to_name} ${to} did not go through. ${onCard(fax) ? 'You were not charged.' : 'You owe nothing for it.'} Questions? Call ${store.phone}.`);
+  await tellCustomer(env, fax, `Your fax ${fax.id} did not go through`, `Your fax to ${fax.to_name} at ${to} did not go through: ${r.detail}\n\nYou have not been charged. The hold on your card is released (your bank may take a few days to show it).\n\nCheck the number and try again: ${env.SITE_URL}/fax\n\n${store.name}\n${store.address}`,
+    `your fax to ${fax.to_name} ${to} did not go through. You were not charged. Questions? Call ${store.phone}.`);
 }
 
 /** Staff: try a capture or release again after a payment_error. */
 export async function retryPayment(env: Env, id: string): Promise<FaxRow | null> {
   const fax = await getFax(env, id);
-  if (!fax || !fax.payment_error || !onCard(fax)) return fax;
-  if (fax.status === 'sent') await captureHold(env, fax.payment_intent_id!, fax.charged_usd ?? fax.held_usd);
-  else if (fax.status === 'failed') await releaseHold(env, fax.payment_intent_id!);
+  if (!fax || !fax.payment_error || !fax.payment_intent_id) return fax;
+  if (fax.status === 'sent') await captureHold(env, fax.payment_intent_id, fax.charged_usd ?? fax.held_usd);
+  else if (fax.status === 'failed') await releaseHold(env, fax.payment_intent_id);
   else return fax;
   await updateFax(env, id, { payment_error: null });
   return getFax(env, id);

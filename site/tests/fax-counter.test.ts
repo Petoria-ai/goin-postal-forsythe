@@ -1,5 +1,5 @@
 // A fax for a walk-in at the counter (Dec 4 2026): found or made by phone, the two text questions kept apart,
-// card typed into Stripe (held, back to /counter/faxes) or cash (sent now, Stripe never touched, collected after).
+// card typed into Stripe (held, back to /counter/faxes), and a text with the result.
 import { describe, it, expect, vi, beforeAll } from 'vitest';
 import { env } from 'cloudflare:workers';
 
@@ -17,7 +17,7 @@ vi.mock('../src/shipping/notify', async (importOriginal) => ({
 }));
 
 import { POST } from '../src/pages/api/fax';
-import { refreshFax } from '../src/lib/faxFlow';
+import { refreshFax, authorizeFax } from '../src/lib/faxFlow';
 import { getFax, marketingConsent, findCustomer } from '../src/shipping/store';
 import { toBase64, priceFax } from '../src/lib/fax';
 
@@ -38,7 +38,7 @@ describe('a fax for a walk-in customer', () => {
   });
 
   it('card: makes the customer, keeps the two text answers apart, and returns to the counter page', async () => {
-    const r = await call(fax({ pay: 'card', to_number: '3183224444', sms_updates: true, marketing_sms: false }));
+    const r = await call(fax({ to_number: '3183224444', sms_updates: true, marketing_sms: false }));
     expect(r.status).toBe(200);
     expect(r.body).toMatchObject({ pages: 2, held_usd: priceFax(2) });
     expect(r.body.next).toContain('back=counter');
@@ -50,29 +50,30 @@ describe('a fax for a walk-in customer', () => {
     expect(found.body.customer).toMatchObject({ name: 'Ruth Walker', sms_updates: true, marketing_sms: false });
   });
 
-  it('cash: sends at once, never touches Stripe, and texts the price to collect', async () => {
+  it('texts the result when they said yes, and records deals by text only when ticked', async () => {
     stripeCalls.length = 0; texts.length = 0;
-    const r = await call(fax({ pay: 'cash', to_number: '3183225555', sms_updates: true, marketing_sms: true }));
-    expect(r.body.fax).toMatchObject({ status: 'sending', cash: true });
-    const done = await refreshFax(env as any, r.body.id);
-    expect(done).toMatchObject({ status: 'sent', charged_usd: priceFax(2) });
-    expect(stripeCalls).toEqual([]);
-    expect(texts.join('\n')).toMatch(/went through.*pay at the counter/);
+    const r = await call(fax({ to_number: '3183225555', sms_updates: true, marketing_sms: true }));
+    await authorizeFax(env as any, r.body.id, { session_id: 'cs_w', payment_intent_id: 'pi_w' });
+    expect(await refreshFax(env as any, r.body.id)).toMatchObject({ status: 'sent', charged_usd: priceFax(2) });
+    expect(stripeCalls).toEqual([`capture pi_w ${priceFax(2).toFixed(2)}`]);
+    expect(texts.join('\n')).toMatch(/went through.*Charged/);
     const c = await findCustomer(env as any, null, '3185550101');
     expect((await marketingConsent(env as any, c!.id)).sms).toBe(true);
   });
 
-  it('cash that fails: owes nothing, still no Stripe', async () => {
+  it('a failed fax releases the card and says so by text', async () => {
     stripeCalls.length = 0; texts.length = 0;
-    const r = await call(fax({ pay: 'cash', to_number: '3183220000', sms_updates: true })); // the mock fails ...0000
+    const r = await call(fax({ to_number: '3183220000', sms_updates: true })); // the mock fails ...0000
+    await authorizeFax(env as any, r.body.id, { session_id: 'cs_x', payment_intent_id: 'pi_x' });
     expect((await refreshFax(env as any, r.body.id))!.status).toBe('failed');
-    expect(stripeCalls).toEqual([]);
-    expect(texts.join('\n')).toMatch(/did not go through\. You owe nothing/);
+    expect(stripeCalls).toEqual(['release pi_x']);
+    expect(texts.join('\n')).toMatch(/did not go through\. You were not charged/);
   });
 
   it('no texts when they said no to fax updates', async () => {
     texts.length = 0;
-    const r = await call(fax({ pay: 'cash', phone: '3185550202', name: 'Al No-Text', to_number: '3183226666', sms_updates: false }));
+    const r = await call(fax({ phone: '3185550202', name: 'Al No-Text', to_number: '3183226666', sms_updates: false }));
+    await authorizeFax(env as any, r.body.id, { session_id: 'cs_y', payment_intent_id: 'pi_y' });
     await refreshFax(env as any, r.body.id);
     expect(texts).toEqual([]);
   });

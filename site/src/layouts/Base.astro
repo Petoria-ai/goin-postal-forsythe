@@ -188,7 +188,7 @@ import PrintArt from '../components/PrintArt.astro';
       <!-- The print catalog bar (Peter, Nov 25 2026: "i like how vistaprint or 4over has their catalog all over the top"):
            every printing category on every page, each with a big dropdown (src/data/printCatalog.ts). On a phone it is one
            row that swipes sideways and each opens its shop page; the dropdowns open on hover or keyboard focus on wide screens. -->
-      <div class="catbar">
+      <div class="catbar" data-print>
         <div class="wrap catbar-row" role="navigation" aria-label="Print shop">
           {PRINT_CATALOG.map((g) => (
             <div class="cat-drop">

@@ -5,16 +5,18 @@
 // 1. HTTP to HTTPS, permanently (Cloudflare's "Always Use HTTPS" should be on too).
 // 2. Private routes (staff, accounts, orders, the API) get `X-Robots-Tag: noindex` on top of their
 //    PIN, session or order-code protection.
+// 4. The print shop switch (lib/printGate.ts): print pages and links taken out while it is off.
 // 3. A URL that would 404 is checked against the legacy redirect list in src/lib/routes.ts and the
 //    redirects staff add at /counter/seo, and sent on with a 301 when one matches.
 import { defineMiddleware } from 'astro:middleware';
 import { isPrivatePath, canonicalPath } from './lib/seo';
 import { LEGACY_REDIRECTS } from './lib/routes';
+import { gatePrint } from './lib/printGate';
 
 const LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])$/;
 
 export const onRequest = defineMiddleware(async (ctx, next) => {
-  if (ctx.isPrerendered) return next(); // build time: nothing to redirect, no bindings
+  if (ctx.isPrerendered && !import.meta.env.DEV) return next(); // build time: nothing to redirect, no bindings
 
   const url = new URL(ctx.request.url);
   if (url.protocol === 'http:' && !LOCAL.test(url.hostname)) {
@@ -22,7 +24,11 @@ export const onRequest = defineMiddleware(async (ctx, next) => {
     return Response.redirect(url.toString(), 301);
   }
 
-  const res = await next();
+  let res = await next();
+  try {
+    const { env } = await import('./lib/env');
+    res = await gatePrint(env, ctx.request, res);
+  } catch (e) { console.error('print gate', e); }
 
   if (isPrivatePath(url.pathname)) {
     try { res.headers.set('X-Robots-Tag', 'noindex, nofollow'); } catch { /* immutable response */ }

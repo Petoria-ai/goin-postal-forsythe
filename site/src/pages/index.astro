@@ -30,7 +30,7 @@ const money = (n: number) => `$${n.toFixed(2).replace(/\.00$/, '')}`;
   <section class="h2-hero" aria-labelledby="h2-title">
     <div class="h2-hero-text">
       <OpenStatus />
-      <h1 id="h2-title" data-i18n="home.v2.h1">Shipping, mailboxes and printing in Monroe.</h1>
+      <h1 id="h2-title" data-i18n="home.v2.h1" data-print-alt="Shipping and mailboxes in Monroe." data-print-alt-key="home.v2.h1.np">Shipping, mailboxes and printing in Monroe.</h1>
       {online
         ? <p class="h2-lead" data-i18n="home.ps.lead">Enter the address and the box, see USPS, UPS, FedEx and DHL side by side, pay by card, then print at home or show us the QR code at the counter.</p>
         : <p class="h2-lead" data-i18n="home.v2.lead">UPS, FedEx, USPS and DHL at one counter. We pack it, compare carriers and print the label while you wait. Open seven days a week.</p>}
@@ -51,7 +51,7 @@ const money = (n: number) => `$${n.toFixed(2).replace(/\.00$/, '')}`;
           <strong data-i18n="nav.mailboxes">Mailboxes</strong>
           <span><span data-i18n="home.v2.mb.s">Physical or virtual</span>{smallBox && <> · <span data-i18n="shop.from">From</span> {money(smallBox.price6)}</>}</span>
         </a>
-        <a class="h2-door h2-door-outline" href={ALL_PRINTING.href}>
+        <a class="h2-door h2-door-outline" href={ALL_PRINTING.href} data-print>
           <svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/></svg>
           <strong data-i18n="home.v2.print">Print shop</strong>
           <span data-i18n="home.v2.print.s">Shirts, cards, signs and more</span>
@@ -87,7 +87,7 @@ const money = (n: number) => `$${n.toFixed(2).replace(/\.00$/, '')}`;
   </section>
 
   <!-- 4. Featured print shop (the full catalog is the print bar and /printing) -->
-  <section class="h2-section" aria-labelledby="h2-print">
+  <section class="h2-section" aria-labelledby="h2-print" data-print>
     <div class="h2-head">
       <div>
         <p class="h2-kicker" data-i18n="home.v2.print">Print shop</p>

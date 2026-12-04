@@ -6,10 +6,15 @@
 //   on the paid-through date, and overage fees (45 cents a piece over the box's limit) charged to the card on file. Then an email to STAFF_EMAIL listing the boxes
 //   whose 6-month mail hold ended (once each), so their mail goes back to the sender.
 import astro from '@astrojs/cloudflare/entrypoints/server';
+import { gatePrint } from './lib/printGate';
 import { sendDueReminders, holdEndNotices, autoRenewals, billOverages, packageJobs, idExpiryNotices } from './lib/mailboxJobs';
 
 export default {
-  fetch: astro.fetch,
+  // Every request goes through here (assets.run_worker_first), so the pages built ahead get the print shop switch too.
+  async fetch(request: Request, env: Env, ctx: any) {
+    const res = await astro.fetch(request, env, ctx);
+    try { return await gatePrint(env, request, res); } catch (e) { console.error('print gate', e); return res; }
+  },
   async scheduled(_controller: unknown, env: Env, ctx: { waitUntil(p: Promise<unknown>): void }) {
     ctx.waitUntil(sendDueReminders(env, { id: null, name: 'Daily reminders (automatic)' }).then(
       (sent) => console.log(`mailbox reminders: ${sent.length} sent`),
