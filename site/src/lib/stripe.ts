@@ -252,13 +252,15 @@ export async function verifyWebhook(env: Env, request: Request): Promise<Stripe.
 // charged. lib/faxFlow.ts captures the hold when Faxage reports the fax went through (only the pages
 // actually sent, never more than the hold) and cancels it when the fax fails, so the customer pays nothing.
 // A card hold lasts about seven days; faxFlow gives up on a fax still pending after five and releases it.
-export async function createFaxCheckout(env: Env, fax: { id: string; email: string; to: string; pages: number; held_usd: number }): Promise<string> {
+/** back 'counter': a fax staff set up for a walk-in (Counter → Faxes), so Stripe returns to that page. */
+export async function createFaxCheckout(env: Env, fax: { id: string; email: string; to: string; pages: number; held_usd: number }, back: 'fax' | 'counter' = 'fax'): Promise<string> {
   const stripe = await stripeClient(env);
   const site = env.SITE_URL;
-  if (!stripe) return `${site}/api/mock-paid?order=${fax.id}`;
+  const page = back === 'counter' ? '/counter/faxes' : '/fax';
+  if (!stripe) return `${site}/api/mock-paid?order=${fax.id}${back === 'counter' ? '&back=counter' : ''}`;
   const session = await stripe.checkout.sessions.create({
     mode: 'payment',
-    customer_email: fax.email,
+    ...(fax.email ? { customer_email: fax.email } : {}),
     client_reference_id: fax.id,
     payment_intent_data: { capture_method: 'manual', description: `Fax ${fax.id} to ${fax.to}` },
     line_items: [{
@@ -269,8 +271,8 @@ export async function createFaxCheckout(env: Env, fax: { id: string; email: stri
         product_data: { name: `Fax to ${fax.to}, ${fax.pages} page${fax.pages === 1 ? '' : 's'}`, description: `Held on your card, charged only when the fax goes through. ${store.name}, fax ${fax.id}.` },
       },
     }],
-    success_url: `${site}/fax?sent=${fax.id}&session_id={CHECKOUT_SESSION_ID}`,
-    cancel_url: `${site}/fax?cancelled=${fax.id}`,
+    success_url: `${site}${page}?sent=${fax.id}&session_id={CHECKOUT_SESSION_ID}`,
+    cancel_url: `${site}${page}?cancelled=${fax.id}`,
   });
   return session.url!;
 }

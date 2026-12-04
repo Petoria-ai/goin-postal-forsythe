@@ -25,7 +25,7 @@ export const GET: APIRoute = async ({ url, redirect }) => {
   if (ref.startsWith('FX-')) { // an online fax (Peter, Dec 3 2026): the demo card hold
     if (!(await getFax(env, ref))) return new Response('No such fax', { status: 404 });
     await authorizeFax(env, ref, { session_id: null, payment_intent_id: `mock_pi_${ref}` });
-    return redirect(`/fax?sent=${ref}`);
+    return redirect(`${url.searchParams.get('back') === 'counter' ? '/counter/faxes' : '/fax'}?sent=${ref}`);
   }
   if (ref.startsWith('PO-')) { // a print order (Peter, Nov 25 2026): the demo payment
     const o = await getPrintOrder(env, ref);
