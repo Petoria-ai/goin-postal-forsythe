@@ -103,7 +103,7 @@ export const POST: APIRoute = async ({ request }) => {
 
     const cid = await readSession(env, request.headers.get('cookie'));
     const me = cid ? await getCustomer(env, cid) : null;
-    if (!me || !me.email) return json({ error: 'Sign in first' }, 401);
+    if (!me) return json({ error: 'Sign in first' }, 401);
 
     if (b.action === 'list') {
       const mine = await listFaxes(env, { customer_id: me.id, limit: 50 });
@@ -117,9 +117,9 @@ export const POST: APIRoute = async ({ request }) => {
     }
     if (b.action === 'send') {
       if (!(await onlineFaxOn(env))) return json({ error: 'Online faxing is not open yet. Please send your fax at the counter.' }, 503);
-      const { id, to_number, to_name, file_name, pages, held_usd } = await buildFax(env, b, me.name || me.email || 'Customer');
-      await createFax(env, { id, customer_id: me.id, email: me.email, to_number, to_name, file_name, pages, held_usd });
-      const next = await createFaxCheckout(env, { id, email: me.email, to: formatFaxNumber(to_number), pages, held_usd });
+      const { id, to_number, to_name, file_name, pages, held_usd } = await buildFax(env, b, (me.name !== 'Customer' && me.name) || me.email || 'Customer');
+      await createFax(env, { id, customer_id: me.id, email: me.email ?? '', to_number, to_name, file_name, pages, held_usd });
+      const next = await createFaxCheckout(env, { id, email: me.email ?? '', to: formatFaxNumber(to_number), pages, held_usd });
       return json({ id, pages, held_usd, next });
     }
     return json({ error: 'Unknown action' }, 400);

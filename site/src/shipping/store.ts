@@ -1855,6 +1855,13 @@ export async function getLogin(env: Env, customerId: string): Promise<LoginRow |
   return mem.logins.get(customerId) ?? null;
 }
 /** Set or replace a customer's password hash. Callers must have proven the email first (a link) or be signed in. */
+/** Put an email on a customer who had none (phone-only, Dec 5 2026), once the email is proven by its link. */
+export async function setCustomerEmail(env: Env, id: string, email: string): Promise<void> {
+  const e = normEmail(email);
+  if (!e) return;
+  if (env.DB) { await env.DB.prepare('UPDATE customers SET email = ?2, consent_email = 1 WHERE id = ?1 AND email IS NULL').bind(id, e).run(); return; }
+  const c = mem.customers.get(id); if (c && !c.email) { c.email = e; c.consent_email = 1; }
+}
 export async function setPasswordHash(env: Env, customerId: string, h: { hash: string; salt: string; iter: number }): Promise<void> {
   const t = now();
   if (env.DB) {

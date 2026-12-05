@@ -4,7 +4,7 @@ import Base from '../../layouts/Base.astro';
 import { store } from '../../data/store';
 import { env } from '../../lib/env';
 import { consumeLoginTokenFull, readSession, signSession, sessionCookie, safeNext } from '../../lib/session';
-import { upsertCustomer, setPasswordHash, markEmailVerified, getLogin, setCustomerName } from '../../shipping/store';
+import { upsertCustomer, setPasswordHash, markEmailVerified, getLogin, setCustomerName, setCustomerEmail } from '../../shipping/store';
 import { marketingConsent } from '../../shipping/store';
 import { CONSENT_WORDING, loggedWording } from '../../lib/consent';
 import { recordConsent } from '../../shipping/store';
@@ -25,6 +25,8 @@ const token = Astro.url.searchParams.get('token');
 if (token) {
   const t = await consumeLoginTokenFull(env, token);
   const email = t?.email ?? null;
+  // Adding an email to an account made by phone (Dec 5 2026): only when no other account has taken the email meanwhile.
+  if (t?.attach && email && !(await findCustomer(env, email, null))) await setCustomerEmail(env, t.attach, email);
   // A sign-up link makes the account if it's new, and only now, with the email proven, sets the password.
   if (t?.pw && email && !(await findCustomer(env, email, null))) await upsertCustomer(env, { name: t.name || 'Customer', email });
   const c = email ? await findCustomer(env, email, null) : null;
@@ -96,6 +98,8 @@ const savedCards = savedDesigns.filter((d) => d.product === 'card').map((d) => {
   const extras = Object.values(picks).map((code) => CARD_OPTIONS.find((o) => o.code === code)).filter((o) => o && !o.default).map((o) => o!);
   return { ...d, svg, extras };
 });
+import { phoneLoginReady } from '../../lib/phoneLogin';
+const phoneOk = phoneLoginReady(env);
 ---
 <Base title={`Your account · ${store.name}`} description="Sign in with your email, keep your addresses, see your orders, ship again in two clicks.">
   <section class="hero">
@@ -113,6 +117,8 @@ const savedCards = savedDesigns.filter((d) => d.product === 'card').map((d) => {
         <button class="btn" type="submit" data-i18n="acct.signin">Sign in</button>
         <p><button type="button" class="linkish" id="forgotBtn" data-i18n="acct.forgot">Forgot your password? Email me a sign-in link</button></p>
         <p id="msg" role="alert"></p>
+        <!-- Just faxing (Dec 5 2026): sign in with a phone number and a texted code on the fax page instead. -->
+        {phoneOk && <p class="muted"><a href="/fax" data-i18n="acct.phonefax">Just here to fax? Sign in with your phone number instead</a></p>}
       </form>
       <form id="signup" class="card auth">
         <h3 data-i18n="acct.create.h">Create a free account</h3>
@@ -167,8 +173,18 @@ const savedCards = savedDesigns.filter((d) => d.product === 'card').map((d) => {
           <p class="btnrow"><button class="btn small" type="submit" data-i18n="acct.save">Save</button> <button class="btn small kraft" type="button" id="logout" data-i18n="acct.logout">Sign out</button></p>
         </form>
         <!-- Marketing choices (Peter, Nov 14 2026): change them anytime; each change is logged with its wording. -->
+        <!-- Signed in by phone, no email yet (Dec 5 2026): add one with a password for the rest of the website. -->
+        {!me.email && (
+          <form id="addEmail" class="pwf">
+            <h3 data-i18n="acct.addemail.h">Add an email and password</h3>
+            <p class="muted" data-i18n="acct.addemail.p">For mailboxes and the rest of the website. Your faxes stay right here, and you can still sign in with your phone number.</p>
+            <label><span data-i18n="f.email">Email</span> <input name="email" type="email" required autocomplete="email" /></label>
+            <label><span data-i18n="acct.pw">Password</span> <input name="password" type="password" required autocomplete="new-password" minlength="8" /></label>
+            <p><button class="btn small" type="submit" data-i18n="acct.addemail.go">Send the confirmation email</button></p>
+          </form>
+        )}
         <!-- Password (Peter, Nov 14 2026): set one after signing in by link, or change it. -->
-        <form id="pwf" class="pwf">
+        <form id="pwf" class="pwf" hidden={!me.email}>
           <h3 data-i18n="acct.pw">Password</h3>
           <p class="muted" data-i18n="acct.pw.set.p">Set a password to sign in quickly next time, or change the one you have.</p>
           <label><span data-i18n="acct.pw">Password</span> <input name="password" type="password" required minlength="8" autocomplete="new-password" /></label>
@@ -372,6 +388,14 @@ const savedCards = savedDesigns.filter((d) => d.product === 'card').map((d) => {
       ev.preventDefault();
       const f = ev.target as HTMLFormElement, input = f.querySelector('[name=password]') as HTMLInputElement;
       try { await apiCoded({ action: 'set_password', password: input.value }); input.value = ''; msg().className = ''; msg().textContent = t('acct.pw.saved'); }
+      catch (e: any) { msg().className = 'err'; msg().textContent = codeMsg(e); }
+    });
+    // Signed in by phone: add an email and password (Dec 5 2026); a link to the email finishes it.
+    $('addEmail')?.addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const f = ev.target as HTMLFormElement;
+      const val = (n: string) => (f.querySelector(`[name=${n}]`) as HTMLInputElement).value;
+      try { const j = await apiCoded({ action: 'add_email', email: val('email'), password: val('password') }); msg().className = 'card'; msg().textContent = t('acct.addemail.sent'); devLink(msg(), j.mock_link); f.querySelector('button[type=submit]')!.setAttribute('disabled', ''); }
       catch (e: any) { msg().className = 'err'; msg().textContent = codeMsg(e); }
     });
     $('forgotBtn')?.addEventListener('click', async () => {

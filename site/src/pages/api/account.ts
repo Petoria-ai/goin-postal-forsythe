@@ -13,6 +13,7 @@ import { upsertCustomer, getCustomer, findCustomer, saveCustomerAddress, deleteC
 import { getOrder, saveOrder } from '../../lib/orders';
 import { recordConsent } from '../../shipping/store';
 import { isChannel, loggedWording } from '../../lib/consent';
+import { sendPhoneCode, checkPhoneCode } from '../../lib/phoneLogin';
 
 // Customer accounts (T20). login { email } emails a magic link; the rest need the session cookie:
 // name { name }, save_address { label, address }, delete_address { id }, logout.
@@ -73,8 +74,32 @@ export const POST: APIRoute = async ({ request }) => {
       const token = await createSignupToken(env, email, { pw, name: String(b.name ?? '').trim().slice(0, 60) || undefined, phone, mkt });
       const next = safeNext(b.next);
       const link = `${env.SITE_URL}/account?token=${token}${next !== '/account' ? `&next=${encodeURIComponent(next)}` : ''}`;
-      const mock = await sendEmail(env, email, `Confirm your email for ${store.name}`, `Click to confirm your email and finish setting up your ${store.name} account (the link works once, for thirty minutes):\n\n${link}\n\nIf you did not ask for this, ignore it; nothing changes.`);
+      // Already a customer (the counter saved this email, Dec 5 2026): the email says so; the link only adds the password.
+      const known = await findCustomer(env, email, null);
+      const mock = known
+        ? await sendEmail(env, email, `You already have an account with ${store.name}`, `Good news: you already have an account with us (we set it up when you visited the store), with your faxes and everything else in it.\n\nClick to set your password and sign in (the link works once, for thirty minutes):\n\n${link}\n\nIf you did not ask for this, ignore it; nothing changes.`)
+        : await sendEmail(env, email, `Confirm your email for ${store.name}`, `Click to confirm your email and finish setting up your ${store.name} account (the link works once, for thirty minutes):\n\n${link}\n\nIf you did not ask for this, ignore it; nothing changes.`);
       return json({ ok: true, sent: true, ...(mock ? { mock_link: link } : {}) });
+    }
+    // Sign in with a phone number and a texted code (Peter, Dec 5 2026), for customers who only want to fax:
+    // phone_code { phone } texts the code; phone_login { phone, code, name? } signs in to the customer with that
+    // phone, or makes one. Fax results are texted to them (they have no email), so updates by text are switched on.
+    if (b.action === 'phone_code') {
+      const r = await sendPhoneCode(env, b.phone, request.headers.get('cf-connecting-ip') ?? 'local');
+      return r.ok ? json({ ok: true, sent: true, ...(r.mock_code ? { mock_code: r.mock_code } : {}) }) : json({ error: r.error }, r.status);
+    }
+    if (b.action === 'phone_login') {
+      const r = await checkPhoneCode(env, b.phone, b.code);
+      if (!r.ok) return json({ error: r.error }, 401);
+      const found = await findCustomer(env, null, r.phone);
+      const name = String(b.name ?? '').trim().slice(0, 60);
+      const id = found
+        ? (await upsertCustomer(env, { name: found.name && found.name !== 'Customer' ? found.name : (name || 'Customer'), email: found.email, phone: r.phone, sms: true }))
+        : await upsertCustomer(env, { name: name || 'Customer', phone: r.phone, sms: true });
+      if (!id) return json({ error: 'Could not sign you in. Ask us at the counter.' }, 500);
+      await logAudit(env, { id: null, name: 'Customer' }, 'account.phone_login', id, found ? 'signed in by text' : 'new account by text');
+      const secure = new URL(request.url).protocol === 'https:';
+      return new Response(JSON.stringify({ ok: true, next: safeNext(b.next) }), { headers: { 'Content-Type': 'application/json', 'Set-Cookie': sessionCookie(await signSession(env, id), secure) } });
     }
     if (b.action === 'logout') return new Response(JSON.stringify({ ok: true }), { headers: { 'Content-Type': 'application/json', 'Set-Cookie': clearCookie() } });
     const id = await readSession(env, request.headers.get('cookie'));
@@ -97,6 +122,23 @@ export const POST: APIRoute = async ({ request }) => {
       return json({ ok: true });
     }
     // Set or change the password while signed in (also how "forgot password" ends: sign in by link, then set a new one).
+    // A customer signed in by phone adds an email and a password (Dec 5 2026), for the rest of the website (mailboxes
+    // and more). The link goes to the email; opening it puts the email and password on this same account.
+    if (b.action === 'add_email') {
+      if (c.email) return json({ error: 'Your account already has an email.' }, 400);
+      const email = String(b.email ?? '').trim().toLowerCase();
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return json({ error: 'A valid email is needed' }, 400);
+      if (await findCustomer(env, email, null)) return json({ error: 'That email already has an account with us. Sign in with it, or ask us at the counter to put them together.' }, 409);
+      const problem = passwordProblem(String(b.password ?? ''), email);
+      if (problem) return json({ error: 'Use at least 8 characters, and not a common password.', code: `pw_${problem}` }, 400);
+      const ip = request.headers.get('cf-connecting-ip') ?? 'local';
+      if (await tooManyFails(env, `su:${ip}`, 20)) return json({ error: 'Too many tries. Wait 15 minutes.', code: 'locked' }, 429);
+      await recordFail(env, `su:${ip}`);
+      const token = await createSignupToken(env, email, { pw: await hashPassword(String(b.password)), attach: c.id });
+      const link = `${env.SITE_URL}/account?token=${token}`;
+      const mock = await sendEmail(env, email, `Confirm your email for ${store.name}`, `Click to add this email and your password to your ${store.name} account (the link works once, for thirty minutes):\n\n${link}\n\nAfter that you can sign in with your email and password, or with your phone number as before.\n\nIf you did not ask for this, ignore it; nothing changes.`);
+      return json({ ok: true, sent: true, ...(mock ? { mock_link: link } : {}) });
+    }
     if (b.action === 'set_password') {
       const problem = passwordProblem(String(b.password ?? ''), c.email ?? '');
       if (problem) return json({ error: 'Use at least 8 characters, and not a common password.', code: `pw_${problem}` }, 400);
