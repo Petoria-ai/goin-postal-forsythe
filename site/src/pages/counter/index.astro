@@ -2,33 +2,72 @@
 export const prerender = false;
 import Base from '../../layouts/Base.astro';
 import StaffSession from '../../components/StaffSession.astro';
+import DashIcon from '../../components/DashIcon.astro';
 
-// The counter's front door (v1.78.0): /counter from the footer's Staff link or typed in. The PIN is
-// checked once with the staff API's `me` and the page then lists every staff page with who you are
-// and your role. Each counter page still asks for the PIN in its own box; this page is the map.
-// The same groups as the staff menu (src/data/staffNav.ts).
-import { visibleNav } from '../../data/staffNav';
+// The counter's front door (v1.78.0): /counter from the footer's Staff link or typed in. The PIN is checked once with
+// the staff API's `me`. Since Dec 5 2026 (Peter: "make it like a dashboard like how twilio does it ... easier for me to
+// know where everything is") a signed-in person sees a dashboard: a side menu of every group, a greeting with their
+// role, four big buttons for the jobs done most, and every page as a tile with a picture and one line on what it is
+// for. The groups, icons and lines come from src/data/staffNav.ts, the same list as the staff menu on every page.
+import { visibleNav, QUICK, descKey } from '../../data/staffNav';
 ---
 <Base title="Counter">
-  <section class="hero">
+  <section class="hero dash-signin-hero" id="signinHero">
     <h1 data-i18n="st.in.h1">Staff sign-in</h1>
     <p class="lead" data-i18n="st.in.lead">Type your staff PIN to open the counter pages. Each page asks for the PIN again in its own box.</p>
   </section>
-  <div class="grid">
-    <form class="card" id="signin" autocomplete="off">
-      <label><span data-i18n="st.pin">Staff PIN</span> <input id="pin" type="password" inputmode="numeric" autocomplete="off" autofocus /></label>
-      <p><button class="btn" type="submit" data-i18n="st.in.go">Sign in</button> <span id="msg" role="alert"></span></p>
-    </form>
-    <StaffSession />
-    <div class="card hidden" id="pages">
-      <p><strong data-i18n="st.in.hello">Signed in as</strong> <span id="who"></span></p>
-      <div class="snav-home-groups">{visibleNav().map((g) => (
-        <div><h3 data-i18n={g.key}>{g.label}</h3>
-          <ul class="ps-links">{g.links.map((l) => <li data-min={l.min}><a href={l.href} data-i18n={l.key}>{l.label}</a></li>)}</ul></div>
-      ))}</div>
+  <form class="card dash-signin" id="signin" autocomplete="off">
+    <label><span data-i18n="st.pin">Staff PIN</span> <input id="pin" type="password" inputmode="numeric" autocomplete="off" autofocus /></label>
+    <p><button class="btn" type="submit" data-i18n="st.in.go">Sign in</button> <span id="msg" role="alert"></span></p>
+  </form>
+  <StaffSession />
+
+  <div class="dash hidden" id="pages">
+    <aside class="dash-side" aria-label="Staff pages">
+      {visibleNav().map((g) => (
+        <div class="dash-side-group">
+          <p class="dash-side-h" data-i18n={g.key}>{g.label}</p>
+          <ul>{g.links.map((l) => <li data-min={l.min}><a href={l.href}><DashIcon name={l.icon} size={18} /><span data-i18n={l.key}>{l.label}</span></a></li>)}</ul>
+        </div>
+      ))}
+    </aside>
+    <div class="dash-main">
+      <header class="dash-head">
+        <div>
+          <h1 id="hi">Hi</h1>
+          <p class="muted" data-i18n="st.dash.lead">Everything at the counter, in one place.</p>
+        </div>
+        <p class="dash-who"><span class="dash-role" id="role"></span> <span class="sr-only" data-i18n="st.in.hello">Signed in as</span> <span id="who" class="sr-only"></span>
+          <button type="button" class="btn small kraft" id="dashOut" data-i18n="st.sess.out">Sign out</button></p>
+      </header>
+
+      <section class="dash-sec">
+        <h2 data-i18n="st.dash.quick">Quick start</h2>
+        <div class="dash-quick">{QUICK.map((q) => (
+          <a class="dash-qcard" href={q.href}>
+            <span class="dash-ico-wrap"><DashIcon name={q.icon} size={26} /></span>
+            <strong data-i18n={q.key}>{q.label}</strong>
+            <span class="dash-desc" data-i18n={q.dkey}>{q.desc}</span>
+            <span class="dash-go" aria-hidden="true">→</span>
+          </a>
+        ))}</div>
+      </section>
+
+      {visibleNav().map((g) => (
+        <section class="dash-sec">
+          <h2 data-i18n={g.key}>{g.label}</h2>
+          <ul class="dash-tiles">{g.links.map((l) => (
+            <li data-min={l.min}><a class="dash-tile" href={l.href}>
+              <span class="dash-ico-wrap"><DashIcon name={l.icon} /></span>
+              <span><strong data-i18n={l.key}>{l.label}</strong><span class="dash-desc" data-i18n={descKey(l)}>{l.desc}</span></span>
+            </a></li>
+          ))}</ul>
+        </section>
+      ))}
     </div>
   </div>
   <script>
+    import { t, tf } from '../../i18n';
     const $ = (id: string) => document.getElementById(id)!;
     $('signin').addEventListener('submit', async (ev) => {
       ev.preventDefault();
@@ -37,13 +76,21 @@ import { visibleNav } from '../../data/staffNav';
       const j = await res.json();
       if (!res.ok) { msg.className = 'err'; msg.textContent = j.error || 'Wrong PIN'; return; }
       msg.textContent = '';
-      $('who').textContent = `${j.user.name} (${j.user.role})`;
+      const role = String(j.user.role);
+      $('who').textContent = `${j.user.name} (${role})`;
+      $('hi').textContent = tf('st.dash.hi', { name: String(j.user.name).replace(/\s*\(.*\)$/, '') });
+      $('role').textContent = t(`st.dash.role.${role}`);
+      $('role').dataset.role = role;
       // Remember only the role for this tab, so the staff menu on each page hides manager-only pages from counter staff.
-      try { sessionStorage.setItem('staff_role', j.user.role); } catch {}
+      try { sessionStorage.setItem('staff_role', role); } catch {}
       const rank: Record<string, number> = { counter: 1, manager: 2, owner: 3 };
-      for (const li of document.querySelectorAll<HTMLElement>('#pages li[data-min]')) li.hidden = (rank[j.user.role] ?? 0) < (rank[li.dataset.min!] ?? 9);
+      for (const li of document.querySelectorAll<HTMLElement>('#pages li[data-min]')) li.hidden = (rank[role] ?? 0) < (rank[li.dataset.min!] ?? 9);
       $('pages').classList.remove('hidden');
       $('signin').classList.add('hidden');
+      $('signinHero').classList.add('hidden');
+      document.body.classList.add('dash-on');
     });
+    // Same as the session chip's Sign out: forget the PIN in this browser and reload.
+    $('dashOut').addEventListener('click', () => (document.getElementById('ssChipOut') as HTMLButtonElement | null)?.click());
   </script>
 </Base>

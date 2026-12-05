@@ -1408,7 +1408,7 @@ table.hours td { padding: 2px 0; }
 .brand-store { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; }
 .brand-store { max-width: none; }
 .brand-store > a { color: inherit; text-decoration: none; max-width: 15rem; }
-@media (max-width: 700px) { .brand-store > a { max-width: 14rem; } }
+@media (max-width: 700px) { .brand-store > a { max-width: min(12rem, 100vw - 8rem); } } /* clears the Log in button at every text size */
 .brand-store a:hover { text-decoration: underline; }
 .open-status.compact { font-size: .74rem; margin: 0; padding: .18em .7em .18em .55em; letter-spacing: 0; }
 @media (max-width: 700px) { .open-status.compact { font-size: .66rem; padding: .12em .6em .12em .5em; } }
@@ -1650,3 +1650,43 @@ main .svc-cards a { color: var(--ink); text-decoration: none; }
   .ed-top .btn { min-width: 0; }
   .ed-panel { border-right: 0; border-radius: 18px 18px 0 0; box-shadow: 0 -6px 20px rgba(0, 0, 0, .08); position: relative; max-height: none; }
 }
+
+/* ---- Counter dashboard (Dec 5 2026, Peter: "make it like a dashboard like how twilio does it") ----
+   src/pages/counter/index.astro: a soft side menu, a greeting with the role, four big buttons, then every page as a tile. */
+.dash-signin { max-width: 26rem; }
+.dash { display: grid; grid-template-columns: 15rem 1fr; gap: 2rem; align-items: start; margin: 1rem 0 2rem; }
+.dash.hidden { display: none; }
+.dash-side { position: sticky; top: 1rem; background: var(--soft-blue); border-radius: var(--radius); padding: 1rem .75rem; }
+.dash-side-group + .dash-side-group { margin-top: .9rem; }
+.dash-side-h { margin: 0 0 .25rem .6rem; font-size: .78rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.dash-side ul { list-style: none; margin: 0; padding: 0; }
+.dash-side li[hidden] { display: none; }
+main .dash-side a { display: flex; align-items: center; gap: .6rem; padding: .45rem .6rem; border-radius: 10px; color: var(--ink); text-decoration: none; font-weight: 600; font-size: .95rem; }
+main .dash-side a:hover { background: #fff; color: var(--navy); }
+.dash-side .dash-ico { color: var(--navy); flex: none; }
+.dash-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; flex-wrap: wrap; margin-bottom: .5rem; }
+.dash-head h1 { margin: 0; font-size: clamp(1.9rem, 4vw, 2.8rem); line-height: 1.1; }
+.dash-head .muted { margin: .35rem 0 0; }
+.dash-who { margin: .4rem 0 0; display: flex; align-items: center; gap: .6rem; }
+.dash-role { display: inline-block; padding: .2rem .75rem; border-radius: 999px; border: 1.5px solid var(--navy); color: var(--navy); font-weight: 700; font-size: .85rem; }
+.dash-role[data-role="owner"] { border-color: var(--red); color: var(--red); }
+.dash-sec { margin-top: 1.6rem; }
+.dash-sec h2 { margin: 0 0 .7rem; font-size: .85rem; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); font-weight: 800; }
+.dash-quick { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); }
+main a.dash-qcard { position: relative; display: flex; flex-direction: column; gap: .35rem; padding: 1.2rem 1.2rem 1.1rem; background: #fff; border: 1px solid var(--hair); border-radius: var(--radius); box-shadow: 0 2px 10px var(--shadow); color: var(--ink); text-decoration: none; transition: border-color .15s, box-shadow .15s, transform .15s; }
+main a.dash-qcard:hover { border-color: var(--navy); box-shadow: 0 6px 18px var(--shadow); transform: translateY(-2px); color: var(--ink); }
+.dash-qcard strong { font-size: 1.1rem; color: var(--navy); }
+.dash-qcard .dash-go { position: absolute; top: 1.1rem; right: 1.2rem; color: var(--navy); font-weight: 800; }
+.dash-ico-wrap { display: inline-grid; place-items: center; width: 2.6rem; height: 2.6rem; border-radius: 12px; background: var(--soft-blue); color: var(--navy); flex: none; }
+.dash-qcard:first-child .dash-ico-wrap { background: var(--soft-red); color: var(--red); }
+.dash-desc { display: block; color: var(--muted); font-size: .9rem; font-weight: 400; line-height: 1.35; }
+.dash-tiles { list-style: none; margin: 0; padding: 0; display: grid; gap: .75rem; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); }
+.dash-tiles li[hidden] { display: none; }
+main a.dash-tile { display: flex; align-items: center; gap: .85rem; height: 100%; box-sizing: border-box; padding: .85rem 1rem; background: #fff; border: 1px solid var(--hair); border-radius: var(--radius-s); color: var(--ink); text-decoration: none; transition: border-color .15s, box-shadow .15s; }
+main a.dash-tile:hover { border-color: var(--navy); box-shadow: 0 4px 14px var(--shadow); color: var(--ink); }
+.dash-tile strong { display: block; color: var(--navy); font-size: 1rem; }
+body.dash-on .ss-chip { display: none; }
+@media (prefers-reduced-motion: reduce) { main a.dash-qcard, main a.dash-tile { transition: none; } main a.dash-qcard:hover { transform: none; } }
+@media (max-width: 860px) { .dash { grid-template-columns: 1fr; } .dash-side { display: none; } }
+html:root[data-contrast="high"] .dash-side, html:root[data-contrast="high"] .dash-ico-wrap { background: #fff; border: 2px solid #000; }
+html:root[data-contrast="high"] main a.dash-qcard, html:root[data-contrast="high"] main a.dash-tile { border: 2px solid #000; box-shadow: none; }
