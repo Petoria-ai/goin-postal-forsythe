@@ -34,7 +34,7 @@ Until step 7, the site runs only on your own computer (`npm run dev` in `site/`)
 ## 4. Set up Cloudflare (Claude can walk you through each screen)
 
 - [ ] Connect the GitHub repo `Petoria-ai/goin-postal-forsythe` (Workers & Pages, Import a repository; connected Dec 6). Settings → Build: production branch `peter`, root directory `site`, build command `npm run build`, deploy command `npx wrangler deploy --var SITE_URL:https://<your domain>`. The first build used `main` with no build command; check the build log shows `peter`.
-- [x] Create the KV namespace `ORDERS` and the D1 database `goin-postal`; paste both ids into `site/wrangler.jsonc` (done Dec 3: both ids are in).
+- [x] Create the KV namespace `ORDERS` and the D1 database `goin-postal` **in the store's Cloudflare account** and paste both ids into `site/wrangler.jsonc` (redone Dec 6: the Dec 3 ids were in another account; they stay as `preview_` ids so local copies keep their data).
 - [ ] Run `npm run db:remote` once to create the database tables.
 - [ ] **Bring over the customers already typed in on the laptop** (see "Moving the laptop's customers" below), so nobody is re-entered one by one.
 - [ ] Settings for the build: `PUBLIC_SITE_URL=https://<your domain>`. This turns the site from pre-launch (hidden from Google) to live. In `wrangler.jsonc`, set `SITE_URL` to the same address.

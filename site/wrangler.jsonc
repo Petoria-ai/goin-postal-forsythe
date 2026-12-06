@@ -8,16 +8,19 @@
   // Our own entry (Astro's handler plus the daily jobs) and when the daily jobs run (Peter, Nov 17 2026).
   "main": "./src/worker.ts",
   "triggers": { "crons": ["0 15 * * *"] },
+  // Dec 6 2026: `id` / `database_id` are the live ones in the store's Cloudflare account. The `preview_` ids are the
+  // older ids that the laptop's and PC's local copies (npm run dev) keep their data under, so local customers and
+  // mailbox files stay where they are. Never remove the preview ids before the laptop's data is moved (launch checklist).
   "kv_namespaces": [
     // Orders: quote -> paid -> labeled. Create the real namespace with
     // `npx wrangler kv namespace create ORDERS` and paste its id here.
-    { "binding": "ORDERS", "id": "59bce35b112849ad83d51f77bd196445" }
+    { "binding": "ORDERS", "id": "ece6bf2bcdef4da0bdb3033829b243c9", "preview_id": "59bce35b112849ad83d51f77bd196445" }
   ],
   "d1_databases": [
     // Shipping client records: shipments, customers, drop-offs, tracking, rules, staff, print queue.
     // Create with `npx wrangler d1 create goin-postal`, paste the id, then
     // `npx wrangler d1 execute goin-postal --file db/schema.sql`.
-    { "binding": "DB", "database_name": "goin-postal", "database_id": "c87e273d-aae5-4054-8dd3-53af713364ec" }
+    { "binding": "DB", "database_name": "goin-postal", "database_id": "d08886c2-9ba9-4f9e-aec1-153064fbc0cc", "preview_database_id": "c87e273d-aae5-4054-8dd3-53af713364ec" }
   ],
   "vars": {
     "STORE_ID": "forsythe",
