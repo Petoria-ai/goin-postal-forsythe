@@ -4,6 +4,20 @@ Everything that has to happen to put the Goin' Postal Monroe website live, in or
 
 Until step 7, the site runs only on your own computer (`npm run dev` in `site/`). Nothing here is deployed by Claude: each step is done by Peter (or Rin), with Claude helping on the screens.
 
+## Where we left off (Dec 6 2026)
+
+The site is **live in pre-launch mode** (hidden from Google) on Cloudflare: Workers & Pages → `goin-postal-forsythe`, built from the `peter` branch on every push (`goin-postal-forsythe.holsompostal.workers.dev`, domain **goinpostalmonroe.com**). Done today: build settings, live KV and D1 ids, database tables (`npm run db:remote`), `OWNER_PIN` / `COUNTER_PIN` / `DOCS_KEY`, Always Use HTTPS, Stripe live key and webhook.
+
+**Pick up here, in order:**
+1. Open `https://goinpostalmonroe.com`. If it doesn't load, check the worker's **Domains** tab lists `goinpostalmonroe.com` and `www.goinpostalmonroe.com` as custom domains.
+2. Sign in at `/counter` with the owner PIN → **Settings** → turn **Print shop** off (Preview on this computer to keep seeing it).
+3. **Resend**: check the domain shows Verified, create a `re_` API key (Sending access), and add Cloudflare secrets `RESEND_API_KEY`, `MAIL_FROM` (`Goin' Postal Monroe <hello@goinpostalmonroe.com>`), `STAFF_EMAIL`. Test by creating an account at `/account` with your own email. Optional: Cloudflare Email Routing so replies to `hello@` reach your inbox.
+4. **Twilio**: when the brand is approved, buy a 318 SMS number and submit the Low Volume Mixed campaign (privacy link `https://goinpostalmonroe.com/privacy#sms`). When the campaign is approved, add `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM` as Cloudflare secrets.
+5. **Faxage**: type the login on Counter → Settings, send a test fax to the store's own fax (a real card hold through Stripe), then turn Online faxing on.
+6. Contact form (Formspree), then moving the laptop's customers over (section below), then going fully public (`PUBLIC_SITE_URL`).
+
+Never run `npx wrangler deploy` by hand: pushes to `peter` deploy. Keep the laptop's `site\.wrangler` folder safe until the customers are moved.
+
 ## 1. Finish the site (on your computer)
 
 - [ ] Click through every page and send Claude one list of changes per round.
@@ -26,33 +40,33 @@ Until step 7, the site runs only on your own computer (`npm run dev` in `site/`)
 - [x] **Buy the domain** (about $10–15 a year). Buying it at Cloudflare is the simplest, because the site is hosted there.
 - [x] **Cloudflare account**, signed up with the store's email.
 - [ ] **Formspree** form for the contact page. Paste its address into `formEndpoint` in `site/src/data/store.ts` (it says `REPLACE_ME` now).
-- [ ] **Resend** (customer emails) with the new domain verified, so emails come from `@<your domain>`.
-- [ ] **Twilio** (text messages), optional. It costs a little per text; without it, the site only sends emails.
-- [ ] **Stripe** live keys, only if customers will pay online for cards or prints.
+- [ ] **Resend** (customer emails) with the new domain verified, so emails come from `@<your domain>`. (Dec 6: account made, DNS records added by Resend's auto-configure. Left: confirm Verified, make the `re_` key, add the three secrets below.)
+- [ ] **Twilio** (text messages), optional. It costs a little per text; without it, the site only sends emails. (Dec 6: account upgraded? Business profile and A2P brand submitted as **Low Volume Standard**, awaiting verification. Left: buy a 318 number with SMS, then the **Low Volume Mixed** campaign once the brand is approved; the campaign wording is in the Dec 6 AGENDA log line.)
+- [x] **Stripe** live keys, only if customers will pay online for cards or prints. (Dec 6: live restricted key `rk_live_`, "Full access except sensitive operations", saved on Settings.)
 - [ ] **S&S Activewear** and **SanMar** wholesale accounts (free; EIN and a Louisiana resale certificate). They give the official photos of the exact blanks the shop sells (S&S: Gildan, Comfort Colors, Bella+Canvas, Next Level and most others; SanMar: Port & Company, Sport-Tek), and wholesale blanks for in-store printing. With an S&S API key, Claude pulls the photos in automatically; until then the shop shows drawings. Gelato's own mockups are licensed only for showing products inside Gelato's platform, so they aren't used.
 
 ## 4. Set up Cloudflare (Claude can walk you through each screen)
 
-- [ ] Connect the GitHub repo `Petoria-ai/goin-postal-forsythe` (Workers & Pages, Import a repository; connected Dec 6). Settings → Build: production branch `peter`, root directory `site`, build command `npm run build`, deploy command `npx wrangler deploy --var SITE_URL:https://<your domain>`. The first build used `main` with no build command; check the build log shows `peter`.
+- [x] Connect the GitHub repo `Petoria-ai/goin-postal-forsythe` (Workers & Pages, Import a repository; connected Dec 6). Settings → Build: production branch `peter`, root directory `site`, build command `npm run build`, deploy command `npx wrangler deploy --var SITE_URL:https://<your domain>`. The first build used `main` with no build command; check the build log shows `peter`.
 - [x] Create the KV namespace `ORDERS` and the D1 database `goin-postal` **in the store's Cloudflare account** and paste both ids into `site/wrangler.jsonc` (redone Dec 6: the Dec 3 ids were in another account; they stay as `preview_` ids so local copies keep their data).
-- [ ] Run `npm run db:remote` once to create the database tables.
+- [x] Run `npm run db:remote` once to create the database tables. (Dec 6.)
 - [ ] **Bring over the customers already typed in on the laptop** (see "Moving the laptop's customers" below), so nobody is re-entered one by one.
 - [ ] Settings for the build: `PUBLIC_SITE_URL=https://<your domain>`. This turns the site from pre-launch (hidden from Google) to live. In `wrangler.jsonc`, set `SITE_URL` to the same address.
 - [ ] Secrets (`npx wrangler secret put <NAME>`), with **new** PINs, never 1234:
-  - [ ] `OWNER_PIN` and `COUNTER_PIN`
+  - [x] `OWNER_PIN` and `COUNTER_PIN` (Dec 6.)
   - [ ] `RESEND_API_KEY`, `MAIL_FROM`, `STAFF_EMAIL`
   - [ ] `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM` (if using texts)
-  - [ ] Stripe: nothing here. An owner pastes the secret key and the webhook signing secret on **Counter → Settings → Stripe account** (needs `DOCS_KEY`). `STRIPE_SECRET_KEY` / `STRIPE_WEBHOOK_SECRET` set here would win over those.
+  - [x] Stripe: nothing here. An owner pastes the secret key and the webhook signing secret on **Counter → Settings → Stripe account** (needs `DOCS_KEY`). `STRIPE_SECRET_KEY` / `STRIPE_WEBHOOK_SECRET` set here would win over those.
   - [ ] `PRINTER_KEY` (any long random string, also used by the counter PC)
-  - [ ] `DOCS_KEY`: a long random string, set once and never changed. It locks the keys and logins typed on the website (the Faxage login, the Gelato key) and mailbox holders' files; without it the live site won't save them.
-- [ ] Add the domain to the site, and turn on **Always Use HTTPS**.
+  - [x] `DOCS_KEY`: a long random string, set once and never changed. It locks the keys and logins typed on the website (the Faxage login, the Gelato key) and mailbox holders' files; without it the live site won't save them. (Dec 6. Keep it in a password manager.)
+- [ ] Add the domain to the site, and turn on **Always Use HTTPS**. (Dec 6: Always Use HTTPS done; check that `goinpostalmonroe.com` and `www.` are listed under the worker's Domains → Custom domains and that the site opens.)
 - [ ] Under Bot / AI Crawl Control, make sure the AI *search* bots are allowed (OAI-SearchBot, Claude-SearchBot, PerplexityBot, ChatGPT-User, Claude-User, Perplexity-User), and that Cloudflare's managed robots.txt is off, so the site's own robots.txt is used.
 
 ## 5. Connect the outside services (these need the live address)
 
 - [ ] **Gelato webhook** (print shop updates): Gelato → Developer → Webhooks → Create. URL `https://<your domain>/api/gelato-webhook`, event "order status updated" (plus item and tracking updates if listed), method `POST`, authorization unchecked.
 - [ ] **Gelato API key** pasted on Counter → Print orders on the live site.
-- [ ] **Stripe webhook** (if taking online payments): event `checkout.session.completed`, URL `https://<your domain>/api/stripe-webhook`. Paste its signing secret (`whsec_...`) on Counter → Settings → Stripe account.
+- [x] **Stripe webhook** (if taking online payments): event `checkout.session.completed`, URL `https://<your domain>/api/stripe-webhook`. Paste its signing secret (`whsec_...`) on Counter → Settings → Stripe account. (Dec 6: event destination, Snapshot payload, only `checkout.session.completed`.)
 - [ ] **Online faxing**: an owner types the Faxage login (company 220344, username, password) on **Counter → Settings → Faxage account**; the password is locked and never shown again. If Faxage refuses it, ask Faxage support to enable the HTTPS API for the account. Send one test fax to the store's own fax number from `/fax`, watch it on Counter → Faxes (the card hold is charged only once it goes through), then an owner turns **Online faxing** on at Counter → Settings. It starts off.
 - [ ] **Print shop**: to keep custom printing hidden from customers, an owner turns **Print shop** off at Counter → Settings on the live site (each database starts with it on). Press **Preview on this computer** there to keep seeing it yourself.
 - [ ] **Texting (Twilio or similar)**: needed for signing in by phone on `/fax` and for fax result texts. Set `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` and `TWILIO_FROM` as Cloudflare secrets once the number is registered for business texting (A2P 10DLC). Until then the live site hides phone sign-in and the texts are only logged.
