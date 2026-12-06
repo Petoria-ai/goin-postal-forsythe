@@ -14,7 +14,9 @@
   "kv_namespaces": [
     // Orders: quote -> paid -> labeled. Create the real namespace with
     // `npx wrangler kv namespace create ORDERS` and paste its id here.
-    { "binding": "ORDERS", "id": "ece6bf2bcdef4da0bdb3033829b243c9", "preview_id": "59bce35b112849ad83d51f77bd196445" }
+    { "binding": "ORDERS", "id": "ece6bf2bcdef4da0bdb3033829b243c9", "preview_id": "59bce35b112849ad83d51f77bd196445" },
+    // Astro's sign-in sessions (the Cloudflare adapter asks for SESSION). Named here so each deploy reuses this one.
+    { "binding": "SESSION", "id": "0056aac3c5e243dab6a13731cbd02a29" }
   ],
   "d1_databases": [
     // Shipping client records: shipments, customers, drop-offs, tracking, rules, staff, print queue.
