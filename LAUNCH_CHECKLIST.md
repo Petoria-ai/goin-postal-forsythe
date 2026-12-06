@@ -23,8 +23,8 @@ Until step 7, the site runs only on your own computer (`npm run dev` in `site/`)
 
 ## 3. Accounts to create (free unless noted)
 
-- [ ] **Buy the domain** (about $10–15 a year). Buying it at Cloudflare is the simplest, because the site is hosted there.
-- [ ] **Cloudflare account**, signed up with the store's email.
+- [x] **Buy the domain** (about $10–15 a year). Buying it at Cloudflare is the simplest, because the site is hosted there.
+- [x] **Cloudflare account**, signed up with the store's email.
 - [ ] **Formspree** form for the contact page. Paste its address into `formEndpoint` in `site/src/data/store.ts` (it says `REPLACE_ME` now).
 - [ ] **Resend** (customer emails) with the new domain verified, so emails come from `@<your domain>`.
 - [ ] **Twilio** (text messages), optional. It costs a little per text; without it, the site only sends emails.
@@ -33,7 +33,7 @@ Until step 7, the site runs only on your own computer (`npm run dev` in `site/`)
 
 ## 4. Set up Cloudflare (Claude can walk you through each screen)
 
-- [ ] Connect the GitHub repo `Petoria-ai/goin-postal-forsythe`, branch `peter`, root directory `site`, build command `npm run build`.
+- [ ] Connect the GitHub repo `Petoria-ai/goin-postal-forsythe` (Workers & Pages, Import a repository; connected Dec 6). Settings → Build: production branch `peter`, root directory `site`, build command `npm run build`, deploy command `npx wrangler deploy --var SITE_URL:https://<your domain>`. The first build used `main` with no build command; check the build log shows `peter`.
 - [x] Create the KV namespace `ORDERS` and the D1 database `goin-postal`; paste both ids into `site/wrangler.jsonc` (done Dec 3: both ids are in).
 - [ ] Run `npm run db:remote` once to create the database tables.
 - [ ] **Bring over the customers already typed in on the laptop** (see "Moving the laptop's customers" below), so nobody is re-entered one by one.
