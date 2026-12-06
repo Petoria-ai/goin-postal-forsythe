@@ -36,9 +36,16 @@ let cached: { on: boolean; token: string | null; at: number } | null = null;
 const TTL = 10_000;
 async function state(env: Env): Promise<{ on: boolean; token: string | null }> {
   if (cached && Date.now() - cached.at < TTL) return cached;
-  const [row, tok] = await Promise.all([getSetting(env, PRINT_SHOP), getSetting(env, PREVIEW_TOKEN)]);
-  cached = { on: row?.value !== 'off', token: tok?.value || null, at: Date.now() };
-  return cached;
+  try {
+    const [row, tok] = await Promise.all([getSetting(env, PRINT_SHOP), getSetting(env, PREVIEW_TOKEN)]);
+    cached = { on: row?.value !== 'off', token: tok?.value || null, at: Date.now() };
+    return cached;
+  } catch (e) {
+    // The database can't be read (Dec 6 2026: the first deploy, before the tables existed, failed every page here).
+    // Keep the site up and the print shop hidden, and ask again on the next request.
+    console.error('print gate: settings unreadable, hiding the print shop', e);
+    return { on: false, token: null };
+  }
 }
 export const forgetPrintState = () => { cached = null; };
 
