@@ -1,5 +1,8 @@
 export const prerender = false;
 import { missingDocs } from '../../lib/mailboxDocs';
+import { KEY_DEPOSIT, KEY_FEES, isKeyFee, collectDeposit, refundDeposit, keyFee, depositState, depositTotals, carryOverOldDeposits } from '../../lib/keyDeposits';
+import { taxAmount } from '../../lib/tax';
+import { effectiveAddons } from '../../lib/addons';
 import type { APIRoute } from 'astro';
 import { env } from '../../lib/env';
 import { json } from '../../lib/validate';
@@ -14,7 +17,7 @@ import {
   countItemsIn, listMailboxItems, getMailboxItem, deleteMailboxItem, clearMailboxItems, getMailboxSettings, saveMailboxSettings,
   listMailboxCharges, settleMailboxCharges, addMailboxForward, listMailboxForwards, setMailboxForward, activeBox, photosForBox, moveMailboxItem, exportTable,
   addMailboxName, listMailboxNames, deleteMailboxName, listDocDates, listAllMailboxDocs, latestPhotoIdExpiry, setKeyDeposit, listKeyDeposits, listVirtual, docOwner, virtualDocKey, addBoxPickup, listBoxPickups, deleteBoxPickup, pickupsByBox,
-  paidPrepayFor, createPrepay, applyPrepay, addMailboxCharge } from '../../shipping/store';
+  paidPrepayFor, createPrepay, applyPrepay, addMailboxCharge , listDepositTx, attachDepositToBox, type DepositTx, type MailboxCharge } from '../../shipping/store';
 import { SIZES, sizeById, sizeForBox, isTerm, priceFor, addMonths, day, isDay, boxStatus, dueReminder, mailAction, onExpiredList, HOLD_MONTHS, KEEP_MONTHS, vnoMatches } from '../../lib/mailbox';
 import { sendReminder, reminderFor, sendDueReminders, holdEndNotices, extendedDate, logMail, chargeOverages, billOverages, autoRenewals, balanceFor, packageJobs, ID_WARN_DAYS, sendIdNoticeNow, idExpiryNotices } from '../../lib/mailboxJobs';
 import { fullness, packageState, daysHeld, PKG, checkReason, pendingClaim, idState } from '../../lib/mailbox';
@@ -69,8 +72,10 @@ export const POST: APIRoute = async ({ request }) => {
         const st = await getMailboxSettings(env, me.id);
         const sc = await ensureStripeCustomer(env, me, st.stripe_customer_id);
         if (sc && sc !== st.stripe_customer_id) await saveMailboxSettings(env, me.id, { stripe_customer_id: sc });
-        const p = await createPrepay(env, { reservation_code: r.code, customer_id: me.id, size: r.size, term: r.term, amount });
-        const url = await createReservationCheckout(env, { code: p.code, stripe_customer_id: sc, amount, size: sizeById(r.size)?.name ?? r.size, term: r.term });
+        // Sales tax on the rent; the $25 key deposit is refundable, so no tax and not sales (Dec 7 2026, Peter).
+        const tax = taxAmount(amount, (await effectiveAddons(env)).sales_tax.percent);
+        const p = await createPrepay(env, { reservation_code: r.code, customer_id: me.id, size: r.size, term: r.term, amount, tax, deposit: KEY_DEPOSIT });
+        const url = await createReservationCheckout(env, { code: p.code, stripe_customer_id: sc, amount, tax, deposit: KEY_DEPOSIT, size: sizeById(r.size)?.name ?? r.size, term: r.term });
         return json({ ok: true, url, code: p.code });
       }
       // The holder's dashboard (Peter, Nov 16 2026): card on file, automatic renewal, notices, forwarding.
@@ -127,7 +132,8 @@ export const POST: APIRoute = async ({ request }) => {
         const amount = priceFor(box.size as any, term);
         if (amount == null) return json({ error: 'This box has no online price. Renew at the counter.' }, 400);
         const r = await createRenewal(env, { mailbox_id: box.id, customer_id: me.id, term, amount });
-        const url = await createMailboxCheckout(env, { code: r.code, email: me.email, amount, box_no: box.box_no, term, new_paid_through: extendedDate(box, term, today) });
+        const tax = taxAmount(amount, (await effectiveAddons(env)).sales_tax.percent); // sales tax on mailbox rent (Dec 7 2026)
+        const url = await createMailboxCheckout(env, { code: r.code, email: me.email, amount, tax, box_no: box.box_no, term, new_paid_through: extendedDate(box, term, today) });
         return json({ ok: true, url, code: r.code });
       }
       const size = sizeById(String(b.size ?? ''));
@@ -151,6 +157,7 @@ export const POST: APIRoute = async ({ request }) => {
       const c = people.get(id); return c ? { name: c.name, email: c.email, phone: c.phone } : { name: '?', email: null, phone: null };
     };
     let docCounts: Map<string, number> | null = null;
+    let depositTx: DepositTx[] | null = null;
     // What each holder has on file, to name what's still missing (Dec 7 2026).
     let kindsOnFile: Map<string, Set<string>> | null = null;
     let inBox: Awaited<ReturnType<typeof countItemsIn>> | null = null;
@@ -169,12 +176,14 @@ export const POST: APIRoute = async ({ request }) => {
       const n = inBox.get(x.id) ?? { letters: 0, packages: 0, last: null, first_pkg: null, first_letter: null };
       // Letters fill the box; packages are flagged when the oldest is past its free days or due back to the sender.
       const oldest = n.first_pkg ? daysHeld(n.first_pkg, today) : 0;
-      return { ...x, customer: await person(x.customer_id), state: boxStatus(x, today), mail: mailAction(x, today), docs: docCounts.get(x.customer_id) ?? 0, missing_docs: missingDocs(kindsOnFile.get(x.customer_id)), names: namesByBox.get(x.id) ?? [], pickups: pickupsWall!.get(x.id) ?? [], id_state: x.status === 'active' ? idState(photoIds.get(x.customer_id), today) : null, key_deposit: keyDeps.get(x.id) ?? { deposit: 'unpaid', changed_at: null, changed_by: null },
+      return { ...x, customer: await person(x.customer_id), state: boxStatus(x, today), mail: mailAction(x, today), docs: docCounts.get(x.customer_id) ?? 0, missing_docs: missingDocs(kindsOnFile.get(x.customer_id)), names: namesByBox.get(x.id) ?? [], pickups: pickupsWall!.get(x.id) ?? [], id_state: x.status === 'active' ? idState(photoIds.get(x.customer_id), today) : null, key_deposit: keyDeps.get(x.id) ?? { deposit: 'unpaid', changed_at: null, changed_by: null }, deposit: depositState((depositTx ??= await listDepositTx(env)).filter((t) => t.mailbox_id === x.id)),
         inbox: { ...n, ...fullness(n.letters, x.size), pkg_late: n.packages > 0 && oldest > PKG.freeDays, pkg_rts: n.packages > 0 && oldest >= PKG.returnNoticeDay + PKG.returnAfter } };
     };
 
     if (b.action === 'list') {
       const [res, all] = await Promise.all([listWaitingReservations(env), listAllMailboxes(env)]);
+      await carryOverOldDeposits(env, all);
+      depositTx = await listDepositTx(env);
       const open = all.filter((x) => x.status === 'active').sort((a, c) => a.box_no - c.box_no);
       const used = new Set(open.map((x) => x.box_no));
       const views = await Promise.all(open.map(view));
@@ -182,6 +191,7 @@ export const POST: APIRoute = async ({ request }) => {
       const ended = (await Promise.all(all.filter((x) => onExpiredList(x, today)).map(view)))
         .sort((a, c) => (a.mail.do === 'rts' ? 0 : 1) - (c.mail.do === 'rts' ? 0 : 1) || ((a.mail as any).until ?? '').localeCompare((c.mail as any).until ?? ''));
       return json({
+        deposits: depositTotals(depositTx, (await exportTable(env, 'mailbox_charges')) as unknown as MailboxCharge[]), key_fees: KEY_FEES, key_deposit: KEY_DEPOSIT,
         today, hold_months: HOLD_MONTHS, keep_months: KEEP_MONTHS, used: [...used].sort((a, c) => a - c),
         sizes: SIZES.map((s) => ({ ...s, free: Array.from({ length: s.to - s.from + 1 }, (_, i) => s.from + i).filter((n) => !used.has(n)).length })),
         reservations: await Promise.all(res.map(async (r) => ({ ...r, customer: await person(r.customer_id), price: priceFor(r.size as any, r.term as any), card: cardOf(await getMailboxSettings(env, r.customer_id)), prepaid: await paidPrepayFor(env, r.code).then((p) => p ? { code: p.code, amount: p.amount, paid_at: p.paid_at } : null) }))),
@@ -276,7 +286,10 @@ export const POST: APIRoute = async ({ request }) => {
           if (p && p.status === 'paid') {
             await applyPrepay(env, p.code, boxNo);
             await addMailboxCharge(env, { customer_id: customer.id, mailbox_id: box.id, kind: 'renewal', amount: p.amount, description: `First term, paid online when reserved (${p.code})`, status: 'paid', payment_ref: p.payment_ref, paid_at: p.paid_at });
-            paidOnline = ` · paid online ${p.code} $${p.amount.toFixed(2)}`;
+            if (p.tax > 0) await addMailboxCharge(env, { customer_id: customer.id, mailbox_id: box.id, kind: 'sales_tax', amount: p.tax, description: `Sales tax on the first term (${p.code})`, status: 'paid', payment_ref: p.payment_ref, paid_at: p.paid_at });
+            // The key deposit paid with it now belongs to this box (it stays a deposit, not sales).
+            if (p.deposit > 0) { await attachDepositToBox(env, p.code, box.id, boxNo); await setKeyDeposit(env, box.id, true, 'Paid online'); }
+            paidOnline = ` · paid online ${p.code} $${p.amount.toFixed(2)}${p.tax ? ` + tax $${p.tax.toFixed(2)}` : ''}${p.deposit ? ` + key deposit $${p.deposit.toFixed(2)}` : ''}`;
           }
         }
       }
@@ -342,7 +355,7 @@ export const POST: APIRoute = async ({ request }) => {
         (['mailboxes', 'mailbox_items', 'mailbox_charges', 'mailbox_renewals', 'mailbox_forwards', 'mailbox_reservations'] as const).map((t) => exportTable(env, t)));
       const names = new Map<string, string>();
       for (const id of new Set([...charges, ...renewals].map((r: any) => r.customer_id as string))) names.set(id, (await person(id)).name);
-      const data = { boxes, items, charges, renewals, forwards, reservations, names } as unknown as MailboxReportData;
+      const data = { boxes, items, charges, renewals, forwards, reservations, names, deposits: await listDepositTx(env) } as unknown as MailboxReportData;
       const r = buildMailboxReport(data, b.from, b.to, today);
       if (b.format === 'csv') return new Response(mailboxReportCsv(r), { headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="mailboxes-${b.from}-to-${b.to}.csv"` } });
       return json({ ok: true, report: r });
@@ -458,6 +471,28 @@ export const POST: APIRoute = async ({ request }) => {
       const holds_ended = await holdEndNotices(env, today);
       const id_notices = await idExpiryNotices(env, today);
       return json({ ok: true, sent, holds_ended, id_notices });
+    }
+
+    // Keys and the refundable deposit (Dec 7 2026, Peter). Open or closed boxes: deposits are refunded when a box ends.
+    if (['deposit_history', 'deposit_collect', 'deposit_refund', 'key_fee'].includes(b.action)) {
+      const kb = b.id != null ? await getMailbox(env, Number(b.id)) : null;
+      if (!kb) return json({ error: 'No such box' }, 404);
+      try {
+        if (b.action === 'deposit_collect') await collectDeposit(env, who, kb, { method: ['cash', 'register_card', 'check'].includes(b.method) ? b.method : 'cash' });
+        if (b.action === 'deposit_refund') {
+          const amount = b.amount == null || b.amount === '' ? undefined : Number(b.amount);
+          if (amount !== undefined && !(amount > 0)) return json({ error: 'Type how much to refund.' }, 400);
+          await refundDeposit(env, who, kb, { amount, method: b.method === 'online' ? 'online' : b.method === 'register_card' ? 'register_card' : 'cash', note: String(b.note ?? '') });
+        }
+        let fee = null;
+        if (b.action === 'key_fee') {
+          if (!isKeyFee(String(b.kind))) return json({ error: 'Pick the fee.' }, 400);
+          fee = await keyFee(env, who, kb, b.kind, { fromDeposit: b.from_deposit === true, rest: b.rest === 'card' ? 'card' : 'register' });
+          if (fee.rest_to === 'card') (fee as any).card = await chargeOverages(env, kb.customer_id);
+        }
+        const txs = await listDepositTx(env, { mailbox_id: kb.id });
+        return json({ ok: true, fee, deposit: depositState(txs), history: [...txs].reverse(), fees: KEY_FEES, key_deposit: KEY_DEPOSIT });
+      } catch (e: any) { return json({ error: e.message }, 400); }
     }
 
     const box = b.id != null ? await getMailbox(env, Number(b.id)) : null;

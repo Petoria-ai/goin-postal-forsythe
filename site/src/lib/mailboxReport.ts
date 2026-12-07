@@ -3,16 +3,18 @@
 // can be tested; /api/mailbox (action report) gathers the rows. Renewals paid at the register only show up here if
 // staff used the Edit buttons; the register (physical-mailbox/) stays the full record of counter payments.
 import { SIZES, mailAction, daysBetween } from './mailbox';
-import type { MailboxRow, MailboxItem, MailboxCharge, MailboxRenewal, MailboxForward, MailboxReservation } from '../shipping/store';
+import type { MailboxRow, MailboxItem, MailboxCharge, MailboxRenewal, MailboxForward, MailboxReservation, DepositTx } from '../shipping/store';
+import { depositTotals } from './keyDeposits';
 
 const d10 = (iso: string | null | undefined) => (iso ? iso.slice(0, 10) : '');
 const inRange = (iso: string | null | undefined, from: string, to: string) => { const d = d10(iso); return !!d && d >= from && d <= to; };
+const KEY_KINDS: string[] = ['extra_key', 'lost_key', 'rekey'];
 const round = (n: number) => Math.round(n * 100) / 100;
 const sum = (xs: { amount: number }[]) => round(xs.reduce((a, x) => a + x.amount, 0));
 /** A box is in use on a day when it had started and wasn't closed yet (an expired box still holds its number). */
 const inUse = (b: MailboxRow, day: string) => b.start_date <= day && (!b.closed_at || d10(b.closed_at) > day);
 
-export interface MailboxReportData { boxes: MailboxRow[]; items: MailboxItem[]; charges: MailboxCharge[]; renewals: MailboxRenewal[]; forwards: MailboxForward[]; reservations: MailboxReservation[]; names: Map<string, string> }
+export interface MailboxReportData { boxes: MailboxRow[]; items: MailboxItem[]; charges: MailboxCharge[]; renewals: MailboxRenewal[]; forwards: MailboxForward[]; reservations: MailboxReservation[]; names: Map<string, string>; deposits?: DepositTx[] }
 
 export function buildMailboxReport(x: MailboxReportData, from: string, to: string, today: string) {
   const dayBefore = new Date(Date.parse(from + 'T00:00:00Z') - 86_400_000).toISOString().slice(0, 10);
@@ -34,13 +36,19 @@ export function buildMailboxReport(x: MailboxReportData, from: string, to: strin
     letter_overage: { n: paid.filter((c) => c.kind === 'overage').length, amount: sum(paid.filter((c) => c.kind === 'overage')) },
     package_fees: { n: paid.filter((c) => c.kind === 'package').length, amount: sum(paid.filter((c) => c.kind === 'package')) },
     storage_fees: { n: paid.filter((c) => c.kind === 'storage').length, amount: sum(paid.filter((c) => c.kind === 'storage')) },
-    fees_paid_at_counter: sum(x.charges.filter((c) => c.status === 'paid_counter' && inRange(c.paid_at, from, to))),
+    // Key and lock fees (Dec 7 2026) have their own lines, however they were paid; the deposit is never here.
+    fees_paid_at_counter: sum(x.charges.filter((c) => c.status === 'paid_counter' && !KEY_KINDS.includes(c.kind) && c.kind !== 'sales_tax' && inRange(c.paid_at, from, to))),
+    key_fees: { n: 0, amount: 0 },
+    sales_tax: sum(x.charges.filter((c) => c.kind === 'sales_tax' && ['paid', 'paid_counter'].includes(c.status) && inRange(c.paid_at, from, to))),
     waived: sum(x.charges.filter((c) => c.status === 'waived' && inRange(c.paid_at, from, to))),
     declined: sum(x.charges.filter((c) => c.status === 'failed' && inRange(c.created_at, from, to))),
     owed_now: sum(x.charges.filter((c) => c.status === 'unbilled' || c.status === 'failed')),
     total: 0,
   };
-  money.total = round(money.online_renewals.amount + money.auto_renewals.amount + money.letter_overage.amount + money.package_fees.amount + money.storage_fees.amount + money.fees_paid_at_counter);
+  // Refundable key deposits are held for customers (a liability): reported apart, never in the total.
+  const deposits = depositTotals(x.deposits ?? [], x.charges, from, to);
+  money.key_fees = { n: deposits.fees.extra_key.n + deposits.fees.lost_key.n + deposits.fees.rekey.n, amount: deposits.fee_revenue };
+  money.total = round(money.online_renewals.amount + money.auto_renewals.amount + money.letter_overage.amount + money.package_fees.amount + money.storage_fees.amount + money.fees_paid_at_counter + money.key_fees.amount);
   const came = x.items.filter((i) => inRange(i.arrived_at, from, to));
   const out = x.items.filter((i) => i.status !== 'in' && inRange(i.out_at, from, to));
   const waits = out.filter((i) => i.kind === 'package' && i.status === 'picked_up').map((i) => daysBetween(d10(i.arrived_at), d10(i.out_at)));
@@ -65,7 +73,7 @@ export function buildMailboxReport(x: MailboxReportData, from: string, to: strin
     ...x.charges.filter((c) => c.status !== 'unbilled' && inRange(c.status === 'failed' ? c.created_at : c.paid_at, from, to))
       .map((c) => ({ date: d10(c.status === 'failed' ? c.created_at : c.paid_at), customer: x.names.get(c.customer_id) ?? '', box: box(c.mailbox_id), what: c.description.replace(/ \((piece \d+|fee [^)]+)\)$/, ''), amount: c.amount, status: c.status })),
   ].sort((a, b) => a.date.localeCompare(b.date));
-  return { from, to, boxes, money, mail, people, lines };
+  return { from, to, boxes, money, deposits, mail, people, lines };
 }
 
 const cell = (v: unknown) => { const s = String(v ?? ''); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
@@ -78,7 +86,12 @@ export function mailboxReportCsv(r: ReturnType<typeof buildMailboxReport>): stri
   rows.push(['Money', 'Online renewals', m.online_renewals.n, m.online_renewals.amount.toFixed(2)], ['Money', 'Automatic renewals', m.auto_renewals.n, m.auto_renewals.amount.toFixed(2)],
     ['Money', 'Letter overage (45c)', m.letter_overage.n, m.letter_overage.amount.toFixed(2)], ['Money', 'Extra-package fees', m.package_fees.n, m.package_fees.amount.toFixed(2)],
     ['Money', 'Package storage', m.storage_fees.n, m.storage_fees.amount.toFixed(2)], ['Money', 'Fees paid at the counter', '', m.fees_paid_at_counter.toFixed(2)],
-    ['Money', 'Total taken', '', m.total.toFixed(2)], ['Money', 'Waived', '', m.waived.toFixed(2)], ['Money', 'Declined', '', m.declined.toFixed(2)], ['Money', 'Owed now', '', m.owed_now.toFixed(2)]);
+    ['Money', 'Key and lock fees', m.key_fees.n, m.key_fees.amount.toFixed(2)],
+    ['Money', 'Total taken (revenue before tax)', '', m.total.toFixed(2)], ['Money', 'Sales tax collected (not revenue)', '', m.sales_tax.toFixed(2)], ['Money', 'Waived', '', m.waived.toFixed(2)], ['Money', 'Declined', '', m.declined.toFixed(2)], ['Money', 'Owed now', '', m.owed_now.toFixed(2)]);
+  const d = r.deposits;
+  rows.push(['Key deposits (held for customers, not revenue)', 'Held now', d.boxes_holding, d.held_now.toFixed(2)], ['Key deposits (held for customers, not revenue)', 'Collected', '', d.collected.toFixed(2)],
+    ['Key deposits (held for customers, not revenue)', 'Refunded', '', d.refunded.toFixed(2)], ['Key deposits (held for customers, not revenue)', 'Applied to key/lock fees', '', d.applied.toFixed(2)],
+    ['Key fees', 'Additional keys', d.fees.extra_key.n, d.fees.extra_key.amount.toFixed(2)], ['Key fees', 'Lost key replacements', d.fees.lost_key.n, d.fees.lost_key.amount.toFixed(2)], ['Key fees', 'Lock replacements / rekeying', d.fees.rekey.n, d.fees.rekey.amount.toFixed(2)]);
   rows.push(['Mail', 'Letters in', r.mail.letters_in], ['Mail', 'Packages in', r.mail.packages_in], ['Mail', 'Picked up', r.mail.picked_up], ['Mail', 'Forwarded', r.mail.forwarded], ['Mail', 'Returned to sender', r.mail.returned], ['Mail', 'Average days a package waited', r.mail.avg_package_wait_days ?? '']);
   rows.push(['People', 'Reservations', r.people.reservations], ['People', 'Forwarding requests', r.people.forward_requests], ['People', 'Expired boxes on mail hold now', r.people.on_hold_now], ['People', 'Boxes past their hold (return to sender) now', r.people.return_to_sender_now]);
   rows.push([], ['Date', 'Customer', 'Box', 'What', 'Amount', 'Status']);

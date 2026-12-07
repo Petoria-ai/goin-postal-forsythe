@@ -7,7 +7,9 @@ import { sendEmail, sendSms } from '../shipping/notify';
 import { getCustomer, listActiveMailboxes, listAllMailboxes, updateMailbox, getMailbox, logAudit, claimRenewal, getRenewal, setRenewalPaidThrough, type MailboxRow,
   addMailboxItem, countItemsIn, listItemsIn, addMailboxCharge, listDocDates, markDocReminded, listAllMailboxDocs, mailboxesFor, docOwner, listMailboxCharges, settleMailboxCharges, getMailboxSettings, saveMailboxSettings, type MailboxCharge } from '../shipping/store';
 import { chargeSavedCard, stripeClient, cardFromSetup, cardFromPayment } from './stripe';
-import { getPrepay, claimPrepay, type MailboxPrepay } from '../shipping/store';
+import { getPrepay, claimPrepay, addDepositTx, type MailboxPrepay } from '../shipping/store';
+import { taxAmount } from './tax';
+import { effectiveAddons } from './addons';
 import { idState, addMonths, addressFor, day, dueReminder, reminderText, mailAction, onExpiredList, HOLD_MONTHS as HOLD, fullness, OVERAGE_FEE, MIN_CHARGE, priceFor, money, PKG, packageFeesDue, daysHeld, freeUntil, returnOn } from './mailbox';
 
 /** Text and email one reminder. "sms"/"email" say whether the holder had a number/address to send to. */
@@ -75,6 +77,9 @@ export async function payRenewal(env: Env, code: string, sessionId: string | nul
   const paid_through = extendedDate(box, r.term);
   await updateMailbox(env, box.id, { term: r.term, paid_through });
   await setRenewalPaidThrough(env, code, paid_through);
+  // Sales tax was added at checkout (Dec 7 2026); recorded on its own line so it never counts as rent.
+  const rTax = taxAmount(r.amount, (await effectiveAddons(env)).sales_tax.percent);
+  if (rTax > 0) await addMailboxCharge(env, { customer_id: box.customer_id, mailbox_id: box.id, kind: 'sales_tax', amount: rTax, description: `Sales tax on online renewal ${code}`, status: 'paid', payment_ref: sessionId, paid_at: new Date().toISOString() });
   await logAudit(env, { id: null, name: 'Customer (online)' }, 'mailbox.renew_online', `#${box.box_no}`, `${code} · ${r.term} months · $${r.amount} · paid through ${paid_through}`);
   const c = await getCustomer(env, box.customer_id);
   const when = new Date(paid_through + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
@@ -114,7 +119,8 @@ export async function holdEndNotices(env: Env, today = day(new Date())) {
 // ---- The mail log, overages, automatic charges (Peter, Nov 16 2026) -------------------------------------
 const AUTO = { id: null, name: 'Daily billing (automatic)' };
 /** Charges billed together to the card on file each morning (renewals are charged on their own). */
-const FEE_KINDS: string[] = ['overage', 'package', 'storage'];
+// Key and lock fees (Dec 7 2026) left to the card on file are billed with the other fees.
+const FEE_KINDS: string[] = ['overage', 'package', 'storage', 'extra_key', 'lost_key', 'rekey'];
 const when = (ymd: string) => new Date(ymd + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
 
 /**
@@ -218,13 +224,15 @@ export async function autoRenewals(env: Env, today = day(new Date()), onlyBoxId:
     const amount = priceFor(b.size as any, b.term as any);
     if (amount == null) continue;
     const c = await getCustomer(env, b.customer_id);
-    const r = await chargeSavedCard(env, { stripe_customer_id: st.stripe_customer_id, payment_method_id: st.payment_method_id, amount, description: `${store.name} mailbox #${b.box_no}, ${b.term === 12 ? '1 year' : '6 months'}` });
+    const tax = taxAmount(amount, (await effectiveAddons(env)).sales_tax.percent); // sales tax on mailbox rent (Dec 7 2026)
+    const r = await chargeSavedCard(env, { stripe_customer_id: st.stripe_customer_id, payment_method_id: st.payment_method_id, amount: Math.round((amount + tax) * 100) / 100, description: `${store.name} mailbox #${b.box_no}, ${b.term === 12 ? '1 year' : '6 months'}` });
     if (r.ok) {
       const paid_through = extendedDate(b, b.term, today);
       await updateMailbox(env, b.id, { paid_through });
       await addMailboxCharge(env, { customer_id: b.customer_id, mailbox_id: b.id, kind: 'renewal', amount, description: `Automatic renewal, box #${b.box_no}, ${b.term} months, paid through ${paid_through}`, status: 'paid', payment_ref: r.ref, paid_at: new Date().toISOString() });
+      if (tax > 0) await addMailboxCharge(env, { customer_id: b.customer_id, mailbox_id: b.id, kind: 'sales_tax', amount: tax, description: `Sales tax on the automatic renewal, box #${b.box_no}`, status: 'paid', payment_ref: r.ref, paid_at: new Date().toISOString() });
       await logAudit(env, AUTO, 'mailbox.autorenew', `#${b.box_no}`, `${money(amount)} · paid through ${paid_through} · ${r.ref}`);
-      if (c?.email) await sendEmail(env, c.email, `Mailbox #${b.box_no} renewed`, `Your mailbox #${b.box_no} renewed automatically. We charged ${money(amount)} to your card ending ${st.card_last4}. It's now paid through ${when(paid_through)}.\n\nQuestions? Call us at ${store.phone}.`).catch(() => {});
+      if (c?.email) await sendEmail(env, c.email, `Mailbox #${b.box_no} renewed`, `Your mailbox #${b.box_no} renewed automatically. We charged ${money(amount + tax)}${tax ? ` (${money(amount)} plus ${money(tax)} sales tax)` : ''} to your card ending ${st.card_last4}. It's now paid through ${when(paid_through)}.\n\nQuestions? Call us at ${store.phone}.`).catch(() => {});
       out.push({ box_no: b.box_no, ok: true, paid_through });
     } else {
       await updateMailbox(env, b.id, { reminders: JSON.stringify([...keys, failKey].slice(-60)) });
@@ -409,12 +417,14 @@ export async function payReservation(env: Env, code: string, session: any | null
   if (!(await claimPrepay(env, code, { session_id: session?.id ?? null, payment_ref: pi }))) return getPrepay(env, code); // already done
   const card = session ? await cardFromPayment(env, session).catch((e) => { console.error('reservation card:', e); return null; }) : { payment_method_id: 'pm_mock_visa', brand: 'visa', last4: '4242', exp: '12/30' };
   if (card) await saveCard(env, p.customer_id, card, 'customer', session?.customer ? String(session.customer) : null);
+  // The key deposit goes into the deposit ledger (held for the customer, not sales); it joins the box at Assign.
+  if (p.deposit > 0) await addDepositTx(env, { customer_id: p.customer_id, mailbox_id: null, box_no: null, kind: 'collect', amount: p.deposit, method: 'online', ref: code, note: `Paid online with reservation ${p.reservation_code}`, by_name: 'Customer (online)' });
   const term = p.term === 12 ? '1 year' : '6 months';
-  await logAudit(env, { id: null, name: 'Customer (online)' }, 'mailbox.reserve_paid', p.customer_id, `${p.reservation_code} · ${p.size} · ${term} · $${p.amount.toFixed(2)} · ${code}`);
+  await logAudit(env, { id: null, name: 'Customer (online)' }, 'mailbox.reserve_paid', p.customer_id, `${p.reservation_code} · ${p.size} · ${term} · $${p.amount.toFixed(2)}${p.tax ? ` + tax $${p.tax.toFixed(2)}` : ''}${p.deposit ? ` + key deposit $${p.deposit.toFixed(2)}` : ''} · ${code}`);
   const c = await getCustomer(env, p.customer_id);
   try {
     if (c?.email) await sendEmail(env, c.email, 'Your mailbox is paid for: bring your IDs to finish',
-      `Thank you! You paid $${p.amount.toFixed(2)} for a ${p.size} mailbox, ${term}, at ${store.name}. Receipt number ${code}, reservation ${p.reservation_code}.\n\n` +
+      `Thank you! You paid $${(p.amount + p.tax + p.deposit).toFixed(2)} for a ${p.size} mailbox, ${term}, at ${store.name}: $${p.amount.toFixed(2)} rent${p.tax ? `, $${p.tax.toFixed(2)} sales tax` : ''}${p.deposit ? ` and a $${p.deposit.toFixed(2)} refundable key deposit (you get it back when your rental ends and the keys come back)` : ''}. Receipt number ${code}, reservation ${p.reservation_code}.\n\n` +
       `To finish, bring these to the counter:\n- A photo ID\n- A second ID that shows your current address (a lease, a utility bill, vehicle registration)\n- USPS Form 1583 (we have blank ones; sign it at the counter)\n\n` +
       `We assign your box number then, and your ${term} starts that day. Your card is saved for renewals; turn automatic renewal off any time on your account.\n\nQuestions? Call us at ${store.phone}.`,
       { customer_id: p.customer_id });

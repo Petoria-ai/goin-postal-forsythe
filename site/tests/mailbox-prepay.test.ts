@@ -37,7 +37,8 @@ describe('reserve and pay online', () => {
     const back = await (mockPaid as any)({ url: new URL(pay.body.url), redirect: (to: string) => new Response(null, { status: 302, headers: { location: to } }) });
     expect(back.headers.get('location')).toContain('/mailbox?paid=');
     const p = await getPrepay(env as any, pay.body.code);
-    expect(p).toMatchObject({ status: 'paid', amount: 90 });
+    expect(p).toMatchObject({ status: 'paid', amount: 90, deposit: 25 });
+    expect(p!.tax).toBeGreaterThan(9); // sales tax on the rent only (Dec 7 2026), not on the refundable deposit
     expect((await getMailboxSettings(env as any, customerId)).payment_method_id).toBeTruthy(); // card on file, so Assign opens
 
     // Paying twice, re-reserving, or cancelling online is refused once paid.
@@ -56,6 +57,12 @@ describe('reserve and pay online', () => {
     const box = (await mailboxesFor(env as any, customerId))[0];
     const charges = await listMailboxCharges(env as any, { customer_id: customerId });
     expect(charges.some((c: any) => c.mailbox_id === box.id && c.status === 'paid' && c.amount === 90)).toBe(true);
+    expect(charges.some((c: any) => c.mailbox_id === box.id && c.kind === 'sales_tax' && c.amount === p!.tax)).toBe(true);
+    // The $25 key deposit is held for this box: in the deposit ledger, never a charge (not revenue).
+    expect(charges.some((c: any) => c.amount === 25)).toBe(false);
+    const after = await call({ action: 'list', pin: '1234' });
+    expect(after.body.boxes.find((x: any) => x.box_no === 1150).deposit.held).toBe(25);
+    expect(after.body.deposits.held_now).toBeGreaterThanOrEqual(25);
   });
 
   it('marks a payment paid only once', async () => {

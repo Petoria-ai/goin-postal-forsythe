@@ -158,7 +158,7 @@ export async function createPrintCheckout(env: Env, order: import('./printOrders
 }
 
 /** A mailbox holder renewing online (Peter, Nov 17 2026). The box is extended when the payment comes back (lib/mailboxJobs.ts). */
-export async function createMailboxCheckout(env: Env, r: { code: string; email: string | null; amount: number; box_no: number; term: number; new_paid_through: string }): Promise<string> {
+export async function createMailboxCheckout(env: Env, r: { code: string; email: string | null; amount: number; tax?: number; box_no: number; term: number; new_paid_through: string }): Promise<string> {
   const stripe = await stripeClient(env);
   const site = env.SITE_URL;
   if (!stripe) mockOnlyHere(env);
@@ -167,7 +167,8 @@ export async function createMailboxCheckout(env: Env, r: { code: string; email: 
     mode: 'payment',
     ...(r.email ? { customer_email: r.email } : {}),
     client_reference_id: r.code,
-    line_items: [{ quantity: 1, price_data: { currency: 'usd', unit_amount: Math.round(r.amount * 100), product_data: { name: `Mailbox #${r.box_no}, ${r.term === 12 ? '1 year' : '6 months'}`, description: `${store.name}. Paid through ${r.new_paid_through}.` } } }],
+    line_items: [{ quantity: 1, price_data: { currency: 'usd', unit_amount: Math.round(r.amount * 100), product_data: { name: `Mailbox #${r.box_no}, ${r.term === 12 ? '1 year' : '6 months'}`, description: `${store.name}. Paid through ${r.new_paid_through}.` } } },
+      ...(r.tax ? [{ quantity: 1, price_data: { currency: 'usd', unit_amount: Math.round(r.tax * 100), product_data: { name: 'Sales tax' } } }] : [])],
     success_url: `${site}/account?renewed=${r.code}#mailbox`,
     cancel_url: `${site}/account#mailbox`,
   });
@@ -178,7 +179,7 @@ export async function createMailboxCheckout(env: Env, r: { code: string; email: 
  * Reserve and pay online (Dec 7 2026): the first term, paid now, and the card saved for renewals at the same time
  * (a card on file before any box starts, P15), with the same automatic-renewal words as Add card.
  */
-export async function createReservationCheckout(env: Env, r: { code: string; stripe_customer_id: string | null; amount: number; size: string; term: number }): Promise<string> {
+export async function createReservationCheckout(env: Env, r: { code: string; stripe_customer_id: string | null; amount: number; tax: number; deposit: number; size: string; term: number }): Promise<string> {
   const stripe = await stripeClient(env);
   const site = env.SITE_URL;
   if (!stripe) mockOnlyHere(env);
@@ -188,7 +189,11 @@ export async function createReservationCheckout(env: Env, r: { code: string; str
     customer: r.stripe_customer_id,
     client_reference_id: r.code,
     payment_intent_data: { setup_future_usage: 'off_session', metadata: { reservation_payment: r.code } },
-    line_items: [{ quantity: 1, price_data: { currency: 'usd', unit_amount: Math.round(r.amount * 100), product_data: { name: `${r.size} mailbox, ${r.term === 12 ? '1 year' : '6 months'}`, description: `${store.name}. Your box is assigned when you bring your two IDs and USPS Form 1583 to the counter; the term starts that day.` } } }],
+    line_items: [
+      { quantity: 1, price_data: { currency: 'usd', unit_amount: Math.round(r.amount * 100), product_data: { name: `${r.size} mailbox, ${r.term === 12 ? '1 year' : '6 months'}`, description: `${store.name}. Your box is assigned when you bring your two IDs and USPS Form 1583 to the counter; the term starts that day.` } } },
+      ...(r.tax > 0 ? [{ quantity: 1, price_data: { currency: 'usd', unit_amount: Math.round(r.tax * 100), product_data: { name: 'Sales tax' } } }] : []),
+      ...(r.deposit > 0 ? [{ quantity: 1, price_data: { currency: 'usd', unit_amount: Math.round(r.deposit * 100), product_data: { name: 'Refundable key deposit', description: 'Returned when your mailbox rental ends and the keys come back.' } } }] : []),
+    ],
     custom_text: { submit: { message: CARD_CONSENT } },
     success_url: `${site}/mailbox?paid=${r.code}&session_id={CHECKOUT_SESSION_ID}#reserve`,
     cancel_url: `${site}/mailbox#reserve`,
@@ -262,6 +267,14 @@ export async function cardFromSetup(env: Env, session: any): Promise<{ payment_m
   }
   if (session.customer) await stripe.customers.update(String(session.customer), { invoice_settings: { default_payment_method: pm.id } });
   return { payment_method_id: pm.id, brand: pm.card.brand, last4: pm.card.last4, exp: `${String(pm.card.exp_month).padStart(2, '0')}/${String(pm.card.exp_year).slice(-2)}` };
+}
+
+/** Refund part or all of a payment (a key deposit paid online, Dec 7 2026). Returns Stripe's refund id. */
+export async function refundPayment(env: Env, paymentIntentId: string, amountUsd: number): Promise<string> {
+  const stripe = await stripeClient(env);
+  if (!stripe) { mockOnlyHere(env); return `mock_re_${Date.now()}`; }
+  const re = await stripe.refunds.create({ payment_intent: paymentIntentId, amount: Math.round(amountUsd * 100) });
+  return re.id;
 }
 
 /** Charge the saved card now (the holder isn't there). Mock mode always succeeds. */

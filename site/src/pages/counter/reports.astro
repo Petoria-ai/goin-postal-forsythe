@@ -154,6 +154,8 @@ const monthStart = today.slice(0, 8) + '01';
         [t('st.r.online'), `${m.online_renewals.n} · ${usd(m.online_renewals.amount)}`], [t('st.r.auto'), `${m.auto_renewals.n} · ${usd(m.auto_renewals.amount)}`],
         [t('st.r.overage'), `${m.letter_overage.n} · ${usd(m.letter_overage.amount)}`], [t('st.r.pkgfee'), `${m.package_fees.n} · ${usd(m.package_fees.amount)}`],
         [t('st.r.storage'), `${m.storage_fees.n} · ${usd(m.storage_fees.amount)}`], [t('st.r.counter'), usd(m.fees_paid_at_counter)],
+        [t('st.r.keyfees'), `${m.key_fees.n} · ${usd(m.key_fees.amount)}`], [t('st.r.tax'), usd(m.sales_tax)],
+        [t('st.r.deposits'), tf('st.r.deposits.v', { held: usd(r.deposits.held_now), c: usd(r.deposits.collected), r: usd(r.deposits.refunded), a: usd(r.deposits.applied) })],
         [t('st.r.out'), tf('st.r.out.v', { picked: r.mail.picked_up, fwd: r.mail.forwarded, rts: r.mail.returned })],
         [t('st.r.people'), tf('st.r.people.v', { res: r.people.reservations, fwd: r.people.forward_requests, hold: r.people.on_hold_now, rts: r.people.return_to_sender_now })],
       ];

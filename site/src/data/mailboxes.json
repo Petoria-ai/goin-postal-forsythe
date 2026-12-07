@@ -26,5 +26,10 @@
   "_id_note": "When the photo ID on file expires, mail is held at the counter (ID hold). id_grace_days later the account is suspended: mail still held, billing continues per the agreement, until the holder brings a current ID that staff check in person (Peter, Nov 18 2026).",
   "id_grace_days": 30,
   "package_remind_day": 4,
-  "min_charge": 0.5
+  "min_charge": 0.5,
+  "_keys_note": "Keys (Peter, Dec 7 2026). key_deposit is refundable: held for the customer, never counted as sales; it can be used toward a key or lock fee, and is refunded (all or part) when the box ends. extra_key, lost_key and rekey are fees (revenue). Mailbox rent gets sales tax (the rate at /counter/rules); the deposit doesn't.",
+  "key_deposit": 25,
+  "extra_key": 10,
+  "lost_key": 25,
+  "rekey": 100
 }

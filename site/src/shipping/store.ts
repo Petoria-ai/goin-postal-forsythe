@@ -150,6 +150,7 @@ const mem = {
   faxes: [] as FaxRow[],
   messages: [] as MessageRow[],
   mbPrepays: [] as MailboxPrepay[],
+  depositTx: [] as DepositTx[],
   savedDesigns: [] as SavedDesignRow[],
   mbReservations: [] as MailboxReservation[],
   mailboxes: [] as MailboxRow[],
@@ -176,7 +177,7 @@ const mem = {
 
 // ---- Export (T10) --------------------------------------------------------------------------------
 /** Every table in the schema, in schema order. The allow-list for the export; nothing else can be named. */
-export const EXPORT_TABLES = ['customers', 'shipments', 'tracking_events', 'dropoffs', 'qr_scans', 'retail_rules', 'staff', 'print_queue', 'shipment_contacts', 'notifications', 'quotes', 'addons', 'order_addons', 'audit_log', 'invoices', 'invoice_lines', 'day_closes', 'accounts', 'account_statements', 'shipment_billing', 'notes', 'print_failures', 'api_keys', 'x402_payments', 'return_requests', 'claims', 'pickups', 'shipment_photos', 'customer_addresses', 'customer_tracked', 'marketing_consents', 'customer_logins', 'return_links', 'benchmark_log', 'products', 'stock_moves', 'fulfillment_orders', 'fulfillment_fees', 'site_settings', 'saved_designs', 'mailbox_reservations', 'mailboxes', 'mailbox_renewals', 'mailbox_documents', 'mailbox_items', 'mailbox_settings', 'mailbox_charges', 'mailbox_forwards', 'mailbox_photos', 'mailbox_doc_dates', 'mailbox_names', 'mailbox_keys', 'virtual_mailboxes', 'virtual_mailbox_providers', 'mailbox_pickups', 'seo_redirects', 'special_hours', 'ai_visibility_log', 'indexnow_log', 'print_markups', 'faxes', 'messages', 'mailbox_prepays'] as const;
+export const EXPORT_TABLES = ['customers', 'shipments', 'tracking_events', 'dropoffs', 'qr_scans', 'retail_rules', 'staff', 'print_queue', 'shipment_contacts', 'notifications', 'quotes', 'addons', 'order_addons', 'audit_log', 'invoices', 'invoice_lines', 'day_closes', 'accounts', 'account_statements', 'shipment_billing', 'notes', 'print_failures', 'api_keys', 'x402_payments', 'return_requests', 'claims', 'pickups', 'shipment_photos', 'customer_addresses', 'customer_tracked', 'marketing_consents', 'customer_logins', 'return_links', 'benchmark_log', 'products', 'stock_moves', 'fulfillment_orders', 'fulfillment_fees', 'site_settings', 'saved_designs', 'mailbox_reservations', 'mailboxes', 'mailbox_renewals', 'mailbox_documents', 'mailbox_items', 'mailbox_settings', 'mailbox_charges', 'mailbox_forwards', 'mailbox_photos', 'mailbox_doc_dates', 'mailbox_names', 'mailbox_keys', 'virtual_mailboxes', 'virtual_mailbox_providers', 'mailbox_pickups', 'seo_redirects', 'special_hours', 'ai_visibility_log', 'indexnow_log', 'print_markups', 'faxes', 'messages', 'mailbox_reservation_payments', 'mailbox_deposit_tx'] as const;
 export type ExportTable = typeof EXPORT_TABLES[number];
 const memTable = (name: ExportTable): unknown[] => {
   switch (name) {
@@ -239,7 +240,8 @@ const memTable = (name: ExportTable): unknown[] => {
     case 'print_markups': return mem.printMarkups;
     case 'faxes': return mem.faxes;
     case 'messages': return mem.messages;
-    case 'mailbox_prepays': return mem.mbPrepays;
+    case 'mailbox_reservation_payments': return mem.mbPrepays;
+    case 'mailbox_deposit_tx': return mem.depositTx;
     case 'ai_visibility_log': return mem.aiLog;
     case 'indexnow_log': return [...mem.indexnow.values()];
     default: return [];
@@ -911,7 +913,7 @@ export async function saveMailboxSettings(env: Env, customerId: string, patch: P
   return next;
 }
 
-export interface MailboxCharge { id: number; customer_id: string; mailbox_id: number; kind: 'overage' | 'renewal' | 'package' | 'storage'; amount: number; description: string; status: 'unbilled' | 'paid' | 'failed' | 'paid_counter' | 'waived'; payment_ref: string | null; created_at: string; paid_at: string | null }
+export interface MailboxCharge { id: number; customer_id: string; mailbox_id: number; kind: 'overage' | 'renewal' | 'package' | 'storage' | 'extra_key' | 'lost_key' | 'rekey' | 'sales_tax'; amount: number; description: string; status: 'unbilled' | 'paid' | 'failed' | 'paid_counter' | 'waived' | 'paid_deposit'; payment_ref: string | null; created_at: string; paid_at: string | null }
 export async function addMailboxCharge(env: Env, r: Pick<MailboxCharge, 'customer_id' | 'mailbox_id' | 'kind' | 'amount' | 'description'> & Partial<Pick<MailboxCharge, 'status' | 'payment_ref' | 'paid_at'>>): Promise<MailboxCharge> {
   const row = { status: 'unbilled' as const, payment_ref: null, paid_at: null, ...r, created_at: now() };
   if (env.DB) { const x = await env.DB.prepare('INSERT INTO mailbox_charges (customer_id, mailbox_id, kind, amount, description, status, payment_ref, created_at, paid_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9) RETURNING id').bind(row.customer_id, row.mailbox_id, row.kind, row.amount, row.description, row.status, row.payment_ref, row.created_at, row.paid_at).first<{ id: number }>(); return { id: x!.id, ...row }; }
@@ -2507,9 +2509,9 @@ export async function listMailboxItemsForCustomer(env: Env, customerId: string, 
 // stripe payment. they would still need to provide documentation but i want to go ahead and get them setup with payment").
 // One row per Stripe payment, keyed MRP-XXXXX (Stripe's client_reference_id): pending until Stripe says paid, then paid,
 // then applied once staff assign the box (box_no). The table is made on first use, like the message log.
-export interface MailboxPrepay { code: string; reservation_code: string; customer_id: string; size: string; term: number; amount: number; status: 'pending' | 'paid' | 'applied'; stripe_session_id: string | null; payment_ref: string | null; created_at: string; paid_at: string | null; box_no: number | null }
-const PREPAY_DDL = ["CREATE TABLE IF NOT EXISTS mailbox_prepays (code TEXT PRIMARY KEY, reservation_code TEXT NOT NULL, customer_id TEXT NOT NULL, size TEXT NOT NULL, term INTEGER NOT NULL, amount REAL NOT NULL, status TEXT NOT NULL DEFAULT 'pending', stripe_session_id TEXT, payment_ref TEXT, created_at TEXT NOT NULL, paid_at TEXT, box_no INTEGER)",
-  'CREATE INDEX IF NOT EXISTS mailbox_prepays_reservation ON mailbox_prepays(reservation_code)'];
+export interface MailboxPrepay { code: string; reservation_code: string; customer_id: string; size: string; term: number; amount: number; tax: number; deposit: number; status: 'pending' | 'paid' | 'applied'; stripe_session_id: string | null; payment_ref: string | null; created_at: string; paid_at: string | null; box_no: number | null }
+const PREPAY_DDL = ["CREATE TABLE IF NOT EXISTS mailbox_reservation_payments (code TEXT PRIMARY KEY, reservation_code TEXT NOT NULL, customer_id TEXT NOT NULL, size TEXT NOT NULL, term INTEGER NOT NULL, amount REAL NOT NULL, tax REAL NOT NULL DEFAULT 0, deposit REAL NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'pending', stripe_session_id TEXT, payment_ref TEXT, created_at TEXT NOT NULL, paid_at TEXT, box_no INTEGER)",
+  'CREATE INDEX IF NOT EXISTS mailbox_reservation_payments_res ON mailbox_reservation_payments(reservation_code)'];
 async function prepayDb<T>(env: Env, run: (db: D1Database) => Promise<T>): Promise<T> {
   try { return await run(env.DB!); }
   catch (e: any) {
@@ -2518,30 +2520,65 @@ async function prepayDb<T>(env: Env, run: (db: D1Database) => Promise<T>): Promi
     return run(env.DB!);
   }
 }
-export async function createPrepay(env: Env, r: Pick<MailboxPrepay, 'reservation_code' | 'customer_id' | 'size' | 'term' | 'amount'>): Promise<MailboxPrepay> {
+export async function createPrepay(env: Env, r: Pick<MailboxPrepay, 'reservation_code' | 'customer_id' | 'size' | 'term' | 'amount' | 'tax' | 'deposit'>): Promise<MailboxPrepay> {
   const row: MailboxPrepay = { code: 'MRP-' + Array.from(crypto.getRandomValues(new Uint8Array(6)), (x) => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[x % 32]).join(''), ...r, status: 'pending', stripe_session_id: null, payment_ref: null, created_at: now(), paid_at: null, box_no: null };
   if (!env.DB) { mem.mbPrepays.push(row); return { ...row }; }
-  await prepayDb(env, (db) => db.prepare('INSERT INTO mailbox_prepays (code, reservation_code, customer_id, size, term, amount, status, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)').bind(row.code, row.reservation_code, row.customer_id, row.size, row.term, row.amount, row.status, row.created_at).run());
+  await prepayDb(env, (db) => db.prepare('INSERT INTO mailbox_reservation_payments (code, reservation_code, customer_id, size, term, amount, tax, deposit, status, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)').bind(row.code, row.reservation_code, row.customer_id, row.size, row.term, row.amount, row.tax, row.deposit, row.status, row.created_at).run());
   return row;
 }
 export async function getPrepay(env: Env, code: string): Promise<MailboxPrepay | null> {
   if (!env.DB) { const r = mem.mbPrepays.find((x) => x.code === code); return r ? { ...r } : null; }
-  return prepayDb(env, async (db) => (await db.prepare('SELECT * FROM mailbox_prepays WHERE code = ?1').bind(code).first<MailboxPrepay>()) ?? null);
+  return prepayDb(env, async (db) => (await db.prepare('SELECT * FROM mailbox_reservation_payments WHERE code = ?1').bind(code).first<MailboxPrepay>()) ?? null);
 }
 /** The payment that counts for a reservation: a paid (or applied) one, else null. */
 export async function paidPrepayFor(env: Env, reservationCode: string): Promise<MailboxPrepay | null> {
   if (!env.DB) { const r = [...mem.mbPrepays].reverse().find((x) => x.reservation_code === reservationCode && x.status !== 'pending'); return r ? { ...r } : null; }
-  return prepayDb(env, async (db) => (await db.prepare("SELECT * FROM mailbox_prepays WHERE reservation_code = ?1 AND status != 'pending' ORDER BY created_at DESC LIMIT 1").bind(reservationCode).first<MailboxPrepay>()) ?? null);
+  return prepayDb(env, async (db) => (await db.prepare("SELECT * FROM mailbox_reservation_payments WHERE reservation_code = ?1 AND status != 'pending' ORDER BY created_at DESC LIMIT 1").bind(reservationCode).first<MailboxPrepay>()) ?? null);
 }
 /** Mark it paid, once: true only for the call that did it (the webhook and the return page can both arrive). */
 export async function claimPrepay(env: Env, code: string, p: { session_id: string | null; payment_ref: string | null }): Promise<boolean> {
   const t = now();
   if (!env.DB) { const r = mem.mbPrepays.find((x) => x.code === code && x.status === 'pending'); if (!r) return false; Object.assign(r, { status: 'paid', stripe_session_id: p.session_id, payment_ref: p.payment_ref, paid_at: t }); return true; }
-  const res = await prepayDb(env, (db) => db.prepare("UPDATE mailbox_prepays SET status = 'paid', stripe_session_id = ?1, payment_ref = ?2, paid_at = ?3 WHERE code = ?4 AND status = 'pending'").bind(p.session_id, p.payment_ref, t, code).run());
+  const res = await prepayDb(env, (db) => db.prepare("UPDATE mailbox_reservation_payments SET status = 'paid', stripe_session_id = ?1, payment_ref = ?2, paid_at = ?3 WHERE code = ?4 AND status = 'pending'").bind(p.session_id, p.payment_ref, t, code).run());
   return (res.meta?.changes ?? 0) > 0;
 }
 /** The box was assigned: this payment is its first term. */
 export async function applyPrepay(env: Env, code: string, boxNo: number) {
   if (!env.DB) { const r = mem.mbPrepays.find((x) => x.code === code); if (r) Object.assign(r, { status: 'applied', box_no: boxNo }); return; }
-  await prepayDb(env, (db) => db.prepare("UPDATE mailbox_prepays SET status = 'applied', box_no = ?1 WHERE code = ?2").bind(boxNo, code).run());
+  await prepayDb(env, (db) => db.prepare("UPDATE mailbox_reservation_payments SET status = 'applied', box_no = ?1 WHERE code = ?2").bind(boxNo, code).run());
+}
+
+// ---- Refundable key deposits (Dec 7 2026, Peter): money held for the customer, never sales. A ledger, one line per
+// event: collect (deposit taken), refund (given back, all or part), apply (used toward a key or lock fee, which then
+// shows as revenue on mailbox_charges). What is held = collected - refunded - applied. mailbox_id is null between a
+// paid online reservation and the box being assigned (ref is then the MRP- payment code). Made on first use.
+export interface DepositTx { id: number; customer_id: string; mailbox_id: number | null; box_no: number | null; kind: 'collect' | 'refund' | 'apply'; amount: number; method: string | null; ref: string | null; note: string | null; by_name: string; at: string }
+const DEPOSIT_DDL = ['CREATE TABLE IF NOT EXISTS mailbox_deposit_tx (id INTEGER PRIMARY KEY AUTOINCREMENT, customer_id TEXT NOT NULL, mailbox_id INTEGER, box_no INTEGER, kind TEXT NOT NULL, amount REAL NOT NULL, method TEXT, ref TEXT, note TEXT, by_name TEXT NOT NULL, at TEXT NOT NULL)',
+  'CREATE INDEX IF NOT EXISTS mailbox_deposit_tx_box ON mailbox_deposit_tx(mailbox_id)', 'CREATE INDEX IF NOT EXISTS mailbox_deposit_tx_customer ON mailbox_deposit_tx(customer_id)'];
+async function depositDb<T>(env: Env, run: (db: D1Database) => Promise<T>): Promise<T> {
+  try { return await run(env.DB!); }
+  catch (e: any) {
+    if (!/no such table/i.test(String(e?.message))) throw e;
+    for (const q of DEPOSIT_DDL) await env.DB!.prepare(q).run();
+    return run(env.DB!);
+  }
+}
+export async function addDepositTx(env: Env, r: Omit<DepositTx, 'id' | 'at'> & { at?: string }): Promise<DepositTx> {
+  const row = { ...r, amount: Math.round(r.amount * 100) / 100, at: r.at ?? now() };
+  if (!env.DB) { const full = { id: mem.seq++, ...row }; mem.depositTx.push(full); return { ...full }; }
+  const x = await depositDb(env, (db) => db.prepare('INSERT INTO mailbox_deposit_tx (customer_id, mailbox_id, box_no, kind, amount, method, ref, note, by_name, at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10) RETURNING id')
+    .bind(row.customer_id, row.mailbox_id, row.box_no, row.kind, row.amount, row.method, row.ref, row.note, row.by_name, row.at).first<{ id: number }>());
+  return { id: x!.id, ...row };
+}
+/** Ledger lines, oldest first: all of them, or one box's, or one customer's. */
+export async function listDepositTx(env: Env, f: { mailbox_id?: number; customer_id?: string } = {}): Promise<DepositTx[]> {
+  if (!env.DB) return mem.depositTx.filter((t) => (f.mailbox_id == null || t.mailbox_id === f.mailbox_id) && (f.customer_id == null || t.customer_id === f.customer_id)).map((t) => ({ ...t }));
+  const where = f.mailbox_id != null ? ' WHERE mailbox_id = ?1' : f.customer_id != null ? ' WHERE customer_id = ?1' : '';
+  const arg = f.mailbox_id ?? f.customer_id;
+  return depositDb(env, async (db) => (await (arg != null ? db.prepare(`SELECT * FROM mailbox_deposit_tx${where} ORDER BY id`).bind(arg) : db.prepare('SELECT * FROM mailbox_deposit_tx ORDER BY id')).all<DepositTx>()).results);
+}
+/** The deposit paid with an online reservation joins the box once staff assign it. */
+export async function attachDepositToBox(env: Env, ref: string, mailboxId: number, boxNo: number) {
+  if (!env.DB) { for (const t of mem.depositTx) if (t.ref === ref && t.mailbox_id == null) Object.assign(t, { mailbox_id: mailboxId, box_no: boxNo }); return; }
+  await depositDb(env, (db) => db.prepare('UPDATE mailbox_deposit_tx SET mailbox_id = ?1, box_no = ?2 WHERE ref = ?3 AND mailbox_id IS NULL').bind(mailboxId, boxNo, ref).run());
 }

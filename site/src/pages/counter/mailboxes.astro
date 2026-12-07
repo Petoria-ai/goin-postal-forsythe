@@ -91,6 +91,13 @@ import MailboxDocs from '../../components/MailboxDocs.astro';
       <p class="muted" id="noRes" hidden data-i18n="st.mb.nores">No reservations waiting.</p>
     </div>
 
+    <!-- Key deposits (Dec 7 2026): money held for customers, kept apart from sales; and what key and lock fees brought in. -->
+    <div class="card mb-depdash">
+      <h3 data-i18n="st.dep.dash">Key deposits and key fees</h3>
+      <div class="mb-depstats" id="depStats"></div>
+      <p class="muted mb-small" data-i18n="st.dep.dash.p">Deposits are the customers' money until they're refunded or used for a key or lock fee. They are not sales and never count in revenue.</p>
+    </div>
+
     <div class="card">
       <h3 data-i18n="st.mb.boxes">Boxes on the website</h3>
       <p id="needAlert" class="mb-rts-alert" hidden></p>
@@ -165,6 +172,33 @@ import MailboxDocs from '../../components/MailboxDocs.astro';
     <p class="btnrow mb-edit-foot"><span></span><button type="button" class="btn small" id="mbPickClose" data-i18n="st.mb.done">Done</button></p>
   </dialog>
 
+  <!-- Keys and the refundable deposit for one box (Dec 7 2026, Peter): collect, fees, refunds, history. -->
+  <dialog id="depDlg" class="hz-dialog mb-edit" aria-labelledby="depH">
+    <h2 id="depH"></h2>
+    <p class="mb-dep-held" id="depHeld"></p>
+    <div class="mb-edit-sec" id="depCollectSec">
+      <h3 data-i18n="st.dep.collect.h">Collect the deposit</h3>
+      <p class="btnrow"><select id="depMethod"><option value="cash" data-i18n="st.dep.m.cash">Cash</option><option value="register_card" data-i18n="st.dep.m.card">Card on the register</option><option value="check" data-i18n="st.dep.m.check">Check</option></select> <button type="button" class="btn small" id="depCollect"></button></p>
+    </div>
+    <div class="mb-edit-sec">
+      <h3 data-i18n="st.dep.fees.h">Key and lock fees</h3>
+      <p class="btnrow"><button type="button" class="btn small kraft" data-fee="extra_key"></button> <button type="button" class="btn small kraft" data-fee="lost_key"></button> <button type="button" class="btn small kraft" data-fee="rekey"></button></p>
+      <p class="btnrow"><label class="check"><input type="checkbox" id="depFromDep" checked /> <span data-i18n="st.dep.fromdep">Take it from the deposit first</span></label> <select id="depRest"><option value="register" data-i18n="st.dep.rest.reg">The rest: paid at the register</option><option value="card" data-i18n="st.dep.rest.card">The rest: charge the card on file</option></select></p>
+    </div>
+    <div class="mb-edit-sec" id="depRefundSec">
+      <h3 data-i18n="st.dep.refund.h">Refund the deposit</h3>
+      <p class="muted mb-small" data-i18n="st.dep.refund.p">When the box ends and the keys come back. Refund all of it, or type less and say why (a key missing, damage).</p>
+      <p class="btnrow"><span>$</span><input id="depRefAmt" inputmode="decimal" size="7" /> <select id="depRefMethod"><option value="cash" data-i18n="st.dep.m.cash">Cash</option><option value="register_card" data-i18n="st.dep.m.card">Card on the register</option><option value="online" data-i18n="st.dep.m.online">Back to the card they paid online with</option></select></p>
+      <p class="btnrow"><input id="depRefNote" maxlength="200" data-i18n-ph="st.dep.refund.why" placeholder="Why less than all (optional)" /> <button type="button" class="btn small" id="depRefund" data-i18n="st.dep.refund.btn">Refund</button></p>
+    </div>
+    <div class="mb-edit-sec">
+      <h3 data-i18n="st.dep.hist">History</h3>
+      <ul id="depHist" class="mb-pkgs"></ul>
+    </div>
+    <p class="err" id="depErr" hidden></p>
+    <p class="btnrow mb-edit-foot"><span></span><button type="button" class="btn small" id="depDone" data-i18n="st.mb.done">Done</button></p>
+  </dialog>
+
   <dialog id="mbEdit" class="hz-dialog mb-edit" aria-labelledby="mbEditH">
     <h2 id="mbEditH"></h2>
     <p id="mbEditWho" class="muted"></p>
@@ -178,7 +212,7 @@ import MailboxDocs from '../../components/MailboxDocs.astro';
       <p class="btnrow"><button type="button" class="btn small" data-out="picked_up" data-i18n="st.mi.pickedup">All picked up</button> <button type="button" class="btn small kraft" data-out="forwarded" data-i18n="st.mi.forwarded">Forwarded</button> <button type="button" class="btn small kraft" data-out="returned" data-i18n="st.mi.returned">Returned to sender</button></p>
     </div>
     <div class="mb-edit-sec">
-      <h3 data-i18n="st.key.h">Key deposit</h3>
+      <h3 data-i18n="st.dep.h">Keys and deposit</h3>
       <p class="btnrow" id="mbEditKey"></p>
     </div>
     <div class="mb-edit-sec">
@@ -309,18 +343,65 @@ import MailboxDocs from '../../components/MailboxDocs.astro';
       b.textContent = s.state === 'suspended' ? tf('st.id.susp', { date: s.expired_on }) : s.state === 'hold' ? tf('st.id.hold', { date: s.expired_on, susp: s.suspend_on }) : tf('st.id.exp', { date: s.expires_on });
       return b;
     };
-    // Key deposit (Peter, Nov 18 2026): one button per renter, Paid (green) or Unpaid (red); a tap switches it after a yes.
+    // Key deposit (Dec 7 2026, Peter): green with the amount held, or red when nothing is held. A tap opens Keys and deposit.
+    const usd = (n: number) => `$${Number(n).toFixed(2)}`;
+    let keyFees: Record<string, number> = { extra_key: 10, lost_key: 25, rekey: 100 }; let keyDeposit = 25;
     const keyBtn = (x: any) => {
-      const paid = x.key_deposit?.deposit === 'paid';
-      const b = document.createElement('button'); b.type = 'button'; b.className = `btn small mb-key ${paid ? 'paid' : 'unpaid'}`;
-      b.textContent = paid ? t('st.key.paid') : t('st.key.unpaid');
-      if (x.key_deposit?.changed_at) b.title = tf('st.key.by', { who: x.key_deposit.changed_by, date: String(x.key_deposit.changed_at).slice(0, 10) });
-      b.addEventListener('click', async () => {
-        if (!confirm(tf(paid ? 'st.key.q.unpaid' : 'st.key.q.paid', { box: x.box_no, name: x.customer.name }))) return;
-        try { await api({ action: 'key_deposit', id: x.id, paid: !paid }); say(tf(paid ? 'st.key.now.unpaid' : 'st.key.now.paid', { box: x.box_no })); await load(); } catch (e: any) { say(e.message, true); }
-      });
+      const held = Number(x.deposit?.held ?? 0);
+      const b = document.createElement('button'); b.type = 'button'; b.className = `btn small mb-key ${held > 0 ? 'paid' : 'unpaid'}`;
+      b.textContent = held > 0 ? tf('st.dep.held', { amount: usd(held) }) : t('st.key.unpaid');
+      b.addEventListener('click', () => openDeposit(x));
       return b;
     };
+    // The Keys and deposit window.
+    const depDlg = $('depDlg') as HTMLDialogElement;
+    let depBox: any = null;
+    const depErr = (m: string | null) => { $('depErr').textContent = m ?? ''; $('depErr').hidden = !m; };
+    const KIND_NAME: Record<string, string> = { collect: 'st.dep.k.collect', refund: 'st.dep.k.refund', apply: 'st.dep.k.apply' };
+    function paintDeposit(r: { deposit: any; history: any[] }) {
+      const d = r.deposit;
+      $('depHeld').innerHTML = '';
+      const strong = document.createElement('strong'); strong.textContent = d.held > 0 ? tf('st.dep.held', { amount: usd(d.held) }) : t('st.dep.none');
+      strong.className = d.held > 0 ? 'mb-card-ok' : 'mb-card-need';
+      $('depHeld').append(strong, ' ', Object.assign(document.createElement('span'), { className: 'muted mb-small', textContent: tf('st.dep.sums', { c: usd(d.collected), r: usd(d.refunded), a: usd(d.applied) }) }));
+      const missing = Math.max(0, keyDeposit - d.held);
+      ($('depCollectSec') as HTMLElement).hidden = missing <= 0 || depBox.status !== 'active';
+      $('depCollect').textContent = tf('st.dep.collect', { amount: usd(missing) });
+      ($('depRefundSec') as HTMLElement).hidden = !(d.held > 0);
+      ($('depRefAmt') as HTMLInputElement).value = d.held > 0 ? Number(d.held).toFixed(2) : '';
+      ($('depRefMethod').querySelector('[value=online]') as HTMLOptionElement).hidden = !r.history.some((h) => h.kind === 'collect' && h.method === 'online');
+      document.querySelectorAll<HTMLButtonElement>('#depDlg [data-fee]').forEach((b) => { b.textContent = `${t(`st.dep.fee.${b.dataset.fee}`)} ${usd(keyFees[b.dataset.fee!])}`; b.disabled = depBox.status !== 'active'; });
+      const ul = $('depHist'); ul.innerHTML = '';
+      if (!r.history.length) { const li = document.createElement('li'); li.className = 'muted'; li.textContent = t('st.dep.nohist'); ul.appendChild(li); }
+      for (const h of r.history) {
+        const li = document.createElement('li');
+        li.textContent = `${String(h.at).slice(0, 10)} · ${t(KIND_NAME[h.kind])} ${h.kind === 'collect' ? '+' : '−'}${usd(h.amount)}${h.method && h.method !== 'deposit' ? ` · ${t(`st.dep.m.${h.method === 'register_card' ? 'card' : h.method}`)}` : ''}${h.note ? ` · ${h.note}` : ''} · ${h.by_name}`;
+        ul.appendChild(li);
+      }
+    }
+    async function depDo(extra: Record<string, unknown>, done?: (r: any) => string) {
+      depErr(null);
+      try { const r = await api({ id: depBox.id, ...extra }); paintDeposit(r); if (done) say(done(r)); load(); return r; } catch (e: any) { depErr(e.message); }
+    }
+    function openDeposit(x: any) {
+      depBox = x; depErr(null);
+      $('depH').textContent = tf('st.dep.title', { box: x.box_no, name: x.customer?.name ?? '' });
+      depDlg.showModal();
+      depDo({ action: 'deposit_history' });
+    }
+    $('depDone').addEventListener('click', () => depDlg.close());
+    $('depCollect').addEventListener('click', () => depDo({ action: 'deposit_collect', method: ($('depMethod') as HTMLSelectElement).value }, () => tf('st.dep.collected', { box: depBox.box_no })));
+    document.querySelectorAll<HTMLButtonElement>('#depDlg [data-fee]').forEach((b) => b.addEventListener('click', () => {
+      const kind = b.dataset.fee!;
+      if (!confirm(tf('st.dep.fee.q', { fee: `${t(`st.dep.fee.${kind}`)} ${usd(keyFees[kind])}`, box: depBox.box_no }))) return;
+      depDo({ action: 'key_fee', kind, from_deposit: ($('depFromDep') as HTMLInputElement).checked, rest: ($('depRest') as HTMLSelectElement).value },
+        (r) => tf('st.dep.fee.done', { from: usd(r.fee.from_deposit), rest: usd(r.fee.rest) }));
+    }));
+    $('depRefund').addEventListener('click', () => {
+      const amount = ($('depRefAmt') as HTMLInputElement).value.trim();
+      if (!confirm(tf('st.dep.refund.q', { amount: usd(Number(amount)), box: depBox.box_no }))) return;
+      depDo({ action: 'deposit_refund', amount, method: ($('depRefMethod') as HTMLSelectElement).value, note: ($('depRefNote') as HTMLInputElement).value }, () => tf('st.dep.refunded', { amount: usd(Number(amount)), box: depBox.box_no }));
+    });
     const contact = (c: any) => [c.phone, c.email].filter(Boolean).join(' · ');
 
     async function load() {
@@ -328,6 +409,15 @@ import MailboxDocs from '../../components/MailboxDocs.astro';
         const j = await api({ action: 'list' });
         $('mbMain').classList.remove('hidden');
         loadBilling();
+        if (j.key_fees) keyFees = j.key_fees; if (j.key_deposit) keyDeposit = j.key_deposit;
+        if (j.deposits) {
+          const d = j.deposits; const ds = $('depStats'); ds.innerHTML = '';
+          for (const [label, value] of [[tf('st.dep.s.held', { n: d.boxes_holding }), usd(d.held_now)], [t('st.dep.s.collected'), usd(d.collected)], [t('st.dep.s.refunded'), usd(d.refunded)], [t('st.dep.s.applied'), usd(d.applied)],
+            [t('st.dep.s.fees'), `${usd(d.fee_revenue)} (${t('st.dep.fee.extra_key')} ${usd(d.fees.extra_key.amount)} · ${t('st.dep.fee.lost_key')} ${usd(d.fees.lost_key.amount)} · ${t('st.dep.fee.rekey')} ${usd(d.fees.rekey.amount)})`]]) {
+            const div = document.createElement('div'); div.innerHTML = '<span class="muted"></span><strong></strong>';
+            div.querySelector('span')!.textContent = label; div.querySelector('strong')!.textContent = value; ds.appendChild(div);
+          }
+        }
         $('free').textContent = j.sizes.map((s: any) => `${sizeName(s.id)} (#${s.from}–${s.to}): ${s.free}`).join('   ·   ');
         const rb = $('resTable').querySelector('tbody')!; rb.innerHTML = '';
         $('noRes').hidden = j.reservations.length > 0;
@@ -370,7 +460,7 @@ import MailboxDocs from '../../components/MailboxDocs.astro';
           // Still to collect (Dec 7 2026, Peter: "make the customers line glow in red"): missing papers, unpaid key deposit.
           const needs = [
             ...(x.missing_docs?.length ? [tf('st.need.docs', { list: x.missing_docs.map((k: string) => t(`st.doc.kind.${k}`)).join(', ') })] : []),
-            ...(x.key_deposit?.deposit !== 'paid' ? [t('st.need.key')] : []),
+            ...(!(x.deposit?.held > 0) ? [t('st.need.key')] : []),
           ];
           if (needs.length) {
             tr.classList.add('mb-needs');
@@ -394,6 +484,7 @@ import MailboxDocs from '../../components/MailboxDocs.astro';
           act.className = 'mb-acts';
           if (x.status === 'active') act.appendChild(btn(t('st.mb.edit'), 'kraft', () => openEdit(x)));
           act.appendChild(docBtn(x));
+          if (x.deposit?.held > 0) act.appendChild(keyBtn(x)); // refund it when the keys come back
           eb.appendChild(tr);
         }
         const rts = j.ended.filter((x: any) => x.mail.do === 'rts');
@@ -472,7 +563,6 @@ import MailboxDocs from '../../components/MailboxDocs.astro';
       ($('mbEditNew') as HTMLInputElement).value = x.paid_through;
       ($('mbEditDocs') as HTMLElement).dataset.mbdocs = x.customer_id;
       const kk = $('mbEditKey'); kk.innerHTML = ''; kk.appendChild(keyBtn(x));
-      if (x.key_deposit?.changed_at) { const m = document.createElement('span'); m.className = 'muted mb-small'; m.textContent = tf('st.key.by', { who: x.key_deposit.changed_by, date: String(x.key_deposit.changed_at).slice(0, 10) }); kk.append(' ', m); }
       const nl = $('mbEditNames'); nl.innerHTML = '';
       const holder = document.createElement('li'); holder.textContent = `${x.customer.name} · ${t('st.nm.holder')}`; nl.appendChild(holder);
       for (const n of x.names ?? []) {

@@ -48,7 +48,7 @@ describe('mailbox report (the sums)', () => {
   });
   it('makes a spreadsheet with every money line', () => {
     const csv = mailboxReportCsv(r);
-    expect(csv).toContain('Total taken,,181.45');
+    expect(csv).toContain('Total taken (revenue before tax),,181.45');
     expect(csv).toContain('2026-10-15,Ann,1101,"Online renewal, 6 months",90.00,paid');
     expect(csv).not.toContain('(piece 9)');
   });

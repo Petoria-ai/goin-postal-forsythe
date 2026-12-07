@@ -623,9 +623,15 @@ CREATE TABLE IF NOT EXISTS mailbox_renewals (
 );
 CREATE INDEX IF NOT EXISTS mailbox_renewals_box ON mailbox_renewals(mailbox_id);
 -- A mailbox paid for online when it was reserved (Dec 7 2026): MRP-XXXXX is Stripe's client_reference_id.
+-- amount: the rent (revenue); tax: sales tax on it; deposit: the refundable key deposit (held, not revenue).
 -- status: pending (sent to Stripe), paid, applied (staff assigned the box, box_no). Also made on first use by store.ts.
-CREATE TABLE IF NOT EXISTS mailbox_prepays (code TEXT PRIMARY KEY, reservation_code TEXT NOT NULL, customer_id TEXT NOT NULL, size TEXT NOT NULL, term INTEGER NOT NULL, amount REAL NOT NULL, status TEXT NOT NULL DEFAULT 'pending', stripe_session_id TEXT, payment_ref TEXT, created_at TEXT NOT NULL, paid_at TEXT, box_no INTEGER);
-CREATE INDEX IF NOT EXISTS mailbox_prepays_reservation ON mailbox_prepays(reservation_code);
+CREATE TABLE IF NOT EXISTS mailbox_reservation_payments (code TEXT PRIMARY KEY, reservation_code TEXT NOT NULL, customer_id TEXT NOT NULL, size TEXT NOT NULL, term INTEGER NOT NULL, amount REAL NOT NULL, tax REAL NOT NULL DEFAULT 0, deposit REAL NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'pending', stripe_session_id TEXT, payment_ref TEXT, created_at TEXT NOT NULL, paid_at TEXT, box_no INTEGER);
+CREATE INDEX IF NOT EXISTS mailbox_reservation_payments_res ON mailbox_reservation_payments(reservation_code);
+-- Refundable key deposits (Dec 7 2026): a ledger, kept apart from sales. kind: collect, refund, apply (used toward a
+-- key or lock fee). Held = collect - refund - apply. Also made on first use by store.ts.
+CREATE TABLE IF NOT EXISTS mailbox_deposit_tx (id INTEGER PRIMARY KEY AUTOINCREMENT, customer_id TEXT NOT NULL, mailbox_id INTEGER, box_no INTEGER, kind TEXT NOT NULL, amount REAL NOT NULL, method TEXT, ref TEXT, note TEXT, by_name TEXT NOT NULL, at TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS mailbox_deposit_tx_box ON mailbox_deposit_tx(mailbox_id);
+CREATE INDEX IF NOT EXISTS mailbox_deposit_tx_customer ON mailbox_deposit_tx(customer_id);
 
 -- Mailbox holders' documents (Peter, Nov 16 2026): photo IDs and the PS Form 1583, uploaded by staff on
 -- /counter/mailboxes or /counter/customers. This row is the label; the file itself is encrypted (AES-GCM, key
