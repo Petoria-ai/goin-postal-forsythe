@@ -7,6 +7,9 @@ import { env } from '../lib/env';
 import { readSession } from '../lib/session';
 import { getCustomer, waitingReservation, mailboxesFor, paidPrepayFor } from '../shipping/store';
 import { confirmReservationPayment } from '../lib/mailboxJobs';
+import { effectiveAddons } from '../lib/addons';
+import { taxAmount } from '../lib/tax';
+import { KEY_DEPOSIT } from '../lib/keyDeposits';
 import { SIZES, addressFor } from '../lib/mailbox';
 import { mailboxFinePrint } from '../lib/mailboxFinePrint';
 import { richText } from '../lib/richtext';
@@ -22,7 +25,12 @@ const sid = Astro.url.searchParams.get('session_id');
 if (me && sid) await confirmReservationPayment(env, sid, me.id).catch((e) => console.error('reservation confirm:', e));
 const res = me ? await waitingReservation(env, me.id) : null;
 const resPaid = res ? await paidPrepayFor(env, res.code) : null;
-const resPrice = res ? SIZES.find((s) => s.id === res.size)?.[res.term === 12 ? 'price12' : 'price6'] ?? null : null;
+const taxPct = (await effectiveAddons(env)).sales_tax.percent;
+// What paying today costs (Dec 7 2026): rent, sales tax on the rent, and the refundable key deposit (not taxed).
+const today$ = (rent: number) => { const tax = taxAmount(rent, taxPct); return { rent, tax, deposit: KEY_DEPOSIT, total: Math.round((rent + tax + KEY_DEPOSIT) * 100) / 100 }; };
+const rentFor = (size: string, term: number) => SIZES.find((s) => s.id === size)?.[term === 12 ? 'price12' : 'price6'] ?? null;
+const resRent = res ? rentFor(res.size, res.term) : null;
+const resPrice = resRent != null ? today$(resRent).total.toFixed(2) : null;
 const sample = addressFor(SIZES[0].from + 5);
 const money = (n: number) => `$${n.toFixed(0)}`;
 ---
@@ -70,7 +78,8 @@ const money = (n: number) => `$${n.toFixed(0)}`;
   </div>
 
   <section class="card mb-reserve" id="reserve">
-    <h3 data-i18n="mb.reserve.h">Reserve a mailbox</h3>
+    {mine.length > 0 ? <h3 data-i18n="mb.bigger.h">Need a bigger box?</h3> : <h3 data-i18n="mb.reserve.h">Reserve a mailbox</h3>}
+    {mine.length > 0 && !res && <p class="muted" data-i18n="mb.bigger.p">Reserve the size you need. We'll move your mail over when you come in.</p>}
     {res ? (
       <div>
         <p><span data-i18n="mb.reserved">Reserved:</span> <strong data-i18n={`mb.size.${res.size}`}>{SIZES.find((s) => s.id === res.size)?.name}</strong> · {res.term === 12 ? <span data-i18n="mb.year">1 year</span> : <span data-i18n="mb.six">6 months</span>} · <span data-i18n="mb.code">code</span> <strong>{res.code}</strong></p>
@@ -95,7 +104,7 @@ const money = (n: number) => `$${n.toFixed(0)}`;
           <label class="check"><input type="radio" name="term" value="6" checked /> <span data-i18n="mb.six">6 months</span></label>
           <label class="check"><input type="radio" name="term" value="12" /> <span data-i18n="mb.year">1 year</span></label>
         </fieldset>
-        <p class="mb-total"><span data-i18n="done.total">Total</span>: <strong id="mbTotal"></strong></p>
+        <p class="mb-total"><span data-i18n="mb.rent">Rent</span> <span id="mbRent"></span> · <span data-i18n="done.tax">Sales tax</span> <span id="mbTax"></span> · <span data-i18n="mb.keydep">Refundable key deposit</span> <span id="mbDep"></span><br /><span data-i18n="mb.today">Total today</span>: <strong id="mbTotal"></strong></p>
         <!-- Reserve and pay online (Dec 7 2026, Peter), or reserve and pay at the counter as before. -->
         <p class="btnrow"><button class="btn" type="submit" data-pay="1" data-i18n="mb.pay.reserve">Reserve and pay now</button> <button class="btn kraft" type="submit" data-pay="0" data-i18n="mb.pay.later">Reserve, pay at the counter</button></p>
         <p class="muted mb-small" data-i18n="mb.pay.note">Paying online also saves your card for renewals (automatic renewal; turn it off any time on your account).</p>
@@ -107,10 +116,16 @@ const money = (n: number) => `$${n.toFixed(0)}`;
   </section>
   <MailboxCrossSell to="virtual" />
 
-  <script define:vars={{ prices: Object.fromEntries(SIZES.map((s) => [s.id, { 6: s.price6, 12: s.price12 }])) }}>
+  <script define:vars={{ prices: Object.fromEntries(SIZES.map((s) => [s.id, { 6: today$(s.price6), 12: today$(s.price12) }])) }}>
     const form = document.getElementById('mbForm');
     const pick = (n) => form?.querySelector(`input[name=${n}]:checked`)?.value;
-    const paint = () => { if (form) document.getElementById('mbTotal').textContent = `$${prices[pick('size')][pick('term')]}`; };
+    const usd = (n) => `$${Number(n).toFixed(2)}`;
+    const paint = () => {
+      if (!form) return;
+      const p = prices[pick('size')][pick('term')];
+      document.getElementById('mbRent').textContent = usd(p.rent); document.getElementById('mbTax').textContent = usd(p.tax);
+      document.getElementById('mbDep').textContent = usd(p.deposit); document.getElementById('mbTotal').textContent = usd(p.total);
+    };
     form?.addEventListener('change', paint); paint();
     const post = async (body) => { const r = await fetch('/api/mailbox', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'Try again'); return j; };
     const fail = (m) => { const err = document.getElementById('mbErr'); if (err) { err.textContent = m; err.hidden = false; } };

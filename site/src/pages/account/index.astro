@@ -14,7 +14,8 @@ import { renderCard, sanitizeDesign, CARD_OPTIONS } from '../../lib/cards';
 import { listCardOrdersFor, cardTotal } from '../../lib/cardOrders';
 import { mailboxesFor, waitingReservation, getRenewal, countItemsIn, listMailboxItems, getMailboxSettings, paidRenewalsFor, listMailboxForwards, photosForBox, latestPhotoIdExpiry } from '../../shipping/store';
 import MailboxDashboard from '../../components/MailboxDashboard.astro';
-import { listFaxes, paidPrepayFor } from '../../shipping/store';
+import { listFaxes, paidPrepayFor, listDepositTx } from '../../shipping/store';
+import { depositState } from '../../lib/keyDeposits';
 import { onlineFaxOn } from '../../lib/siteSettings';
 import { formatFaxNumber } from '../../lib/fax';
 import { SIZES, sizeById, addressFor, boxStatus, day, priceFor, idState } from '../../lib/mailbox';
@@ -90,6 +91,8 @@ const mbBalance = me && myBoxes.length ? await balanceFor(env, me.id) : null;
 const mbRenewals = me && myBoxes.length ? await paidRenewalsFor(env, me.id) : [];
 const mbForwards = me && myBoxes.length ? await listMailboxForwards(env, { customer_id: me.id, status: 'open' }) : [];
 const mbItems = new Map(await Promise.all(myBoxes.map(async (b) => [b.id, await listMailboxItems(env, b.id, false, 10)] as const)));
+// The refundable key deposit held for each box (Dec 7 2026).
+const mbDeposits = new Map(await Promise.all(myBoxes.map(async (b) => [b.id, depositState(await listDepositTx(env, { mailbox_id: b.id }))] as const)));
 const mbPhotos = new Map(await Promise.all(myBoxes.map(async (b) => [b.id, Object.fromEntries(await photosForBox(env, b.id))] as const)));
 const cardSaved = Astro.url.searchParams.get('card') === '1';
 const myIdState = me && myBoxes.length ? idState((await latestPhotoIdExpiry(env)).get(me.id), day(new Date())) : null;
@@ -280,10 +283,15 @@ import SmsTermsLinks from '../../components/SmsTermsLinks.astro';
       {myBoxes.map((b) => (
         <MailboxDashboard box={b} firstName={me!.name.split(' ')[0]} counts={mbCounts.get(b.id) ?? { letters: 0, packages: 0, last: null }} items={mbItems.get(b.id) ?? []}
           settings={mbSettings!} balance={mbBalance!} renewals={mbRenewals.filter((r) => r.mailbox_id === b.id)} forwards={mbForwards.filter((f) => f.mailbox_id === b.id)}
-          renewOptions={renewOptions(b)} longDate={longDate} photos={mbPhotos.get(b.id) ?? {}} idState={myIdState} />
+          renewOptions={renewOptions(b)} longDate={longDate} photos={mbPhotos.get(b.id) ?? {}} idState={myIdState} deposit={mbDeposits.get(b.id) ?? null} />
       ))}
+      {myBoxes.length > 0 && !myRes && <div class="card acct-pitch">
+        <h3 data-i18n="mb.bigger.h">Need a bigger box?</h3>
+        <p data-i18n="mb.bigger.p">Reserve the size you need. We'll move your mail over when you come in.</p>
+        <p><a class="btn small" href="/mailbox#reserve" data-i18n="acct.mb.none.btn">See sizes and reserve</a></p>
+      </div>}
       {myRes && <div class="card">
-        <h3 data-i18n="mb.reserve.h">Reserve a mailbox</h3>
+        {myBoxes.length > 0 ? <h3 data-i18n="mb.bigger.h">Need a bigger box?</h3> : <h3 data-i18n="mb.reserve.h">Reserve a mailbox</h3>}
         <p><span data-i18n="mb.reserved">Reserved:</span> <strong data-i18n={`mb.size.${myRes.size}`}>{sizeById(myRes.size)?.name}</strong> · {myRes.term === 12 ? <span data-i18n="mb.year">1 year</span> : <span data-i18n="mb.six">6 months</span>} · <span data-i18n="mb.code">code</span> <strong>{myRes.code}</strong></p>
         {myResPaid
           ? <p class="ok-msg"><span data-i18n="mb.paid.h">Paid online</span>: <strong>${myResPaid.amount.toFixed(2)}</strong> · <span data-i18n="mb.paid.receipt">receipt</span> {myResPaid.code}</p>

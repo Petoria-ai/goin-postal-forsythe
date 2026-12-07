@@ -20,8 +20,9 @@ interface Props {
   longDate: (ymd: string) => string;
   photos: Record<number, string>;
   idState: import('../lib/mailbox').IdState | null;
+  deposit?: { held: number; paid_at: string | null } | null;
 }
-const { box: b, firstName, counts, items, settings: st, balance, renewals, forwards, renewOptions, longDate, photos, idState: ids } = Astro.props;
+const { box: b, firstName, counts, items, settings: st, balance, renewals, forwards, renewOptions, longDate, photos, idState: ids, deposit } = Astro.props;
 const photoUrl = (itemId: number) => (photos[itemId] ? `/api/mailbox-photo?id=${photos[itemId]}` : null);
 const state = boxStatus(b, day(new Date()));
 // Letters fill the box; packages have their own rules (2 free at a time, 5 free days, then $1 a day up to $10).
@@ -101,7 +102,8 @@ import SmsTermsLinks from './SmsTermsLinks.astro';
   </div>
 
   <dl class="mbd-facts">
-    <div><dt data-i18n="mbd.plan">Plan</dt><dd><span data-i18n={`mb.size.${b.size}`}>{b.sizeName}</span> · {b.term === 12 ? <span data-i18n="mb.year">1 year</span> : <span data-i18n="mb.six">6 months</span>}{price != null && <> · {money(price)}</>}</dd></div>
+    <div><dt data-i18n="mbd.plan">Plan</dt><dd><span data-i18n={`mb.size.${b.size}`}>{b.sizeName}</span> · {b.term === 12 ? <span data-i18n="mb.year">1 year</span> : <span data-i18n="mb.six">6 months</span>}{price != null && <> · {money(price)} <span class="muted" data-i18n="mb.plustax">plus tax</span></>}</dd></div>
+    {deposit && deposit.held > 0 && <div><dt data-i18n="mb.keydep">Refundable key deposit</dt><dd>{money(deposit.held)} <span class="muted" data-i18n="mbd.dep.back">returned when your rental ends and your keys come back</span></dd></div>}
     <div><dt data-i18n="mbd.nextrenew">Next renewal</dt><dd>{longDate(b.paid_through)}</dd></div>
     <div><dt data-i18n="mbd.auto">Automatic renewal</dt><dd class={st.autorenew ? 'mbd-on' : 'mbd-off'}>{st.autorenew ? <span data-i18n="mbd.on">On</span> : <span data-i18n="mbd.off">Off</span>}</dd></div>
     <div><dt data-i18n="mbd.card">Card on file</dt><dd>{hasCard ? <>{(st.card_brand ?? '').toUpperCase()} •••• {st.card_last4} <span class="muted">({st.card_exp})</span></> : <span class="muted" data-i18n="mbd.nocard">No card</span>}</dd></div>
@@ -137,7 +139,7 @@ import SmsTermsLinks from './SmsTermsLinks.astro';
           <h4 data-i18n="mb.renewonline">Renew online</h4>
           <p class="btnrow">
             {renewOptions.map((o) => (
-              <button type="button" class="btn small" data-renew={b.id} data-term={o.term}><span data-i18n={o.term === 12 ? 'mb.addyear' : 'mb.addsix'}>{o.term === 12 ? 'Add 1 year' : 'Add 6 months'}</span> · ${o.price}</button>
+              <button type="button" class="btn small" data-renew={b.id} data-term={o.term}><span data-i18n={o.term === 12 ? 'mb.addyear' : 'mb.addsix'}>{o.term === 12 ? 'Add 1 year' : 'Add 6 months'}</span> · ${o.price} <span data-i18n="mb.plustax">plus tax</span></button>
             ))}
           </p>
           {renewOptions.map((o) => <p class="muted mb-until"><span data-i18n={o.term === 12 ? 'mb.addyear' : 'mb.addsix'}>{o.term === 12 ? 'Add 1 year' : 'Add 6 months'}</span>: <span data-i18n="mb.newdate">New paid-through date:</span> {longDate(o.until)}</p>)}
