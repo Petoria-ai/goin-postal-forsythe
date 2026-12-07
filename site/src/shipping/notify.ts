@@ -4,6 +4,7 @@
 // Each shipment gets at most one message per status, recorded in the notifications table.
 import type { TrackingEvent } from './types';
 import { getContacts, notificationSent, recordNotification, logMessage, type ShipmentRow } from './store';
+import { emailHtml } from '../lib/emailHtml';
 import { store } from '../data/store';
 
 type Notifiable = 'in_transit' | 'out_for_delivery' | 'delivered' | 'exception' | 'returned';
@@ -80,7 +81,8 @@ async function rawEmail(env: Env, to: string, subject: string, text: string): Pr
   const from = env.MAIL_FROM || `${store.name} <updates@${new URL(env.SITE_URL).hostname}>`;
   const res = await fetch('https://api.resend.com/emails', {
     method: 'POST', headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ from, to: [to], subject, text, html: `<pre style="font:16px/1.5 system-ui,sans-serif;white-space:pre-wrap">${escapeHtml(text)}</pre>` }),
+    // Branded HTML (Dec 7 2026, Peter: "look professional"), with the same words as the text part.
+    body: JSON.stringify({ from, to: [to], subject, text, html: emailHtml(store, env.SITE_URL, subject, text) }),
   });
   if (!res.ok) throw new Error(`email: Resend ${res.status} ${await res.text()}`);
   return false;
@@ -116,4 +118,3 @@ export function normalizePhone(p: string): string {
 /** "USPS Ground Advantage", not "USPS USPS Ground Advantage": service names usually carry the carrier already. */
 const label = (s: ShipmentRow) => (s.service.toLowerCase().startsWith(s.carrier.toLowerCase()) ? s.service : `${s.carrier} ${s.service}`);
 
-const escapeHtml = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
