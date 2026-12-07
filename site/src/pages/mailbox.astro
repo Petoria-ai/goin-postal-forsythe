@@ -7,6 +7,8 @@ import { env } from '../lib/env';
 import { readSession } from '../lib/session';
 import { getCustomer, waitingReservation, mailboxesFor } from '../shipping/store';
 import { SIZES, addressFor } from '../lib/mailbox';
+import { mailboxFinePrint } from '../lib/mailboxFinePrint';
+import { richText } from '../lib/richtext';
 
 // Physical mailboxes (Peter, Nov 15 2026): sizes and prices, what a box gives you, what to bring, and Reserve.
 // A reservation is finished at the counter (two IDs and USPS Form 1583); staff then assign the box, and the
@@ -36,6 +38,8 @@ const money = (n: number) => `$${n.toFixed(0)}`;
       </div>
     ))}
   </div>
+  <!-- Fees in fine print, under the prices (Dec 7 2026). -->
+  <div class="fine-print mb-fine">{mailboxFinePrint().map((f) => <p set:html={richText(f)} />)}</div>
 
   <div class="grid">
     <div class="card">

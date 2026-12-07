@@ -16,6 +16,7 @@
 // small business mailbox -> /mailboxes/business-address; printing + copying -> /business-services/printing.
 import type { ServiceEntry } from './content-types';
 import mailboxes from './mailboxes.json';
+import { mailboxFinePrint } from '../lib/mailboxFinePrint';
 
 // Physical mailbox prices come from Peter's mailboxes.json (the same file the reservation page and the
 // counter use), so the website can never quote a different price.
@@ -23,18 +24,6 @@ type Size = { name: string; price6: number; price12: number };
 const sizeOf = (id: string): Size => { const x = mailboxes.sizes.find((z) => z.id === id); if (!x) throw new Error(`mailboxes.json has no ${id} size`); return x; };
 const MB: Record<'small' | 'medium' | 'large', Size> = { small: sizeOf('small'), medium: sizeOf('medium'), large: sizeOf('large') };
 const usd = (n: number) => `$${n}`;
-const cents = (n: number) => (n < 1 ? `${Math.round(n * 100)}¢` : `$${Number.isInteger(n) ? n : n.toFixed(2)}`);
-const ahead = (d: number) => (d >= 30 ? `${d / 30} month${d >= 60 ? 's' : ''}` : d === 7 ? '1 week' : `${d} days`);
-function mailboxFinePrint(): string[] {
-  const m = mailboxes as any;
-  const cap = (id: string) => (mailboxes.sizes.find((z) => z.id === id) as any).capacity;
-  return [
-    `**Mail limits.** Each box holds a set number of letters at one time: small ${cap('small')}, medium ${cap('medium')}, large ${cap('large')}. Each piece over that is ${cents(m.overage_fee)}, and we text or email you when your box goes over. Picking up your mail resets the count.`,
-    `**Packages.** Up to ${m.package_free_count} packages at a time are free. Each package past that is ${cents(m.package_fee)} if it is still here ${m.package_fee_after_days} days after it arrives. Every package is free for ${m.package_free_days} days, then ${cents(m.storage_fee_per_day)} a day until it is picked up, up to ${cents(m.storage_cap)} per package. Packages still here ${m.package_return_notice_day} days after they arrive get a final notice and go back to the sender ${m.package_return_after_notice_days} days later.`,
-    `**Card on file and renewal.** A credit or debit card on file is required. Your box renews automatically at your price at the end of each term until you turn it off; we remind you ${m.reminder_days.map(ahead).join(', ').replace(/, ([^,]*)$/, ' and $1')} before. The fees above go on that card once a day, or you can pay them at the counter.`,
-    `**After a box ends.** Mail that arrives after your box ends is held for ${m.hold_months} months, then returned to the sender.`,
-  ];
-}
 
 const UPDATED = '2026-11-28';
 
