@@ -4,7 +4,8 @@ import { env } from '../../lib/env';
 import { confirmCardSetup } from '../../lib/mailboxJobs';
 // Back from Stripe's card page: save the card from Stripe right away so Assign opens (Dec 7 2026).
 const setupSession = Astro.url.searchParams.get('session_id');
-if (setupSession) await confirmCardSetup(env, setupSession).catch((e) => console.error('card setup confirm', e?.message));
+const cardSavedFor = setupSession ? await confirmCardSetup(env, setupSession).catch((e) => { console.error('card setup confirm', e?.message); return null; }) : null;
+const cardProblem = !!setupSession && !cardSavedFor;
 import Base from '../../layouts/Base.astro';
 import StaffNav from '../../components/StaffNav.astro';
 import MailboxDocs from '../../components/MailboxDocs.astro';
@@ -20,6 +21,7 @@ import MailboxDocs from '../../components/MailboxDocs.astro';
   <section class="hero">
     <h1 data-i18n="st.mb.h1">Mailboxes</h1>
     <StaffNav />
+  {cardProblem && <p class="card err" role="alert" data-i18n="st.card.notsaved">Stripe didn't send back a card, so it wasn't saved. Press Add card again and type the card number itself (not Link or a wallet).</p>}
     <p class="lead" data-i18n="st.mb.lead">Online reservations, the boxes assigned to website accounts, renewals and reminders. IDs, the 1583 and payments still go in the register.</p>
   </section>
 

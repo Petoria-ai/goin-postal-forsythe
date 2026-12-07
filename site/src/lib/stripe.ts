@@ -200,6 +200,9 @@ export async function createCardSetup(env: Env, r: { customer_id: string; stripe
   const session = await stripe.checkout.sessions.create({
     mode: 'setup',
     currency: 'usd',
+    // Cards only (Dec 7 2026): a card saved through Link came back with no card details, so nothing was saved and
+    // Assign stayed closed. Renewals charge this card when the holder isn't there, so it must be a plain card.
+    excluded_payment_method_types: ['link', 'cashapp', 'us_bank_account', 'amazon_pay', 'paypal', 'klarna', 'affirm', 'afterpay_clearpay'],
     customer: r.stripe_customer_id,
     client_reference_id: `MCARD-${r.customer_id}`,
     metadata: { customer_id: r.customer_id, added_by: r.added_by },
@@ -217,7 +220,7 @@ export async function cardFromSetup(env: Env, session: any): Promise<{ payment_m
   if (!stripe || !session.setup_intent) return null;
   const si = await stripe.setupIntents.retrieve(String(session.setup_intent), { expand: ['payment_method'] });
   const pm: any = si.payment_method;
-  if (!pm?.card) return null;
+  if (!pm?.card) { console.error(`card setup ${session.id}: payment method ${pm?.id ?? '?'} is ${pm?.type ?? 'missing'}, not a card`); return null; }
   if (session.customer) await stripe.customers.update(String(session.customer), { invoice_settings: { default_payment_method: pm.id } });
   return { payment_method_id: pm.id, brand: pm.card.brand, last4: pm.card.last4, exp: `${String(pm.card.exp_month).padStart(2, '0')}/${String(pm.card.exp_year).slice(-2)}` };
 }
