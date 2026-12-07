@@ -112,7 +112,8 @@ async function settle(env: Env, fax: FaxRow, r: Exclude<FaxResult, { state: 'pen
     const cover = (await loadFaxDoc(env, fax.id))?.cover ? 1 : 0;
     const pages = r.pages ? Math.max(1, r.pages - cover) : null;
     r = { ...r, pages };
-    const charge = chargeFor(fax, pages, (await effectiveAddons(env)).sales_tax.percent);
+    const cfg = await effectiveAddons(env);
+    const charge = chargeFor(fax, pages, cfg.sales_tax.percent, cfg.online_fee);
     if (!(await moveFax(env, fax.id, 'sending', 'sent', { pages_sent: pages, charged_usd: charge, result: r.detail, finished_at: at }))) return;
     try { if (fax.payment_intent_id) await captureHold(env, fax.payment_intent_id, charge); }
     catch (e: any) { await updateFax(env, fax.id, { payment_error: `Capture failed: ${e?.message ?? e}` }); }

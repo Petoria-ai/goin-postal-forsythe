@@ -35,9 +35,17 @@ export function faxSubtotal(pages: number, p: FaxPrices = FAX_PRICES): number {
 }
 /** Sales tax on a fax (Dec 7 2026, Peter: the same sales tax on everything sold on the website). */
 export const faxTax = (pages: number, taxPercent = 0, p: FaxPrices = FAX_PRICES) => taxAmount(faxSubtotal(pages, p), taxPercent);
-/** What a fax costs with tax: the amount held and charged. taxPercent is the rate at /counter/rules. */
-export function priceFax(pages: number, taxPercent = 0, p: FaxPrices = FAX_PRICES): number {
-  return Math.round((faxSubtotal(pages, p) + faxTax(pages, taxPercent, p)) * 100) / 100;
+/** The online fee rule at /counter/rules (a percent of the pages' price plus a flat amount). */
+export type FeeRule = { percent: number; flat: number };
+/** The online fee on a fax sent from the website (Dec 7 2026, Peter: it pays Stripe's fee and the income tax on the
+ *  sale). Not taxed, like the online fee on labels and cards. Walk-in faxes at the counter never have it. */
+export function faxFee(pages: number, fee?: FeeRule, p: FaxPrices = FAX_PRICES): number {
+  if (!fee || (!fee.percent && !fee.flat)) return 0;
+  return Math.round((faxSubtotal(pages, p) * fee.percent / 100 + fee.flat) * 100) / 100;
+}
+/** What a fax costs with tax (and the online fee for a fax sent from the website): the amount held and charged. */
+export function priceFax(pages: number, taxPercent = 0, fee?: FeeRule, p: FaxPrices = FAX_PRICES): number {
+  return Math.round((faxSubtotal(pages, p) + faxTax(pages, taxPercent, p) + faxFee(pages, fee, p)) * 100) / 100;
 }
 
 export type FaxFileKind = 'pdf' | 'jpg' | 'png';
@@ -65,9 +73,11 @@ export async function faxPages(kind: FaxFileKind, bytes: Uint8Array, p: FaxPrice
 }
 
 /** What to capture when the fax went through: the pages Faxage reported, never more than the hold covers. */
-export function chargeFor(fax: { pages: number; held_usd: number }, pagesSent: number | null, taxPercent = 0, p: FaxPrices = FAX_PRICES): number {
+export function chargeFor(fax: { pages: number; held_usd: number }, pagesSent: number | null, taxPercent = 0, fee?: FeeRule, p: FaxPrices = FAX_PRICES): number {
   const pages = pagesSent && pagesSent > 0 ? pagesSent : fax.pages;
-  return Math.min(fax.held_usd, priceFax(pages, taxPercent, p));
+  // A website fax was held with the online fee, a walk-in without: the hold itself says which.
+  const hadFee = !!fee && Math.abs(fax.held_usd - priceFax(fax.pages, taxPercent, fee, p)) < 0.005;
+  return Math.min(fax.held_usd, priceFax(pages, taxPercent, hadFee ? fee : undefined, p));
 }
 
 /** base64 of bytes without Node's Buffer (Workers have it under nodejs_compat, but tests and browsers agree on this). */

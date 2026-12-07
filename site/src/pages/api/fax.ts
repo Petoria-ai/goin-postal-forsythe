@@ -30,7 +30,7 @@ const clip = (v: unknown, n: number) => String(v ?? '').replace(/[\u0000-\u0009\
 
 /** Check a fax request, count its pages and keep the document (and cover page) until it is sent. Shared by the
  *  customer's own send and the counter's send for a walk-in. */
-async function buildFax(env: Env, b: any, defaultFrom: string) {
+async function buildFax(env: Env, b: any, defaultFrom: string, online: boolean) {
   // Never take a card for a fax that can't go out (Dec 7 2026): the live site with no Faxage login refuses up front.
   if (!/^http:\/\//.test(String(env.SITE_URL ?? '')) && !(await faxageLive(env))) throw new Bad(FAXAGE_MISSING);
   const to_number = normalizeFaxNumber(b.to_number);
@@ -51,7 +51,8 @@ async function buildFax(env: Env, b: any, defaultFrom: string) {
   const c = b.cover && typeof b.cover === 'object' ? b.cover : null;
   const cover = c ? { from: clip(c.from, COVER_LIMITS.from) || defaultFrom, phone: clip(c.phone, COVER_LIMITS.phone), subject: clip(c.subject, COVER_LIMITS.subject), message: clip(c.message, COVER_LIMITS.message) } : null;
   await saveFaxDoc(env, id, { file_name, data_b64: toBase64(bytes), cover });
-  return { id, to_number, to_name, file_name, pages, held_usd: priceFax(pages, (await effectiveAddons(env)).sales_tax.percent) };
+  const cfg = await effectiveAddons(env); // sales tax on every fax; the online fee only on faxes sent from the website
+  return { id, to_number, to_name, file_name, pages, held_usd: priceFax(pages, cfg.sales_tax.percent, online ? cfg.online_fee : undefined) };
 }
 
 export const GET: APIRoute = async () =>
@@ -90,7 +91,7 @@ export const POST: APIRoute = async ({ request }) => {
         // Deals and news by text: only when the customer said yes, recorded with the exact wording they heard.
         if (b.marketing_sms === true && !(await marketingConsent(env, customer_id)).sms)
           await recordConsent(env, { customer_id, channel: 'sms', granted: true, contact: phone, wording: loggedWording('sms'), source: `counter fax (${user.name})` });
-        const f = await buildFax(env, b, name);
+        const f = await buildFax(env, b, name, false);
         const faxEmail = email || found?.email || '';
         await createFax(env, { id: f.id, customer_id, email: faxEmail, to_number: f.to_number, to_name: f.to_name, file_name: f.file_name, pages: f.pages, held_usd: f.held_usd });
         await logAudit(env, user, 'fax.counter_send', f.id, `${formatFaxNumber(f.to_number)} $${f.held_usd.toFixed(2)}`);
@@ -121,7 +122,7 @@ export const POST: APIRoute = async ({ request }) => {
     }
     if (b.action === 'send') {
       if (!(await onlineFaxOn(env))) return json({ error: 'Online faxing is not open yet. Please send your fax at the counter.' }, 503);
-      const { id, to_number, to_name, file_name, pages, held_usd } = await buildFax(env, b, (me.name !== 'Customer' && me.name) || me.email || 'Customer');
+      const { id, to_number, to_name, file_name, pages, held_usd } = await buildFax(env, b, (me.name !== 'Customer' && me.name) || me.email || 'Customer', true);
       await createFax(env, { id, customer_id: me.id, email: me.email ?? '', to_number, to_name, file_name, pages, held_usd });
       const next = await createFaxCheckout(env, { id, email: me.email ?? '', to: formatFaxNumber(to_number), pages, held_usd });
       return json({ id, pages, held_usd, next });

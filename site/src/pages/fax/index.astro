@@ -33,7 +33,9 @@ const anySending = faxes.some((f) => f.status === 'sending');
 const cancelled = Astro.url.searchParams.get('cancelled');
 const money = (n: number | null) => (n === null ? '' : `$${n.toFixed(2)}`);
 const P = FAX_PRICES;
-const taxPct = (await effectiveAddons(env)).sales_tax.percent; // the same sales tax as everything else sold here (Dec 7 2026)
+const cfg = await effectiveAddons(env);
+const taxPct = cfg.sales_tax.percent; // the same sales tax as everything else sold here (Dec 7 2026)
+const fee = cfg.online_fee; // the online fee: Stripe's fee and the income tax on the sale (Dec 7 2026)
 const coverStore = JSON.stringify({ name: store.name, address: store.address, phone: store.phone });
 const myPhone = me?.phone && me.phone.replace(/\D/g, '').length === 10 ? formatFaxNumber(me.phone.replace(/\D/g, '')) : (me?.phone ?? '');
 const when = (iso: string) => new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'America/Chicago' });
@@ -121,11 +123,12 @@ import { effectiveAddons } from '../../lib/addons';
           </div>
         </div>
 
-        <div class="fx-summary" id="summary" hidden data-tax={taxPct}>
+        <div class="fx-summary" id="summary" hidden data-tax={taxPct} data-fee={JSON.stringify(fee)}>
           <dl class="fx-sum">
             <div><dt data-i18n="fax.th.pages">Pages</dt><dd id="sPages"></dd></div>
             <div><dt data-i18n="fax.rate">Price per page</dt><dd id="sRate"></dd></div>
             <div id="sCoverRow"><dt data-i18n="fax.cover.row">Cover page</dt><dd data-i18n="fax.free">Free</dd></div>
+            <div id="sFeeRow"><dt data-i18n="done.fee">Online fee</dt><dd id="sFee"></dd></div>
             <div id="sTaxRow"><dt data-i18n="done.tax">Sales tax</dt><dd id="sTax"></dd></div>
             <div class="fx-total"><dt data-i18n="fax.total">Total</dt><dd id="sTotal"></dd></div>
           </dl>
@@ -168,7 +171,7 @@ import { effectiveAddons } from '../../lib/addons';
   </script>
   <script>
     import { t, tf } from '../../i18n';
-    import { FAX_PRICES as P, priceFax, faxPageRate, faxTax } from '../../lib/fax';
+    import { FAX_PRICES as P, priceFax, faxPageRate, faxTax, faxFee } from '../../lib/fax';
     import { countPdfPages } from '../../lib/pdfPages';
     import { coverPdf, coverDate } from '../../lib/faxCover';
     // Sign in with a phone number (Dec 5 2026): text a code, type it, and the page reloads signed in.
@@ -221,7 +224,9 @@ import { effectiveAddons } from '../../lib/addons';
       $('sRate').textContent = usd(faxPageRate(pages));
       const taxPct = Number($('summary').dataset.tax) || 0;
       $('sTax').textContent = usd(faxTax(pages, taxPct)); $('sTaxRow').hidden = !taxPct;
-      $('sTotal').textContent = usd(priceFax(pages, taxPct));
+      const fee = JSON.parse($('summary').dataset.fee || 'null');
+      $('sFee').textContent = usd(faxFee(pages, fee)); $('sFeeRow').hidden = !faxFee(pages, fee);
+      $('sTotal').textContent = usd(priceFax(pages, taxPct, fee));
       $('sBulk').textContent = pages >= P.bulk_from_pages ? tf('fax.bulkon', { n: P.bulk_from_pages, rate: usd(P.bulk_per_page_usd) }) : tf('fax.bulkoff', { n: P.bulk_from_pages, rate: usd(P.bulk_per_page_usd) });
       $('summary').hidden = false;
       ($('pay') as HTMLButtonElement).disabled = false;

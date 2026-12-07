@@ -20,3 +20,14 @@ describe('sales tax like the POS', () => {
     expect(priceFax(3)).toBe(6); // no rate given: no tax
   });
 });
+
+describe('the online fee on website faxes', () => {
+  const fee = { percent: 3.5, flat: 0 };
+  it('is added on top, not taxed, and only when the hold had it', () => {
+    expect(priceFax(6, 10.99, fee)).toBe(10.31); // $9.00 + 99¢ tax + 32¢ fee
+    const web = { pages: 6, held_usd: priceFax(6, 10.99, fee) };
+    const walkIn = { pages: 6, held_usd: priceFax(6, 10.99) };
+    expect(chargeFor(web, 5, 10.99, fee)).toBe(priceFax(5, 10.99, fee));
+    expect(chargeFor(walkIn, 5, 10.99, fee)).toBe(priceFax(5, 10.99));
+  });
+});
