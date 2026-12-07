@@ -14,6 +14,9 @@ import { getOrder, saveOrder } from '../../lib/orders';
 import { recordConsent } from '../../shipping/store';
 import { isChannel, loggedWording } from '../../lib/consent';
 import { sendPhoneCode, checkPhoneCode } from '../../lib/phoneLogin';
+// The sign-in link is shown on screen only on a computer's own copy (http://). On the live site (always https) it
+// would let anyone sign in as any email without opening the inbox (Dec 7 2026), so there it only goes by email.
+const devSite = () => /^http:\/\//.test(String(env.SITE_URL ?? ''));
 
 // Customer accounts (T20). login { email } emails a magic link; the rest need the session cookie:
 // name { name }, save_address { label, address }, delete_address { id }, logout.
@@ -39,7 +42,7 @@ export const POST: APIRoute = async ({ request }) => {
       const next = safeNext(b.next);
       const link = `${env.SITE_URL}/account?token=${token}${next !== '/account' ? `&next=${encodeURIComponent(next)}` : ''}`;
       const mock = await sendEmail(env, email, `Sign in to ${store.name}`, `Click to sign in to your ${store.name} account (the link works once, for fifteen minutes):\n\n${link}\n\nIf you did not ask for this, ignore it.`);
-      return json({ ok: true, sent: true, ...(mock ? { mock_link: link } : {}) });
+      return json({ ok: true, sent: true, ...(mock && devSite() ? { mock_link: link } : {}) });
     }
     // Password sign-in (Peter, Nov 14 2026). The same answer whether the email is unknown or the password wrong;
     // five misses for an email, or thirty from one address, lock it for fifteen minutes.
@@ -79,7 +82,7 @@ export const POST: APIRoute = async ({ request }) => {
       const mock = known
         ? await sendEmail(env, email, `You already have an account with ${store.name}`, `Good news: you already have an account with us (we set it up when you visited the store), with your faxes and everything else in it.\n\nClick to set your password and sign in (the link works once, for thirty minutes):\n\n${link}\n\nIf you did not ask for this, ignore it; nothing changes.`)
         : await sendEmail(env, email, `Confirm your email for ${store.name}`, `Click to confirm your email and finish setting up your ${store.name} account (the link works once, for thirty minutes):\n\n${link}\n\nIf you did not ask for this, ignore it; nothing changes.`);
-      return json({ ok: true, sent: true, ...(mock ? { mock_link: link } : {}) });
+      return json({ ok: true, sent: true, ...(mock && devSite() ? { mock_link: link } : {}) });
     }
     // Sign in with a phone number and a texted code (Peter, Dec 5 2026), for customers who only want to fax:
     // phone_code { phone } texts the code; phone_login { phone, code, name? } signs in to the customer with that
@@ -137,7 +140,7 @@ export const POST: APIRoute = async ({ request }) => {
       const token = await createSignupToken(env, email, { pw: await hashPassword(String(b.password)), attach: c.id });
       const link = `${env.SITE_URL}/account?token=${token}`;
       const mock = await sendEmail(env, email, `Confirm your email for ${store.name}`, `Click to add this email and your password to your ${store.name} account (the link works once, for thirty minutes):\n\n${link}\n\nAfter that you can sign in with your email and password, or with your phone number as before.\n\nIf you did not ask for this, ignore it; nothing changes.`);
-      return json({ ok: true, sent: true, ...(mock ? { mock_link: link } : {}) });
+      return json({ ok: true, sent: true, ...(mock && devSite() ? { mock_link: link } : {}) });
     }
     if (b.action === 'set_password') {
       const problem = passwordProblem(String(b.password ?? ''), c.email ?? '');

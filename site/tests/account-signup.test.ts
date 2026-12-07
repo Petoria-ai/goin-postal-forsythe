@@ -7,6 +7,7 @@ import { makeTemplate, PALETTES, SAMPLE } from '../src/lib/cards';
 // Account page (Peter, Nov 15 2026): a mobile number at sign-up, and card orders under My orders.
 const E = env as any;
 const signup = async (body: Record<string, unknown>) => {
+  (env as any).SITE_URL = 'http://localhost:4321'; // a computer's own copy, where the link is shown on screen
   const { POST } = await import('../src/pages/api/account');
   const res = await (POST as any)({ request: new Request('http://x/api/account', { method: 'POST', body: JSON.stringify({ action: 'signup', ...body }), headers: { 'cf-connecting-ip': `t-${Math.random()}` } }) });
   return { status: res.status, body: await res.json() };
