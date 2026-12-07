@@ -194,7 +194,8 @@ export async function ensureStripeCustomer(env: Env, c: { id: string; name: stri
 export async function createCardSetup(env: Env, r: { customer_id: string; stripe_customer_id: string | null; added_by: string; back: 'account' | 'counter' }): Promise<string> {
   const stripe = await stripeClient(env);
   const site = env.SITE_URL;
-  const ret = r.back === 'account' ? `${site}/account?card=1#mailbox` : `${site}/counter/mailboxes?card=1`;
+  // session_id comes back so the page can save the card from Stripe itself, not only when the webhook arrives (Dec 7 2026).
+  const ret = r.back === 'account' ? `${site}/account?card=1&session_id={CHECKOUT_SESSION_ID}#mailbox` : `${site}/counter/mailboxes?card=1&session_id={CHECKOUT_SESSION_ID}`;
   if (!stripe || !r.stripe_customer_id) return `${site}/api/mock-paid?order=MCARD-${encodeURIComponent(r.customer_id)}&by=${encodeURIComponent(r.added_by)}&back=${r.back}`;
   const session = await stripe.checkout.sessions.create({
     mode: 'setup',

@@ -1,6 +1,7 @@
 ---
 export const prerender = false;
 import Base from '../../layouts/Base.astro';
+import { confirmCardSetup } from '../../lib/mailboxJobs';
 import { store } from '../../data/store';
 import { env } from '../../lib/env';
 import { consumeLoginTokenFull, readSession, signSession, sessionCookie, safeNext } from '../../lib/session';
@@ -49,6 +50,9 @@ if (token) {
 }
 const id = await readSession(env, Astro.request.headers.get('cookie'));
 const me = id ? await getCustomer(env, id) : null;
+// Back from Stripe's card page: save the card from Stripe right away, onto this customer only (Dec 7 2026).
+const setupSession = Astro.url.searchParams.get('session_id');
+if (me && setupSession && Astro.url.searchParams.get('card') === '1') await confirmCardSetup(env, setupSession, me.id).catch((e) => console.error('card setup confirm', e?.message));
 const expired = Astro.url.searchParams.get('expired');
 const quotes = me ? (await customerQuotes(env, me)).slice(0, 30) : [];
 const saved = me ? await listCustomerAddresses(env, me.id) : [];

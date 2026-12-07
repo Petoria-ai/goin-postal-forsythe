@@ -6,7 +6,7 @@ import { store } from '../data/store';
 import { sendEmail, sendSms } from '../shipping/notify';
 import { getCustomer, listActiveMailboxes, listAllMailboxes, updateMailbox, getMailbox, logAudit, claimRenewal, getRenewal, setRenewalPaidThrough, type MailboxRow,
   addMailboxItem, countItemsIn, listItemsIn, addMailboxCharge, listDocDates, markDocReminded, listAllMailboxDocs, mailboxesFor, docOwner, listMailboxCharges, settleMailboxCharges, getMailboxSettings, saveMailboxSettings, type MailboxCharge } from '../shipping/store';
-import { chargeSavedCard } from './stripe';
+import { chargeSavedCard, stripeClient, cardFromSetup } from './stripe';
 import { idState, addMonths, addressFor, day, dueReminder, reminderText, mailAction, onExpiredList, HOLD_MONTHS as HOLD, fullness, OVERAGE_FEE, MIN_CHARGE, priceFor, money, PKG, packageFeesDue, daysHeld, freeUntil, returnOn } from './mailbox';
 
 /** Text and email one reminder. "sms"/"email" say whether the holder had a number/address to send to. */
@@ -220,6 +220,28 @@ export async function saveCard(env: Env, customerId: string, card: { payment_met
   await saveMailboxSettings(env, customerId, { autorenew: 1, payment_method_id: card.payment_method_id, card_brand: card.brand, card_last4: card.last4, card_exp: card.exp, ...(stripeCustomerId ? { stripe_customer_id: stripeCustomerId } : {}), card_added_by: addedBy, card_added_at: new Date().toISOString() });
   await logAudit(env, { id: null, name: addedBy }, 'mailbox.card_saved', customerId, `${card.brand} ending ${card.last4}, exp ${card.exp}`);
   await chargeOverages(env, customerId, { retryFailed: true }).catch(() => {});
+}
+
+/**
+ * Back from Stripe's card page (Dec 7 2026, Peter: "when i add card ... it doesnt allow me to assign"): read the finished
+ * setup session from Stripe and save the card now, instead of waiting for the webhook. The webhook still does the same;
+ * whichever comes first saves it, the other sees the same card and stops. onlyFor: the account page passes the
+ * signed-in customer, so a link can't save onto anyone else. Returns the customer id whose card was saved, or null.
+ */
+export async function confirmCardSetup(env: Env, sessionId: string, onlyFor?: string): Promise<string | null> {
+  if (!/^cs_[A-Za-z0-9_]+$/.test(sessionId)) return null;
+  const stripe = await stripeClient(env);
+  if (!stripe) return null;
+  const s: any = await stripe.checkout.sessions.retrieve(sessionId);
+  const ref = String(s.client_reference_id ?? '');
+  if (s.mode !== 'setup' || s.status !== 'complete' || !ref.startsWith('MCARD-')) return null;
+  const customerId = ref.slice(6);
+  if (onlyFor && onlyFor !== customerId) return null;
+  const card = await cardFromSetup(env, s);
+  if (!card) return null;
+  if ((await getMailboxSettings(env, customerId)).payment_method_id === card.payment_method_id) return customerId; // already saved
+  await saveCard(env, customerId, card, s.metadata?.added_by || 'customer', s.customer ? String(s.customer) : null);
+  return customerId;
 }
 
 /**

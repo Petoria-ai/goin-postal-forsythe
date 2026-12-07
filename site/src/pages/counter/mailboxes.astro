@@ -1,5 +1,10 @@
 ---
 export const prerender = false;
+import { env } from '../../lib/env';
+import { confirmCardSetup } from '../../lib/mailboxJobs';
+// Back from Stripe's card page: save the card from Stripe right away so Assign opens (Dec 7 2026).
+const setupSession = Astro.url.searchParams.get('session_id');
+if (setupSession) await confirmCardSetup(env, setupSession).catch((e) => console.error('card setup confirm', e?.message));
 import Base from '../../layouts/Base.astro';
 import StaffNav from '../../components/StaffNav.astro';
 import MailboxDocs from '../../components/MailboxDocs.astro';
