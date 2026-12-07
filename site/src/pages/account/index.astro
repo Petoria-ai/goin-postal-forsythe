@@ -100,6 +100,7 @@ const savedCards = savedDesigns.filter((d) => d.product === 'card').map((d) => {
 });
 import { phoneLoginReady } from '../../lib/phoneLogin';
 const phoneOk = phoneLoginReady(env);
+import SmsTermsLinks from '../../components/SmsTermsLinks.astro';
 ---
 <Base title={`Your account · ${store.name}`} description="Sign in with your email, keep your addresses, see your orders, ship again in two clicks.">
   <section class="hero">
@@ -134,6 +135,7 @@ const phoneOk = phoneLoginReady(env);
           <legend data-i18n="mkt.h">Deals and news (optional)</legend>
           <label class="check"><input name="mkt_email" type="checkbox" checked /> <span data-i18n="mkt.email">{CONSENT_WORDING.email}</span></label>
           <label class="check"><input name="mkt_sms" type="checkbox" /> <span data-i18n="mkt.sms">{CONSENT_WORDING.sms}</span></label>
+          <SmsTermsLinks />
         </fieldset>
         <label><span data-i18n="acct.pw">Password</span> <input name="password" type="password" required minlength="8" autocomplete="new-password" /></label>
         <p class="muted" data-i18n="acct.pw.hint">At least 8 characters. A short sentence is easy to remember.</p>
@@ -194,6 +196,7 @@ const phoneOk = phoneLoginReady(env);
           <legend data-i18n="mkt.h">Deals and news (optional)</legend>
           <label class="check"><input type="checkbox" data-channel="email" checked={consent?.email} /> <span data-i18n="mkt.email">{CONSENT_WORDING.email}</span></label>
           <label class="check"><input type="checkbox" data-channel="sms" checked={consent?.sms} /> <span data-i18n="mkt.sms">{CONSENT_WORDING.sms}</span></label>
+          <SmsTermsLinks />
         </fieldset>
       </div>
       </div>

@@ -1,0 +1,53 @@
+---
+// Terms and Conditions (Dec 7 2026). Twilio's A2P 10DLC review asked for a real Terms and Conditions page,
+// with the SMS program terms, linked wherever customers agree to texts. Keep the SMS section in step with
+// what the site actually texts (grep sendSms) and with CONSENT_WORDING in src/lib/consent.ts. The owners
+// should have it reviewed before launch.
+import Base from '../layouts/Base.astro';
+import { store, telHref } from '../data/store';
+import { routeMeta } from '../lib/routes';
+const meta = routeMeta('/terms')!;
+const company = store.legalName ? `${store.legalName}, doing business as ${store.name}` : store.name;
+---
+<Base path="/terms">
+  <section class="hero">
+    <h1>{meta.h1}</h1>
+    <p class="lead">These terms cover the {store.name} website, our online services and our text messages. {store.name} is operated by {company.split(',')[0]}, {store.address}. Questions: call <a href={telHref()}>{store.phone}</a>.</p>
+    <p class="muted">Last updated December 7, 2026.</p>
+  </section>
+
+  <section class="content-section">
+    <h2>1. Who we are</h2>
+    <p>"We", "us" and "our" mean {company}. "You" means the person using our website, our counter services or our text messages. By using the website or signing up for an account, faxing, mailbox or text service, you agree to these terms.</p>
+  </section>
+
+  <section class="content-section">
+    <h2>2. Using our website and services</h2>
+    <p>You agree to give us true contact details, to keep your password or sign-in codes to yourself, and not to use our services for anything unlawful, including sending faxes, mail or packages that are prohibited by law or by the carrier. You are responsible for the content of documents you fax, print or ship through us.</p>
+    <p>Prices are shown before you pay. Card payments are processed by Stripe. For online faxes we place a hold on your card and charge only for what was sent; if a fax fails, the hold is released. Carrier delivery times are estimates set by the carrier, not by us.</p>
+  </section>
+
+  <section class="content-section" id="sms">
+    <h2>3. Text message (SMS) program terms</h2>
+    <p><strong>Program:</strong> {store.name} texts from {company}.</p>
+    <p><strong>What we text:</strong> if you give us your mobile number and agree to texts, we send messages about things you asked for: one-time sign-in codes, whether your fax went through, package tracking and pickup notices, new-mail alerts and renewal reminders for your mailbox, and order-ready notices. Deals and news are sent only if you separately tick the box agreeing to them; that box is never pre-ticked, and agreeing is never a condition of buying anything.</p>
+    <p><strong>How you agree:</strong> on our website, by entering your mobile number to sign in or by ticking a text box on the account or fax pages; at our counter, by telling our staff you want texts, after they read you the wording.</p>
+    <p><strong>How often:</strong> message frequency varies with the services you use. Deals and news: up to 4 messages a month.</p>
+    <p><strong>Cost:</strong> message and data rates may apply, according to your mobile plan.</p>
+    <p><strong>Stopping:</strong> reply <strong>STOP</strong> to any message to stop texts. We will send one message confirming you are unsubscribed. To start again, reply <strong>START</strong> or ask us at the counter.</p>
+    <p><strong>Help:</strong> reply <strong>HELP</strong> to any message, or call <a href={telHref()}>{store.phone}</a>.</p>
+    <p><strong>Your obligations:</strong> only give us a mobile number that is yours or that you are allowed to use, and tell us if you give up that number so texts do not go to someone else.</p>
+    <p><strong>Carriers:</strong> mobile carriers are not liable for delayed or undelivered messages.</p>
+    <p><strong>Privacy:</strong> we do not sell or share your mobile number or your agreement to receive texts with anyone else for their marketing. See our <a href="/privacy#sms">privacy page</a>.</p>
+  </section>
+
+  <section class="content-section">
+    <h2>4. Liability</h2>
+    <p>To the extent the law allows, our liability for any service is limited to the amount you paid us for that service. Shipments are also covered by the carrier's own terms and any coverage you buy.</p>
+  </section>
+
+  <section class="content-section">
+    <h2>5. Changes and contact</h2>
+    <p>We may update these terms; the date at the top shows the latest version. These terms are governed by the laws of Louisiana. Questions: {company}, {store.address}, <a href={telHref()}>{store.phone}</a>.</p>
+  </section>
+</Base>

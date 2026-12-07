@@ -36,6 +36,7 @@ const P = FAX_PRICES;
 const coverStore = JSON.stringify({ name: store.name, address: store.address, phone: store.phone });
 const myPhone = me?.phone && me.phone.replace(/\D/g, '').length === 10 ? formatFaxNumber(me.phone.replace(/\D/g, '')) : (me?.phone ?? '');
 const when = (iso: string) => new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'America/Chicago' });
+import SmsTermsLinks from '../../components/SmsTermsLinks.astro';
 ---
 <Base title={`Send a fax online · ${store.name}`} description="Send a fax from your phone or computer. Your card is held, and charged only when the fax goes through." noindex canonical="/business-services/fax">
   <section class="hero">
@@ -66,6 +67,7 @@ const when = (iso: string) => new Date(iso).toLocaleString('en-US', { month: 'sh
               <p class="btnrow"><button class="btn" type="submit" data-i18n="fax.ph.go">Sign in</button> <button class="btn kraft" type="button" id="phAgain" data-i18n="fax.ph.again">Send a new code</button></p>
             </div>
             <p class="fx-fine" data-i18n="fax.ph.consent">Signing in this way, you agree to get texts about your faxes. Message and data rates may apply. Reply STOP to stop.</p>
+            <SmsTermsLinks />
             <p id="phMsg" role="alert"></p>
           </form>
         )}

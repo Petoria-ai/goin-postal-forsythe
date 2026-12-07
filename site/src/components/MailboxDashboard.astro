@@ -49,6 +49,7 @@ const icon = {
   list: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
 };
 const svg = (k: keyof typeof icon) => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icon[k]}</svg>`;
+import SmsTermsLinks from './SmsTermsLinks.astro';
 ---
 <div class="card mbd" data-box={b.id}>
   <header class="mbd-head">
@@ -157,6 +158,7 @@ const svg = (k: keyof typeof icon) => `<svg viewBox="0 0 24 24" width="22" heigh
       <div class="mbd-panel">
         <p data-i18n="mbd.notify.p">When mail arrives (once a day):</p>
         <label class="check"><input type="checkbox" data-pref="notify_sms" checked={!!st.notify_sms} /> <span data-i18n="mbd.notify.sms">Text me</span></label>
+        <SmsTermsLinks />
         <label class="check"><input type="checkbox" data-pref="notify_email" checked={!!st.notify_email} /> <span data-i18n="mbd.notify.email">Email me</span></label>
         <p class="muted mbd-small" data-i18n="mbd.notify.always">Renewal reminders and receipts always come by email.</p>
       </div>

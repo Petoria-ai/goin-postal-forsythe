@@ -25,6 +25,7 @@ const cancelledId = Astro.url.searchParams.get('cancelled')?.toUpperCase() ?? nu
 if (sent && sessionId) await confirmFaxPayment(env, sent, sessionId).catch((e) => console.log(`[fax] counter confirm ${sent}: ${e.message}`));
 const back = sent ? await getFax(env, sent) : null;
 const coverStore = JSON.stringify({ name: store.name, address: store.address, phone: store.phone });
+import SmsTermsLinks from '../../components/SmsTermsLinks.astro';
 ---
 <Base title="Counter · Faxes">
   <section class="hero">
@@ -68,6 +69,7 @@ const coverStore = JSON.stringify({ name: store.name, address: store.address, ph
       <label class="fx-check"><input type="checkbox" id="wSms" /> <span data-i18n="st.fx.w.sms">Ask: “Can we text you when the fax goes through?” Tick if yes.</span></label>
       <label class="fx-check"><input type="checkbox" id="wMkt" /> <span data-i18n="st.fx.w.mkt">Ask: “Would you like texts with our deals and news?” Read them this, and tick only if they say yes:</span></label>
       <p class="fx-consent">“{CONSENT_WORDING.sms}”</p>
+      <SmsTermsLinks />
       <p id="wMktOn" class="muted" hidden data-i18n="st.fx.w.mkton">Already signed up for deals by text.</p>
     </fieldset>
 
