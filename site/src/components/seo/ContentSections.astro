@@ -24,5 +24,6 @@ const ordered = (l: string[]) => l.length > 2 && l.every((x) => x.startsWith('**
         </table>
       </div>
     )}
+    {s.fine && <div class="fine-print">{s.fine.map((f) => <p set:html={richText(f, tokens)} />)}</div>}
   </section>
 ))}

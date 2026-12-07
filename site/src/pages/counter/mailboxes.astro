@@ -227,6 +227,27 @@ import MailboxDocs from '../../components/MailboxDocs.astro';
     const pin = () => ($('pin') as HTMLInputElement).value;
     const msg = $('msg');
     const say = (text: string, err = false) => { msg.className = err ? 'err' : 'ok-msg'; msg.textContent = text; };
+    // Stripe's card page in its own window (Dec 7 2026, Peter: "make it a popup instead of it updating the page i'm
+    // currently on"). The window is opened on the click itself so the browser doesn't block it, then sent to Stripe;
+    // when the card is saved it lands on /counter/card-done, which tells this page and closes. If popups are blocked,
+    // the page goes to Stripe as before.
+    function stripePopup(getLink: () => Promise<{ url: string }>, fail: (m: string) => void) {
+      const w = window.open('', 'gp_stripe_card', 'popup,width=520,height=780');
+      if (w) w.document.write('<p style="font:16px system-ui,sans-serif;padding:2em">Opening Stripe…</p>');
+      getLink().then((r) => { if (w && !w.closed) w.location.href = r.url; else location.href = r.url; })
+        .catch((e: any) => { w?.close(); fail(e.message); });
+    }
+    window.addEventListener('message', async (e) => {
+      if (e.origin !== location.origin || e.data?.gp !== 'card') return;
+      if (!e.data.ok) { say(e.data.error || t('st.card.notsaved'), true); return; }
+      say(t('mbd.saved'));
+      if (chosen) {
+        try { const j = await api({ action: 'find', q: chosen.contact || chosen.name }); const c = j.customers.find((x: any) => x.id === chosen!.id); chosen = { ...chosen, card: c?.card ?? null }; } catch {}
+        paintAssignCard();
+      }
+      (document.getElementById('mbEdit') as HTMLDialogElement | null)?.close?.();
+      load();
+    });
     async function api(extra: Record<string, unknown>) {
       const res = await fetch('/api/mailbox', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pin: pin(), ...extra }) });
       const j = await res.json().catch(() => ({}));
@@ -318,7 +339,7 @@ import MailboxDocs from '../../components/MailboxDocs.astro';
             const need = document.createElement('div'); need.className = 'mb-card-need mb-small'; need.textContent = t('st.card.none');
             act.append(need, btn(t('st.card.add'), '', async () => {
               if (!confirm(t('st.card.agree'))) return;
-              try { const k = await api({ action: 'card_link', customer_id: r.customer_id, agreed: true }); location.href = k.url; } catch (e: any) { say(e.message, true); }
+              stripePopup(() => api({ action: 'card_link', customer_id: r.customer_id, agreed: true, popup: true }), (m) => say(m, true));
             }));
           }
           rb.appendChild(tr);
@@ -517,8 +538,7 @@ import MailboxDocs from '../../components/MailboxDocs.astro';
     $('mbEditCardBtn').addEventListener('click', async () => {
       editErr.hidden = true;
       if (!($('mbEditAgree') as HTMLInputElement).checked) { editErr.textContent = t('st.card.mustagree'); editErr.hidden = false; return; }
-      try { const r = await api({ action: 'card_link', customer_id: editing.customer_id, agreed: true }); location.href = r.url; }
-      catch (e: any) { editErr.textContent = e.message; editErr.hidden = false; }
+      stripePopup(() => api({ action: 'card_link', customer_id: editing.customer_id, agreed: true, popup: true }), (m) => { editErr.textContent = m; editErr.hidden = false; });
     });
     $('mbEditCharge').addEventListener('click', () => editDo({ action: 'charge_now', customer_id: editing.customer_id }, (r) => r.status === 'paid' ? tf('st.bill.charged', { amount: money(r.charged) }) : r.status === 'too_small' ? t('st.bill.toosmall') : r.status === 'failed' ? `${t('st.bill.declined')}: ${r.error}` : t('st.bill.none')));
     $('mbEditCounter').addEventListener('click', () => editDo({ action: 'paid_counter', customer_id: editing.customer_id }, (r) => tf('st.bill.paidcounter', { amount: money(r.total) })));
@@ -778,8 +798,8 @@ import MailboxDocs from '../../components/MailboxDocs.astro';
         if (!cb.checked) { say(t('st.card.mustagree'), true); return; }
         const f = $('assignForm') as HTMLFormElement;
         try {
-          try { sessionStorage.setItem('mb_assign_pending', JSON.stringify({ chosen, form: Object.fromEntries(new FormData(f).entries()) })); } catch {}
-          const r = await api({ action: 'card_link', customer_id: chosen!.id, agreed: true }); location.href = r.url;
+          try { sessionStorage.setItem('mb_assign_pending', JSON.stringify({ chosen, form: Object.fromEntries(new FormData(f).entries()) })); } catch {} // only used if the popup was blocked
+          stripePopup(() => api({ action: 'card_link', customer_id: chosen!.id, agreed: true, popup: true }), (m) => say(m, true));
         } catch (e: any) { say(e.message, true); }
       }));
     }

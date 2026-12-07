@@ -18,7 +18,7 @@ export interface SeoOverrides {
 export type Status = 'published' | 'draft';
 
 /** `onlineOnly`: shown only while the store sells shipping online (store.onlineShipping). */
-export interface Section { h: string; body?: string[]; list?: string[]; table?: { head: string[]; rows: string[][]; caption?: string }; onlineOnly?: boolean }
+export interface Section { h: string; body?: string[]; list?: string[]; table?: { head: string[]; rows: string[][]; caption?: string }; fine?: string[]; onlineOnly?: boolean }
 
 /** Paths that exist only for online shipping. Links and calls to action pointing at them are hidden while it is off. */
 export const ONLINE_SHIPPING_PATHS = ['/ship', '/petership', '/developers'];

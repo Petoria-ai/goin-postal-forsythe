@@ -18,7 +18,8 @@ export const GET: APIRoute = async ({ url, redirect }) => {
   const ref = url.searchParams.get('order') ?? '';
   if (ref.startsWith('MCARD-')) { // a mailbox holder's card on file (Peter, Nov 16 2026): the demo card
     await saveCard(env, ref.slice(6), { payment_method_id: 'pm_mock_visa', brand: 'visa', last4: '4242', exp: '12/30' }, url.searchParams.get('by') || 'customer', null);
-    return redirect(url.searchParams.get('back') === 'counter' ? '/counter/mailboxes?card=1' : '/account?card=1#mailbox');
+    const back = url.searchParams.get('back');
+    return redirect(back === 'popup' ? '/counter/card-done?saved=1' : back === 'counter' ? '/counter/mailboxes?card=1' : '/account?card=1#mailbox');
   }
   if (ref.startsWith('MRN-')) { // a mailbox renewal (Peter, Nov 17 2026)
     await payRenewal(env, ref, null);

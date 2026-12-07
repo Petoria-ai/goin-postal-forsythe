@@ -1,0 +1,34 @@
+---
+export const prerender = false;
+// Where Stripe's card page lands when the counter opened it in a popup (Dec 7 2026). It saves the card from Stripe
+// itself (the webhook does the same; whichever comes first), tells the counter page that opened it, and closes.
+// Opened without a popup (blocked), it links back to the mailboxes page.
+import Base from '../../layouts/Base.astro';
+import { env } from '../../lib/env';
+import { confirmCardSetup } from '../../lib/mailboxJobs';
+const q = Astro.url.searchParams;
+const sessionId = q.get('session_id');
+const cancelled = q.get('cancelled') === '1';
+let ok = q.get('saved') === '1'; // pretend card on a computer's own copy
+let error = '';
+if (sessionId) {
+  try { ok = !!(await confirmCardSetup(env, sessionId)); if (!ok) error = "Stripe didn't send back a card, so it wasn't saved. Try Add card again."; }
+  catch (e: any) { console.error('card-done', e?.message); error = 'The card could not be saved. Try Add card again.'; }
+}
+if (cancelled) error = 'No card was added.';
+---
+<Base title="Card" noindex>
+  <section class="hero">
+    <h1 data-i18n={ok ? 'mbd.saved' : 'st.card.none'}>{ok ? 'Saved' : 'No card on file'}</h1>
+    <p class="lead" id="cdMsg" data-ok={ok ? '1' : ''} data-error={error}>{ok ? 'The card is on file. This window closes by itself.' : error}</p>
+    <p><a class="btn kraft" href="/counter/mailboxes">Back to mailboxes</a></p>
+  </section>
+  <script>
+    const el = document.getElementById('cdMsg')!;
+    const ok = el.dataset.ok === '1';
+    if (window.opener && !window.opener.closed) {
+      window.opener.postMessage({ gp: 'card', ok, error: el.dataset.error || '' }, location.origin);
+      setTimeout(() => window.close(), ok ? 900 : 2500);
+    }
+  </script>
+</Base>

@@ -387,7 +387,7 @@ export const POST: APIRoute = async ({ request }) => {
         const sc = await ensureStripeCustomer(env, c, st.stripe_customer_id);
         if (sc && sc !== st.stripe_customer_id) await saveMailboxSettings(env, c.id, { stripe_customer_id: sc });
         await logAudit(env, who, 'mailbox.card_link', c.id, 'customer agreed to automatic charges');
-        return json({ ok: true, url: await createCardSetup(env, { customer_id: c.id, stripe_customer_id: sc, added_by: who.name, back: 'counter' }) });
+        return json({ ok: true, url: await createCardSetup(env, { customer_id: c.id, stripe_customer_id: sc, added_by: who.name, back: b.popup ? 'popup' : 'counter' }) });
       }
       if (b.action === 'set_autorenew') {
         const st = await getMailboxSettings(env, c.id);

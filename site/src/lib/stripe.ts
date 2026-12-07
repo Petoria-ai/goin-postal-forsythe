@@ -191,25 +191,23 @@ export async function ensureStripeCustomer(env: Env, c: { id: string; name: stri
 }
 
 /** Stripe's page to save a card. ref is "MCARD-<customer id>"; back is where to return ("account" or "counter"). */
-export async function createCardSetup(env: Env, r: { customer_id: string; stripe_customer_id: string | null; added_by: string; back: 'account' | 'counter' }): Promise<string> {
+export async function createCardSetup(env: Env, r: { customer_id: string; stripe_customer_id: string | null; added_by: string; back: 'account' | 'counter' | 'popup' }): Promise<string> {
   const stripe = await stripeClient(env);
   const site = env.SITE_URL;
   // session_id comes back so the page can save the card from Stripe itself, not only when the webhook arrives (Dec 7 2026).
-  const ret = r.back === 'account' ? `${site}/account?card=1&session_id={CHECKOUT_SESSION_ID}#mailbox` : `${site}/counter/mailboxes?card=1&session_id={CHECKOUT_SESSION_ID}`;
+  // popup (Dec 7 2026): the counter opens Stripe in its own window, which lands on /counter/card-done and closes itself.
+  const ret = r.back === 'account' ? `${site}/account?card=1&session_id={CHECKOUT_SESSION_ID}#mailbox` : r.back === 'popup' ? `${site}/counter/card-done?session_id={CHECKOUT_SESSION_ID}` : `${site}/counter/mailboxes?card=1&session_id={CHECKOUT_SESSION_ID}`;
   if (!stripe || !r.stripe_customer_id) return `${site}/api/mock-paid?order=MCARD-${encodeURIComponent(r.customer_id)}&by=${encodeURIComponent(r.added_by)}&back=${r.back}`;
   const session = await stripe.checkout.sessions.create({
     mode: 'setup',
     currency: 'usd',
-    // Cards only (Dec 7 2026): a card saved through Link came back with no card details, so nothing was saved and
-    // Assign stayed closed. Renewals charge this card when the holder isn't there, so it must be a plain card.
-    excluded_payment_method_types: ['link', 'cashapp', 'us_bank_account', 'amazon_pay', 'paypal', 'klarna', 'affirm', 'afterpay_clearpay'],
     customer: r.stripe_customer_id,
     client_reference_id: `MCARD-${r.customer_id}`,
     metadata: { customer_id: r.customer_id, added_by: r.added_by },
     setup_intent_data: { metadata: { customer_id: r.customer_id } },
     custom_text: { submit: { message: CARD_CONSENT } },
     success_url: ret,
-    cancel_url: r.back === 'account' ? `${site}/account#mailbox` : `${site}/counter/mailboxes`,
+    cancel_url: r.back === 'account' ? `${site}/account#mailbox` : r.back === 'popup' ? `${site}/counter/card-done?cancelled=1` : `${site}/counter/mailboxes`,
   });
   return session.url!;
 }
@@ -220,7 +218,13 @@ export async function cardFromSetup(env: Env, session: any): Promise<{ payment_m
   if (!stripe || !session.setup_intent) return null;
   const si = await stripe.setupIntents.retrieve(String(session.setup_intent), { expand: ['payment_method'] });
   const pm: any = si.payment_method;
-  if (!pm?.card) { console.error(`card setup ${session.id}: payment method ${pm?.id ?? '?'} is ${pm?.type ?? 'missing'}, not a card`); return null; }
+  // A card saved through Link (or another saved method) has no card details here, and was once dropped without a
+  // word, so Assign never opened (Dec 7 2026). Stripe can still charge it off-session: keep it, named by its type.
+  if (!pm) { console.error(`card setup ${session.id}: no payment method`); return null; }
+  if (!pm.card) {
+    if (session.customer) await stripe.customers.update(String(session.customer), { invoice_settings: { default_payment_method: pm.id } });
+    return { payment_method_id: pm.id, brand: String(pm.type ?? 'card'), last4: String(pm[pm.type]?.last4 ?? ''), exp: '' };
+  }
   if (session.customer) await stripe.customers.update(String(session.customer), { invoice_settings: { default_payment_method: pm.id } });
   return { payment_method_id: pm.id, brand: pm.card.brand, last4: pm.card.last4, exp: `${String(pm.card.exp_month).padStart(2, '0')}/${String(pm.card.exp_year).slice(-2)}` };
 }

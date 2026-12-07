@@ -1690,3 +1690,7 @@ body.dash-on .ss-chip { display: none; }
 @media (max-width: 860px) { .dash { grid-template-columns: 1fr; } .dash-side { display: none; } }
 html:root[data-contrast="high"] .dash-side, html:root[data-contrast="high"] .dash-ico-wrap { background: #fff; border: 2px solid #000; }
 html:root[data-contrast="high"] main a.dash-qcard, html:root[data-contrast="high"] main a.dash-tile { border: 2px solid #000; box-shadow: none; }
+
+/* Fine print under a content table (Dec 7 2026: mailbox fees on /mailboxes/physical). */
+.fine-print { margin-top: .75rem; font-size: .875rem; line-height: 1.5; color: var(--muted, #5b6270); }
+.fine-print p { margin: .4rem 0; }
