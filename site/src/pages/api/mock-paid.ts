@@ -13,6 +13,8 @@ import { stripeLive } from '../../lib/stripe';
 // Only active when Stripe is not configured. Stands in for a successful Checkout.
 export const GET: APIRoute = async ({ url, redirect }) => {
   if (await stripeLive(env)) return new Response('Not available', { status: 404 });
+  // Never on the live site (Dec 7 2026): without a Stripe key there it would mark things paid with no card at all.
+  if (!/^http:\/\//.test(String(env.SITE_URL ?? ''))) return new Response('Not available', { status: 404 });
   const ref = url.searchParams.get('order') ?? '';
   if (ref.startsWith('MCARD-')) { // a mailbox holder's card on file (Peter, Nov 16 2026): the demo card
     await saveCard(env, ref.slice(6), { payment_method_id: 'pm_mock_visa', brand: 'visa', last4: '4242', exp: '12/30' }, url.searchParams.get('by') || 'customer', null);

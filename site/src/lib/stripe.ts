@@ -15,6 +15,11 @@ export async function stripeKey(env: Env): Promise<string | null> {
 export const stripeLive = async (env: Env) => !!(await stripeKey(env));
 const webhookSecret = async (env: Env) => env.STRIPE_WEBHOOK_SECRET || (await serviceKey(env, 'stripe_webhook').catch(() => null)) || null;
 
+/** Pretend payments are only for this computer (Dec 7 2026). On the live site a missing Stripe key is an error the
+ * staff see, never a payment marked done without a card. */
+const isLocalSite = (env: Env) => /^http:\/\//.test(String(env.SITE_URL ?? '')); // the live site is always https
+export const NO_STRIPE = 'Card payments are not set up on this site: an owner adds the Stripe secret key on Counter → Settings → Stripe account.';
+function mockOnlyHere(env: Env): void { if (!isLocalSite(env)) throw new Error(NO_STRIPE); }
 export async function stripeClient(env: Env) {
   const key = await stripeKey(env);
   if (!key) return null; // mock mode
@@ -106,6 +111,7 @@ export async function createCheckout(env: Env, order: Order): Promise<string> {
 export async function createCardCheckout(env: Env, order: CardOrder): Promise<string> {
   const stripe = await stripeClient(env);
   const site = env.SITE_URL;
+  if (!stripe) mockOnlyHere(env);
   if (!stripe) return `${site}/api/mock-paid?order=${order.id}`;
   const session = await stripe.checkout.sessions.create({
     mode: 'payment',
@@ -132,6 +138,7 @@ export async function createCardCheckout(env: Env, order: CardOrder): Promise<st
 export async function createPrintCheckout(env: Env, order: import('./printOrders').PrintOrder): Promise<string> {
   const stripe = await stripeClient(env);
   const site = env.SITE_URL;
+  if (!stripe) mockOnlyHere(env);
   if (!stripe) return `${site}/api/mock-paid?order=${order.id}`;
   const line = (name: string, amount: number) => ({ quantity: 1, price_data: { currency: 'usd', unit_amount: Math.round(amount * 100), product_data: { name } } });
   const session = await stripe.checkout.sessions.create({
@@ -154,6 +161,7 @@ export async function createPrintCheckout(env: Env, order: import('./printOrders
 export async function createMailboxCheckout(env: Env, r: { code: string; email: string | null; amount: number; box_no: number; term: number; new_paid_through: string }): Promise<string> {
   const stripe = await stripeClient(env);
   const site = env.SITE_URL;
+  if (!stripe) mockOnlyHere(env);
   if (!stripe) return `${site}/api/mock-paid?order=${r.code}`;
   const session = await stripe.checkout.sessions.create({
     mode: 'payment',
@@ -216,6 +224,7 @@ export async function cardFromSetup(env: Env, session: any): Promise<{ payment_m
 /** Charge the saved card now (the holder isn't there). Mock mode always succeeds. */
 export async function chargeSavedCard(env: Env, r: { stripe_customer_id: string | null; payment_method_id: string | null; amount: number; description: string }): Promise<{ ok: true; ref: string } | { ok: false; error: string }> {
   const stripe = await stripeClient(env);
+  if (!stripe && !isLocalSite(env)) return { ok: false, error: NO_STRIPE };
   if (!stripe) return { ok: true, ref: `mock_pi_${Date.now()}` };
   if (!r.stripe_customer_id || !r.payment_method_id) return { ok: false, error: 'No card on file' };
   try {
@@ -257,6 +266,7 @@ export async function createFaxCheckout(env: Env, fax: { id: string; email: stri
   const stripe = await stripeClient(env);
   const site = env.SITE_URL;
   const page = back === 'counter' ? '/counter/faxes' : '/fax';
+  if (!stripe) mockOnlyHere(env);
   if (!stripe) return `${site}/api/mock-paid?order=${fax.id}${back === 'counter' ? '&back=counter' : ''}`;
   const session = await stripe.checkout.sessions.create({
     mode: 'payment',

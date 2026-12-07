@@ -71,3 +71,29 @@ describe('sign in with a phone number', () => {
     expect((await call(account, { action: 'phone_code', phone: '3185550755' })).status).toBe(503);
   });
 });
+
+describe('sign-in codes through Twilio Verify (Dec 7 2026)', () => {
+  it('works on the live site before the store number is registered, with Twilio checking the code', async () => {
+    const calls: string[] = [];
+    const real = globalThis.fetch;
+    globalThis.fetch = (async (url: string, init: any) => {
+      calls.push(`${url} ${init.body}`);
+      if (String(url).endsWith('/VerificationCheck')) return new Response(JSON.stringify({ status: String(init.body).includes('Code=135790') ? 'approved' : 'pending' }), { status: 200 });
+      return new Response(JSON.stringify({ status: 'pending' }), { status: 201 });
+    }) as any;
+    try {
+      Object.assign(e, { SITE_URL: 'https://goinpostal.example', TWILIO_ACCOUNT_SID: 'AC1', TWILIO_AUTH_TOKEN: 't', TWILIO_FROM: '', TWILIO_VERIFY_SID: 'VA1' });
+      const sent = await call(account, { action: 'phone_code', phone: '(318) 555-0977' });
+      expect(sent.status).toBe(200);
+      expect(sent.body.mock_code).toBeUndefined();
+      expect(calls[0]).toMatch(/verify\.twilio\.com\/v2\/Services\/VA1\/Verifications To=%2B13185550977&Channel=sms/);
+      expect((await call(account, { action: 'phone_login', phone: '3185550977', code: '111111' })).status).toBe(401);
+      const ok = await call(account, { action: 'phone_login', phone: '3185550977', code: '135790', name: 'Kim Vo' });
+      expect(ok.status).toBe(200);
+      expect(ok.cookie).toMatch(/^gp_customer=/);
+    } finally {
+      globalThis.fetch = real;
+      Object.assign(e, { SITE_URL: 'http://localhost:4321', TWILIO_ACCOUNT_SID: '', TWILIO_AUTH_TOKEN: '', TWILIO_VERIFY_SID: '' });
+    }
+  });
+});

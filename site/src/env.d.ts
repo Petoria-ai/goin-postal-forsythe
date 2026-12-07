@@ -25,7 +25,7 @@ interface Env {
   RESEND_API_KEY?: string; MAIL_FROM?: string; STAFF_EMAIL?: string;
   ANYTIME_API_KEY?: string;   // Anytime Mailbox operator API key, once they give us access (to-do P18); none means the Virtual mail list is kept by hand
   DOCS_KEY?: string;          // locks mailbox holders' ID and 1583 files (lib/mailboxDocs.ts): a long random secret, set once and never changed (changing it makes stored files unreadable)
-  TWILIO_ACCOUNT_SID?: string; TWILIO_AUTH_TOKEN?: string; TWILIO_FROM?: string;
+  TWILIO_ACCOUNT_SID?: string; TWILIO_AUTH_TOKEN?: string; TWILIO_FROM?: string; TWILIO_VERIFY_SID?: string;
   STRIPE_SECRET_KEY?: string;
   // x402, software paying per request (monetization/x402). Live when X402_PAY_TO is set; mock when X402_MOCK=1; off otherwise.
   X402_PAY_TO?: string;       // the store's USDC receiving address (Kraken deposit address on X402_NETWORK)

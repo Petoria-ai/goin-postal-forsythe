@@ -9,7 +9,7 @@
 // on this computer (the code is shown on screen to test with) and refused on the live site, which would otherwise
 // hand anybody's account to whoever typed their number.
 import { normalizePhone } from '../shipping/store';
-import { sendSms } from '../shipping/notify';
+import { sendSms, normalizePhone as e164 } from '../shipping/notify';
 import { store } from '../data/store';
 
 const TTL = 10 * 60;
@@ -21,8 +21,24 @@ const kv = (env: Env) => env.ORDERS ?? ({ get: async (k: string) => memory.get(k
 export const smsLive = (env: Env) => !!(env.TWILIO_ACCOUNT_SID && env.TWILIO_AUTH_TOKEN && env.TWILIO_FROM);
 /** This computer, where a pretend text is fine and the code can be shown. */
 export const isLocal = (env: Env) => /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(String(env.SITE_URL ?? '').replace(/\/$/, ''));
-/** Phone sign-in can be offered: real texts, or the dev server. */
-export const phoneLoginReady = (env: Env) => smsLive(env) || isLocal(env);
+/** Twilio Verify (Dec 7 2026): Twilio sends and checks the code itself from its own registered numbers, so sign-in
+ * works before the store's own business-texting registration (A2P 10DLC) is approved. Needs TWILIO_ACCOUNT_SID,
+ * TWILIO_AUTH_TOKEN and TWILIO_VERIFY_SID (the Verify service, VA...). Used for sign-in codes whenever it is set. */
+export const verifyLive = (env: Env) => !!(env.TWILIO_ACCOUNT_SID && env.TWILIO_AUTH_TOKEN && env.TWILIO_VERIFY_SID);
+/** Phone sign-in can be offered: Verify, real texts, or the dev server. */
+export const phoneLoginReady = (env: Env) => verifyLive(env) || smsLive(env) || isLocal(env);
+
+async function verifyCall(env: Env, path: string, form: Record<string, string>): Promise<any> {
+  const res = await fetch(`https://verify.twilio.com/v2/Services/${env.TWILIO_VERIFY_SID}/${path}`, {
+    method: 'POST',
+    headers: { Authorization: 'Basic ' + btoa(`${env.TWILIO_ACCOUNT_SID}:${env.TWILIO_AUTH_TOKEN}`), 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams(form),
+  });
+  const j = await res.json().catch(() => ({}));
+  // 404 on a check = no pending code (expired, used, or too many tries).
+  if (!res.ok && !(path === 'VerificationCheck' && res.status === 404)) throw new Error(`verify: Twilio ${res.status} ${JSON.stringify(j).slice(0, 200)}`);
+  return res.ok ? j : { status: 'expired' };
+}
 
 async function sha(s: string): Promise<string> {
   const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
@@ -43,6 +59,12 @@ export async function sendPhoneCode(env: Env, phoneIn: unknown, ip: string): Pro
   const phone = normalizePhone(String(phoneIn ?? ''));
   if (!phone) return { ok: false, status: 400, error: 'Type your 10-digit mobile number.' };
   if (!(await bump(env, `pcsend:p:${phone}`, 5)) || !(await bump(env, `pcsend:ip:${ip}`, 20))) return { ok: false, status: 429, error: 'Too many codes. Wait an hour, or ask us at the counter.' };
+  if (verifyLive(env)) {
+    try { await verifyCall(env, 'Verifications', { To: e164(phone), Channel: 'sms' }); }
+    catch (e) { console.error(e); return { ok: false, status: 502, error: 'We could not text that number. Check it, or sign in with your email.' }; }
+    await kv(env).put(`pcode:${phone}`, JSON.stringify({ v: 1, tries: 0 }), { expirationTtl: TTL });
+    return { ok: true };
+  }
   const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1_000_000).padStart(6, '0');
   await kv(env).put(`pcode:${phone}`, JSON.stringify({ h: await sha(`${phone}:${code}`), tries: 0 }), { expirationTtl: TTL });
   const mock = await sendSms(env, phone, `${store.name}: your sign-in code is ${code}. It expires in 10 minutes. Don't share it with anyone.`);
@@ -56,8 +78,15 @@ export async function checkPhoneCode(env: Env, phoneIn: unknown, codeIn: unknown
   if (!phone) return { ok: false, error: 'Type your 10-digit mobile number.' };
   const raw = await kv(env).get(`pcode:${phone}`);
   if (!raw) return { ok: false, error: 'That code has expired. Send a new one.' };
-  const rec = JSON.parse(raw) as { h: string; tries: number };
-  if (code.length === 6 && (await sha(`${phone}:${code}`)) === rec.h) { await kv(env).delete(`pcode:${phone}`); return { ok: true, phone }; }
+  const rec = JSON.parse(raw) as { h?: string; v?: 1; tries: number };
+  let right = false;
+  if (rec.v) {
+    if (code.length >= 4) {
+      try { right = (await verifyCall(env, 'VerificationCheck', { To: e164(phone), Code: code }))?.status === 'approved'; }
+      catch (e) { console.error(e); return { ok: false, error: 'We could not check the code. Try again in a minute.' }; }
+    }
+  } else right = code.length === 6 && (await sha(`${phone}:${code}`)) === rec.h;
+  if (right) { await kv(env).delete(`pcode:${phone}`); return { ok: true, phone }; }
   if (rec.tries + 1 >= MAX_TRIES) { await kv(env).delete(`pcode:${phone}`); return { ok: false, error: 'Too many wrong codes. Send a new one.' }; }
   await kv(env).put(`pcode:${phone}`, JSON.stringify({ ...rec, tries: rec.tries + 1 }), { expirationTtl: TTL });
   return { ok: false, error: 'That code is not right. Check the text and try again.' };
