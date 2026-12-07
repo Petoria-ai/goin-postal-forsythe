@@ -22,6 +22,8 @@ import { getFax, moveFax } from '../src/shipping/store';
 const env = {} as any;
 const enc = (s: string) => new TextEncoder().encode(s);
 import { deflateSync } from 'node:zlib';
+// A computer's own copy: Faxage is pretend here (the live site refuses to pretend, tests/live-payments.test.ts).
+(env as any).SITE_URL ??= 'http://localhost:4321';
 // A newer-style PDF: the catalog, the page tree and every page packed in one compressed object stream.
 function packedPdf(pages: number): Uint8Array {
   const objs = [`<< /Type /Catalog /Pages 2 0 R >>`, `<< /Type /Pages /Kids [${Array.from({ length: pages }, (_, i) => `${i + 3} 0 R`).join(' ')}] /Count ${pages} >>`, ...Array.from({ length: pages }, () => `<< /Type /Page /Parent 2 0 R >>`)];

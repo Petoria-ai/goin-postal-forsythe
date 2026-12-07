@@ -24,8 +24,10 @@ const sessionId = Astro.url.searchParams.get('session_id');
 const cancelledId = Astro.url.searchParams.get('cancelled')?.toUpperCase() ?? null;
 if (sent && sessionId) await confirmFaxPayment(env, sent, sessionId).catch((e) => console.log(`[fax] counter confirm ${sent}: ${e.message}`));
 const back = sent ? await getFax(env, sent) : null;
+const taxPct = (await effectiveAddons(env)).sales_tax.percent; // the same sales tax as everything else sold here (Dec 7 2026)
 const coverStore = JSON.stringify({ name: store.name, address: store.address, phone: store.phone });
 import SmsTermsLinks from '../../components/SmsTermsLinks.astro';
+import { effectiveAddons } from '../../lib/addons';
 ---
 <Base title="Counter · Faxes">
   <section class="hero">
@@ -52,7 +54,7 @@ import SmsTermsLinks from '../../components/SmsTermsLinks.astro';
   </div>
 
   <!-- Send a fax for a walk-in customer. -->
-  <form id="walk" class="card fx-walk" autocomplete="off" hidden data-store={coverStore}>
+  <form id="walk" class="card fx-walk" autocomplete="off" hidden data-store={coverStore} data-tax={taxPct}>
     <h2 data-i18n="st.fx.w.h">Send a fax for a customer</h2>
 
     <fieldset>
@@ -123,7 +125,7 @@ import SmsTermsLinks from '../../components/SmsTermsLinks.astro';
   </style>
   <script>
     import { t, tf } from '../../i18n';
-    import { FAX_PRICES as P, priceFax, faxPageRate } from '../../lib/fax';
+    import { FAX_PRICES as P, priceFax, faxPageRate, faxTax } from '../../lib/fax';
     import { countPdfPages } from '../../lib/pdfPages';
     import { coverPdf, coverDate } from '../../lib/faxCover';
     const $ = (id: string) => document.getElementById(id)!;
@@ -221,8 +223,9 @@ import SmsTermsLinks from '../../components/SmsTermsLinks.astro';
       if (pages > P.max_pages) return say(tf('fax.toolong', { n: P.max_pages }), true);
       picked = { file, pages };
       $('wPages').textContent = `${pages} ${t(pages === 1 ? 'fax.page' : 'fax.pages')}`;
-      $('wTotal').textContent = usd(priceFax(pages));
-      $('wRate').textContent = `(${pages} × ${usd(faxPageRate(pages))})`;
+      const taxPct = Number(walk.dataset.tax) || 0;
+      $('wTotal').textContent = usd(priceFax(pages, taxPct));
+      $('wRate').textContent = `(${pages} × ${usd(faxPageRate(pages))}${taxPct ? ` + ${usd(faxTax(pages, taxPct))} ${t('done.tax').toLowerCase()}` : ''})`;
       ready(true);
     });
 

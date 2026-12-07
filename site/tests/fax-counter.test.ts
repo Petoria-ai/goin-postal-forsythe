@@ -19,7 +19,10 @@ vi.mock('../src/shipping/notify', async (importOriginal) => ({
 import { POST } from '../src/pages/api/fax';
 import { refreshFax, authorizeFax } from '../src/lib/faxFlow';
 import { getFax, marketingConsent, findCustomer } from '../src/shipping/store';
-import { toBase64, priceFax } from '../src/lib/fax';
+import { toBase64, priceFax as basePrice } from '../src/lib/fax';
+import addons from '../src/data/addons.json';
+// Faxes carry the shop's sales tax (Dec 7 2026), the rate from the add-ons seed file here.
+const priceFax = (pages: number) => basePrice(pages, addons.sales_tax.percent);
 
 const call = async (body: Record<string, unknown>) => {
   const res = await POST({ request: new Request('http://x/api/fax', { method: 'POST', body: JSON.stringify(body) }) } as any);

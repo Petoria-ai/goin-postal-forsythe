@@ -113,9 +113,13 @@ export function parseStatusAnswer(text: string): FaxResult {
   return { state: 'success', pages, detail };
 }
 
+export const FAXAGE_MISSING = 'Faxing is not connected yet: an owner adds the Faxage login on Counter → Settings.';
+
 /** Hand a document to Faxage. Returns the job id. */
 /** files go out in order as one fax (the cover page first when there is one); pages is the whole fax. */
 export async function sendFax(env: Env, f: { id: string; to_number: string; to_name: string; files: { name: string; data_b64: string }[]; pages: number }): Promise<string> {
+  // Pretend faxes only on a computer's own copy (Dec 7 2026): on the live site they marked a fax sent and charged the card.
+  if (!(await faxageLive(env)) && !/^http:\/\//.test(String(env.SITE_URL ?? ''))) throw new Error(FAXAGE_MISSING);
   if (!(await faxageLive(env))) return `MOCK${f.to_number.endsWith('0000') ? 'FAIL' : ''}-${f.id}-${f.pages}`;
   // Faxage can only call back a public address, so not from the dev server on a PC (the page and the 15-minute poll check instead).
   const key = /^https:\/\//.test(env.SITE_URL ?? '') ? await faxNotifyKey(env) : null;

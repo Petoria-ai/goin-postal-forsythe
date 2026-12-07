@@ -13,6 +13,7 @@ import { sendFax, faxStatus, type FaxResult } from './faxage';
 import { captureHold, releaseHold, checkoutHold } from './stripe';
 import { chargeFor, formatFaxNumber, toBase64 } from './fax';
 import { coverPdf, coverDate } from './faxCover';
+import { effectiveAddons } from './addons';
 import { sendEmail, sendSms } from '../shipping/notify';
 import { store } from '../data/store';
 
@@ -111,7 +112,7 @@ async function settle(env: Env, fax: FaxRow, r: Exclude<FaxResult, { state: 'pen
     const cover = (await loadFaxDoc(env, fax.id))?.cover ? 1 : 0;
     const pages = r.pages ? Math.max(1, r.pages - cover) : null;
     r = { ...r, pages };
-    const charge = chargeFor(fax, pages);
+    const charge = chargeFor(fax, pages, (await effectiveAddons(env)).sales_tax.percent);
     if (!(await moveFax(env, fax.id, 'sending', 'sent', { pages_sent: pages, charged_usd: charge, result: r.detail, finished_at: at }))) return;
     try { if (fax.payment_intent_id) await captureHold(env, fax.payment_intent_id, charge); }
     catch (e: any) { await updateFax(env, fax.id, { payment_error: `Capture failed: ${e?.message ?? e}` }); }

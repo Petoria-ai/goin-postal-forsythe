@@ -11,6 +11,8 @@ import { FAX_PRICES, newFaxId, normalizeFaxNumber, formatFaxNumber, priceFax, sn
 import { createFax, saveFaxDoc, refreshFax, retryPayment, cancelFax } from '../../lib/faxFlow';
 import { COVER_LIMITS } from '../../lib/faxCover';
 import { createFaxCheckout } from '../../lib/stripe';
+import { effectiveAddons } from '../../lib/addons';
+import { faxageLive, FAXAGE_MISSING } from '../../lib/faxage';
 
 // Online faxing (Peter, Dec 3 2026), switched on and off at /counter/settings.
 // GET answers { open } for the static Fax service page, which shows its "Send a fax online" button only while open.
@@ -29,6 +31,8 @@ const clip = (v: unknown, n: number) => String(v ?? '').replace(/[\u0000-\u0009\
 /** Check a fax request, count its pages and keep the document (and cover page) until it is sent. Shared by the
  *  customer's own send and the counter's send for a walk-in. */
 async function buildFax(env: Env, b: any, defaultFrom: string) {
+  // Never take a card for a fax that can't go out (Dec 7 2026): the live site with no Faxage login refuses up front.
+  if (!/^http:\/\//.test(String(env.SITE_URL ?? '')) && !(await faxageLive(env))) throw new Bad(FAXAGE_MISSING);
   const to_number = normalizeFaxNumber(b.to_number);
   if (!to_number) throw new Bad('Type a 10-digit US or Canada fax number');
   const to_name = clip(b.to_name, 60);
@@ -47,7 +51,7 @@ async function buildFax(env: Env, b: any, defaultFrom: string) {
   const c = b.cover && typeof b.cover === 'object' ? b.cover : null;
   const cover = c ? { from: clip(c.from, COVER_LIMITS.from) || defaultFrom, phone: clip(c.phone, COVER_LIMITS.phone), subject: clip(c.subject, COVER_LIMITS.subject), message: clip(c.message, COVER_LIMITS.message) } : null;
   await saveFaxDoc(env, id, { file_name, data_b64: toBase64(bytes), cover });
-  return { id, to_number, to_name, file_name, pages, held_usd: priceFax(pages) };
+  return { id, to_number, to_name, file_name, pages, held_usd: priceFax(pages, (await effectiveAddons(env)).sales_tax.percent) };
 }
 
 export const GET: APIRoute = async () =>

@@ -1,6 +1,7 @@
 // Online faxing (Dec 3 2026): the pure parts, tested directly in tests/fax.test.ts. Numbers, prices,
 // page counts and file checks. Nothing here talks to Faxage or Stripe.
 import prices from '../data/fax.json';
+import { taxAmount } from './tax';
 
 export interface FaxPrices { per_page_usd: number; bulk_from_pages: number; bulk_per_page_usd: number; max_pages: number; max_mb: number }
 export const FAX_PRICES: FaxPrices = prices;
@@ -27,10 +28,16 @@ export const formatFaxNumber = (d: string) => (d.length === 10 ? `(${d.slice(0, 
 /** The price of each page for a fax this long: per_page_usd, or bulk_per_page_usd from bulk_from_pages pages on. */
 export const faxPageRate = (pages: number, p: FaxPrices = FAX_PRICES) => (pages >= p.bulk_from_pages ? p.bulk_per_page_usd : p.per_page_usd);
 
-/** What a page count costs ($2.00 a page; 5 pages or more, $1.50 a page). Rounded to cents. */
-export function priceFax(pages: number, p: FaxPrices = FAX_PRICES): number {
+/** What the pages cost before tax ($2.00 a page; 5 pages or more, $1.50 a page). Rounded to cents. */
+export function faxSubtotal(pages: number, p: FaxPrices = FAX_PRICES): number {
   const n = Math.max(1, Math.floor(pages));
   return Math.round(n * faxPageRate(n, p) * 100) / 100;
+}
+/** Sales tax on a fax (Dec 7 2026, Peter: the same sales tax on everything sold on the website). */
+export const faxTax = (pages: number, taxPercent = 0, p: FaxPrices = FAX_PRICES) => taxAmount(faxSubtotal(pages, p), taxPercent);
+/** What a fax costs with tax: the amount held and charged. taxPercent is the rate at /counter/rules. */
+export function priceFax(pages: number, taxPercent = 0, p: FaxPrices = FAX_PRICES): number {
+  return Math.round((faxSubtotal(pages, p) + faxTax(pages, taxPercent, p)) * 100) / 100;
 }
 
 export type FaxFileKind = 'pdf' | 'jpg' | 'png';
@@ -58,9 +65,9 @@ export async function faxPages(kind: FaxFileKind, bytes: Uint8Array, p: FaxPrice
 }
 
 /** What to capture when the fax went through: the pages Faxage reported, never more than the hold covers. */
-export function chargeFor(fax: { pages: number; held_usd: number }, pagesSent: number | null, p: FaxPrices = FAX_PRICES): number {
+export function chargeFor(fax: { pages: number; held_usd: number }, pagesSent: number | null, taxPercent = 0, p: FaxPrices = FAX_PRICES): number {
   const pages = pagesSent && pagesSent > 0 ? pagesSent : fax.pages;
-  return Math.min(fax.held_usd, priceFax(pages, p));
+  return Math.min(fax.held_usd, priceFax(pages, taxPercent, p));
 }
 
 /** base64 of bytes without Node's Buffer (Workers have it under nodejs_compat, but tests and browsers agree on this). */

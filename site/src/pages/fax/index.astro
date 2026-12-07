@@ -33,10 +33,12 @@ const anySending = faxes.some((f) => f.status === 'sending');
 const cancelled = Astro.url.searchParams.get('cancelled');
 const money = (n: number | null) => (n === null ? '' : `$${n.toFixed(2)}`);
 const P = FAX_PRICES;
+const taxPct = (await effectiveAddons(env)).sales_tax.percent; // the same sales tax as everything else sold here (Dec 7 2026)
 const coverStore = JSON.stringify({ name: store.name, address: store.address, phone: store.phone });
 const myPhone = me?.phone && me.phone.replace(/\D/g, '').length === 10 ? formatFaxNumber(me.phone.replace(/\D/g, '')) : (me?.phone ?? '');
 const when = (iso: string) => new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'America/Chicago' });
 import SmsTermsLinks from '../../components/SmsTermsLinks.astro';
+import { effectiveAddons } from '../../lib/addons';
 ---
 <Base title={`Send a fax online · ${store.name}`} description="Send a fax from your phone or computer. Your card is held, and charged only when the fax goes through." noindex canonical="/business-services/fax">
   <section class="hero">
@@ -119,11 +121,12 @@ import SmsTermsLinks from '../../components/SmsTermsLinks.astro';
           </div>
         </div>
 
-        <div class="fx-summary" id="summary" hidden>
+        <div class="fx-summary" id="summary" hidden data-tax={taxPct}>
           <dl class="fx-sum">
             <div><dt data-i18n="fax.th.pages">Pages</dt><dd id="sPages"></dd></div>
             <div><dt data-i18n="fax.rate">Price per page</dt><dd id="sRate"></dd></div>
             <div id="sCoverRow"><dt data-i18n="fax.cover.row">Cover page</dt><dd data-i18n="fax.free">Free</dd></div>
+            <div id="sTaxRow"><dt data-i18n="done.tax">Sales tax</dt><dd id="sTax"></dd></div>
             <div class="fx-total"><dt data-i18n="fax.total">Total</dt><dd id="sTotal"></dd></div>
           </dl>
           <p class="fx-fine" id="sBulk"></p>
@@ -165,7 +168,7 @@ import SmsTermsLinks from '../../components/SmsTermsLinks.astro';
   </script>
   <script>
     import { t, tf } from '../../i18n';
-    import { FAX_PRICES as P, priceFax, faxPageRate } from '../../lib/fax';
+    import { FAX_PRICES as P, priceFax, faxPageRate, faxTax } from '../../lib/fax';
     import { countPdfPages } from '../../lib/pdfPages';
     import { coverPdf, coverDate } from '../../lib/faxCover';
     // Sign in with a phone number (Dec 5 2026): text a code, type it, and the page reloads signed in.
@@ -216,7 +219,9 @@ import SmsTermsLinks from '../../components/SmsTermsLinks.astro';
       $('fpages').textContent = `${pages} ${t(pages === 1 ? 'fax.page' : 'fax.pages')}`;
       $('sPages').textContent = String(pages);
       $('sRate').textContent = usd(faxPageRate(pages));
-      $('sTotal').textContent = usd(priceFax(pages));
+      const taxPct = Number($('summary').dataset.tax) || 0;
+      $('sTax').textContent = usd(faxTax(pages, taxPct)); $('sTaxRow').hidden = !taxPct;
+      $('sTotal').textContent = usd(priceFax(pages, taxPct));
       $('sBulk').textContent = pages >= P.bulk_from_pages ? tf('fax.bulkon', { n: P.bulk_from_pages, rate: usd(P.bulk_per_page_usd) }) : tf('fax.bulkoff', { n: P.bulk_from_pages, rate: usd(P.bulk_per_page_usd) });
       $('summary').hidden = false;
       ($('pay') as HTMLButtonElement).disabled = false;

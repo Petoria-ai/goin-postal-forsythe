@@ -17,6 +17,7 @@ export interface AddonLine { code: string; kind?: AddonRow['kind']; name: string
 export const TAXABLE_KINDS: AddonRow['kind'][] = ['box', 'packing'];
 export interface Extras { addons: AddonLine[]; insurance?: { declared_usd: number; fee: number }; extras_total: number }
 
+import { taxAmount } from './tax';
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
 export function addonsFromFile(): AddonsConfig {
@@ -59,7 +60,7 @@ export function onlineFee(cfg: AddonsConfig, subtotal: number): { percent: numbe
 export function salesTax(cfg: AddonsConfig, taxable: number): { percent: number; amount: number } | undefined {
   const percent = cfg.sales_tax?.percent ?? 0;
   if (!percent || taxable <= 0) return undefined;
-  const amount = round2(taxable * percent / 100);
+  const amount = taxAmount(taxable, percent); // state and local parts rounded separately, like the POS
   return amount > 0 ? { percent, amount } : undefined;
 }
 /** The taxable part of a shipment's extras: boxes and packing. Postage, insurance and services are never taxed. */
