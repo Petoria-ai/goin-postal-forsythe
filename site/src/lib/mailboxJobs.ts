@@ -134,6 +134,23 @@ export async function logMail(env: Env, who: { id: number | null; name: string }
       if (st.notify_email && c?.email) { await sendEmail(env, c.email, `You've got mail in box #${box.box_no}`, `New mail arrived in your mailbox #${box.box_no} at ${store.name} today.${tail}\n\nPick it up during store hours.${link ? `\n\nYour mailbox dashboard: ${env.SITE_URL}/account#mailbox` : ''}\n\nTo stop these messages, change your notification settings on your dashboard.`); notified = true; }
     } catch (e) { console.error('mail notice:', e); }
     await updateMailbox(env, box.id, { reminders: JSON.stringify([...keys, key].slice(-60)) });
+    keys.push(key);
+  }
+  // Over the box's limit (Dec 7 2026, Peter: "if they go past that amount at one given time, we start charging them
+  // overages and also send them a text message that they are going over"): its own notice the first time the box
+  // goes over each day, even when the day's mail notice already went. Texted when texts are on, else emailed; a
+  // holder with both turned off still gets the email, because it is about a charge.
+  if (overLetter && !keys.includes(`${today}:over`)) {
+    const c = await getCustomer(env, box.customer_id);
+    const st = await getMailboxSettings(env, box.customer_id);
+    const msg = `Your mailbox #${box.box_no} is over its limit: ${f.pieces + 1} pieces in a ${f.capacity}-piece box. Each piece over the limit is ${money(OVERAGE_FEE)}. Pick up your mail to stop the extra charges.`;
+    try {
+      let sent = false;
+      if (st.notify_sms && c?.phone) { await sendSms(env, c.phone, `${store.name}: ${msg} Questions: ${store.phone}`); sent = true; }
+      if (c?.email && (st.notify_email || !sent)) await sendEmail(env, c.email, `Mailbox #${box.box_no} is over its limit`, `${msg}\n\nCharges go on the card on file once a day.${env.SITE_URL ? `\n\nYour mailbox dashboard: ${env.SITE_URL}/account#mailbox` : ''}\n\n${store.name}\n${store.phone}`);
+      notified = true;
+    } catch (e) { console.error('over-limit notice:', e); }
+    await updateMailbox(env, box.id, { reminders: JSON.stringify([...keys, `${today}:over`].slice(-60)) });
   }
   return { item, pieces: (before?.letters ?? 0) + (kind === 'letter' ? 1 : 0), capacity: f.capacity, over: overLetter, packages, extra_package: extraPkg, notified };
 }
