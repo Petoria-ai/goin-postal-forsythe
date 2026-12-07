@@ -125,6 +125,7 @@ import StaffNav from '../../components/StaffNav.astro';
       const st = j.settings.stripe;
       const mode = st.mode === 'live' ? t('st.set.stripe.live') : t('st.set.stripe.test');
       $('stNow').textContent = (st.source === 'server' ? tf('st.set.stripe.server', { mode, last4: st.last4 })
+        : st.source === 'site' && !st.mode ? tf('st.set.stripe.locked', { last4: st.last4 })
         : st.source === 'site' ? tf('st.set.stripe.saved', { mode, last4: st.last4, who: st.by, when: fmt(st.at) })
         : !st.can_save ? t('st.set.faxage.nokey') : t('st.set.stripe.none')) + (st.source ? ' ' + t(st.webhook ? 'st.set.stripe.hookyes' : 'st.set.stripe.hookno') : '');
       $('stForm').hidden = !j.can_change || st.source === 'server' || !st.can_save;

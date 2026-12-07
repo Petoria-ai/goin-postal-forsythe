@@ -10,7 +10,7 @@ import { serviceKey, serviceKeyInfo, saveServiceKey, removeServiceKey } from './
 // STRIPE_WEBHOOK_SECRET on the server win; otherwise an owner pastes them on Counter → Settings → Stripe account,
 // locked like the Gelato key (lib/serviceKeys.ts, services "stripe" and "stripe_webhook"). No key = mock payments.
 export async function stripeKey(env: Env): Promise<string | null> {
-  return env.STRIPE_SECRET_KEY || (await serviceKey(env, 'stripe').catch(() => null)) || null;
+  return env.STRIPE_SECRET_KEY || (await serviceKey(env, 'stripe').catch((e) => { console.error('stripe key: stored but cannot be unlocked', e); return null; })) || null;
 }
 export const stripeLive = async (env: Env) => !!(await stripeKey(env));
 const webhookSecret = async (env: Env) => env.STRIPE_WEBHOOK_SECRET || (await serviceKey(env, 'stripe_webhook').catch(() => null)) || null;
@@ -18,7 +18,7 @@ const webhookSecret = async (env: Env) => env.STRIPE_WEBHOOK_SECRET || (await se
 /** Pretend payments are only for this computer (Dec 7 2026). On the live site a missing Stripe key is an error the
  * staff see, never a payment marked done without a card. */
 const isLocalSite = (env: Env) => /^http:\/\//.test(String(env.SITE_URL ?? '')); // the live site is always https
-export const NO_STRIPE = 'Card payments are not set up on this site: an owner adds the Stripe secret key on Counter → Settings → Stripe account.';
+export const NO_STRIPE = 'Card payments are not set up on this site: an owner adds the Stripe secret key on Counter → Settings → Stripe account. (If a key shows there already, the site can\'t unlock it: check DOCS_KEY is a Runtime secret in Cloudflare, then save the key again.)';
 function mockOnlyHere(env: Env): void { if (!isLocalSite(env)) throw new Error(NO_STRIPE); }
 export async function stripeClient(env: Env) {
   const key = await stripeKey(env);
