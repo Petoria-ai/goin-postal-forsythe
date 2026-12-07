@@ -148,6 +148,7 @@ const mem = {
   x402: [] as X402PaymentRow[],
   settings: new Map<string, SettingRow>(),
   faxes: [] as FaxRow[],
+  messages: [] as MessageRow[],
   savedDesigns: [] as SavedDesignRow[],
   mbReservations: [] as MailboxReservation[],
   mailboxes: [] as MailboxRow[],
@@ -174,7 +175,7 @@ const mem = {
 
 // ---- Export (T10) --------------------------------------------------------------------------------
 /** Every table in the schema, in schema order. The allow-list for the export; nothing else can be named. */
-export const EXPORT_TABLES = ['customers', 'shipments', 'tracking_events', 'dropoffs', 'qr_scans', 'retail_rules', 'staff', 'print_queue', 'shipment_contacts', 'notifications', 'quotes', 'addons', 'order_addons', 'audit_log', 'invoices', 'invoice_lines', 'day_closes', 'accounts', 'account_statements', 'shipment_billing', 'notes', 'print_failures', 'api_keys', 'x402_payments', 'return_requests', 'claims', 'pickups', 'shipment_photos', 'customer_addresses', 'customer_tracked', 'marketing_consents', 'customer_logins', 'return_links', 'benchmark_log', 'products', 'stock_moves', 'fulfillment_orders', 'fulfillment_fees', 'site_settings', 'saved_designs', 'mailbox_reservations', 'mailboxes', 'mailbox_renewals', 'mailbox_documents', 'mailbox_items', 'mailbox_settings', 'mailbox_charges', 'mailbox_forwards', 'mailbox_photos', 'mailbox_doc_dates', 'mailbox_names', 'mailbox_keys', 'virtual_mailboxes', 'virtual_mailbox_providers', 'mailbox_pickups', 'seo_redirects', 'special_hours', 'ai_visibility_log', 'indexnow_log', 'print_markups', 'faxes'] as const;
+export const EXPORT_TABLES = ['customers', 'shipments', 'tracking_events', 'dropoffs', 'qr_scans', 'retail_rules', 'staff', 'print_queue', 'shipment_contacts', 'notifications', 'quotes', 'addons', 'order_addons', 'audit_log', 'invoices', 'invoice_lines', 'day_closes', 'accounts', 'account_statements', 'shipment_billing', 'notes', 'print_failures', 'api_keys', 'x402_payments', 'return_requests', 'claims', 'pickups', 'shipment_photos', 'customer_addresses', 'customer_tracked', 'marketing_consents', 'customer_logins', 'return_links', 'benchmark_log', 'products', 'stock_moves', 'fulfillment_orders', 'fulfillment_fees', 'site_settings', 'saved_designs', 'mailbox_reservations', 'mailboxes', 'mailbox_renewals', 'mailbox_documents', 'mailbox_items', 'mailbox_settings', 'mailbox_charges', 'mailbox_forwards', 'mailbox_photos', 'mailbox_doc_dates', 'mailbox_names', 'mailbox_keys', 'virtual_mailboxes', 'virtual_mailbox_providers', 'mailbox_pickups', 'seo_redirects', 'special_hours', 'ai_visibility_log', 'indexnow_log', 'print_markups', 'faxes', 'messages'] as const;
 export type ExportTable = typeof EXPORT_TABLES[number];
 const memTable = (name: ExportTable): unknown[] => {
   switch (name) {
@@ -236,6 +237,7 @@ const memTable = (name: ExportTable): unknown[] => {
     case 'special_hours': return mem.specialHours;
     case 'print_markups': return mem.printMarkups;
     case 'faxes': return mem.faxes;
+    case 'messages': return mem.messages;
     case 'ai_visibility_log': return mem.aiLog;
     case 'indexnow_log': return [...mem.indexnow.values()];
     default: return [];
@@ -2449,4 +2451,52 @@ export async function updateFax(env: Env, id: string, set: Partial<Omit<FaxRow, 
   }
   const r = mem.faxes.find((x) => x.id === id);
   if (r) Object.assign(r, Object.fromEntries(fields));
+}
+
+// ---- Messages sent (Dec 7 2026): every text and email, for each customer's activity --------------------
+export interface MessageRow { id: number; at: string; channel: 'sms' | 'email'; direction: 'out' | 'in'; to_addr: string; customer_id: string | null; subject: string | null; body: string; status: 'sent' | 'mock' | 'failed'; by_name: string | null }
+const MESSAGES_DDL = ["CREATE TABLE IF NOT EXISTS messages (id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, channel TEXT NOT NULL, direction TEXT NOT NULL DEFAULT 'out', to_addr TEXT NOT NULL, customer_id TEXT, subject TEXT, body TEXT NOT NULL, status TEXT NOT NULL, by_name TEXT)",
+  'CREATE INDEX IF NOT EXISTS messages_to ON messages(to_addr, at)', 'CREATE INDEX IF NOT EXISTS messages_customer ON messages(customer_id, at)'];
+/** Record one message. Never throws: a message that went out must not fail because the log did. The table is made on
+ *  first use when the live database doesn't have it yet, so no one has to re-run the schema for it. */
+export async function logMessage(env: Env, r: Omit<MessageRow, 'id' | 'at'>): Promise<void> {
+  const row = { ...r, at: now(), body: r.body.slice(0, 4000), subject: r.subject ? r.subject.slice(0, 300) : null };
+  const insert = () => env.DB!.prepare('INSERT INTO messages (at, channel, direction, to_addr, customer_id, subject, body, status, by_name) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)')
+    .bind(row.at, row.channel, row.direction, row.to_addr, row.customer_id, row.subject, row.body, row.status, row.by_name).run();
+  try {
+    if (!env.DB) { mem.messages.unshift({ id: mem.seq++, ...row }); return; }
+    try { await insert(); }
+    catch (e: any) {
+      if (!/no such table/i.test(String(e?.message))) throw e;
+      for (const q of MESSAGES_DDL) await env.DB.prepare(q).run();
+      await insert();
+    }
+  } catch (e) { console.error('message log failed', e); }
+}
+/** A customer's messages, newest first: those stamped with their id, and those sent to their phone or email. */
+export async function listMessagesFor(env: Env, c: { id: string; phone: string | null; email: string | null }, limit = 200): Promise<MessageRow[]> {
+  const addrs = [c.phone ? phoneKey(c.phone) : null, c.email ? c.email.trim().toLowerCase() : null].filter(Boolean) as string[];
+  if (env.DB) {
+    try {
+      const marks = addrs.map((_, i) => `?${i + 2}`).join(', ');
+      return (await env.DB.prepare(`SELECT * FROM messages WHERE customer_id = ?1${addrs.length ? ` OR to_addr IN (${marks})` : ''} ORDER BY id DESC LIMIT ${Math.min(500, limit)}`).bind(c.id, ...addrs).all<MessageRow>()).results;
+    } catch (e: any) { if (/no such table/i.test(String(e?.message))) return []; throw e; }
+  }
+  return mem.messages.filter((m) => m.customer_id === c.id || addrs.includes(m.to_addr)).slice(0, limit);
+}
+/** +1XXXXXXXXXX from any way a US number is typed, the form messages are stored under. */
+export const phoneKey = (p: string) => { const d = p.replace(/\D/g, ''); return d.length === 10 ? `+1${d}` : d.length === 11 && d.startsWith('1') ? `+${d}` : `+${d}`; };
+/** Audit rows about any of these targets (a customer id, a box as "#1105"), newest first. */
+export async function listAuditFor(env: Env, targets: string[], limit = 200): Promise<AuditRow[]> {
+  if (!targets.length) return [];
+  if (env.DB) {
+    const marks = targets.map((_, i) => `?${i + 1}`).join(', ');
+    return (await env.DB.prepare(`SELECT * FROM audit_log WHERE target IN (${marks}) ORDER BY id DESC LIMIT ${Math.min(500, limit)}`).bind(...targets).all<AuditRow>()).results;
+  }
+  return mem.audit.filter((a) => a.target != null && targets.includes(a.target)).slice(0, limit);
+}
+/** Every piece of mail logged for a customer, newest first. */
+export async function listMailboxItemsForCustomer(env: Env, customerId: string, limit = 200): Promise<MailboxItem[]> {
+  if (env.DB) return (await env.DB.prepare(`SELECT * FROM mailbox_items WHERE customer_id = ?1 ORDER BY id DESC LIMIT ${Math.min(500, limit)}`).bind(customerId).all<MailboxItem>()).results;
+  return mem.mbItems.filter((x) => x.customer_id === customerId).sort((a, b) => b.id - a.id).slice(0, limit);
 }

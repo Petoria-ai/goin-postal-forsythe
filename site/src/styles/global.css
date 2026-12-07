@@ -1694,3 +1694,10 @@ html:root[data-contrast="high"] main a.dash-qcard, html:root[data-contrast="high
 /* Fine print under a content table (Dec 7 2026: mailbox fees on /mailboxes/physical). */
 .fine-print { margin-top: .75rem; font-size: .875rem; line-height: 1.5; color: var(--muted, #5b6270); }
 .fine-print p { margin: .4rem 0; }
+
+/* A customer's activity on Counter -> Customers (Dec 7 2026). */
+.act-send textarea { width: 100%; font: inherit; padding: .5rem .6rem; border-radius: 10px; border: 1px solid var(--line, #d8d2c4); }
+.act-list li { display: grid; gap: 2px; }
+.act-list .act-body { white-space: pre-wrap; color: var(--muted); font-size: .92rem; max-height: 7.5em; overflow: auto; }
+.act-list .act-text strong, .act-list .act-email strong { color: var(--ink, #17202d); }
+.mb-preview textarea { width: 100%; font: inherit; padding: .5rem .6rem; border-radius: 10px; border: 1px solid var(--line, #d8d2c4); }

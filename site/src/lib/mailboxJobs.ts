@@ -10,7 +10,17 @@ import { chargeSavedCard, stripeClient, cardFromSetup } from './stripe';
 import { idState, addMonths, addressFor, day, dueReminder, reminderText, mailAction, onExpiredList, HOLD_MONTHS as HOLD, fullness, OVERAGE_FEE, MIN_CHARGE, priceFor, money, PKG, packageFeesDue, daysHeld, freeUntil, returnOn } from './mailbox';
 
 /** Text and email one reminder. "sms"/"email" say whether the holder had a number/address to send to. */
-export async function sendReminder(env: Env, b: MailboxRow, key: string): Promise<{ sms: boolean; email: boolean; to: string }> {
+/** The renewal reminder a box would get now, without sending it (the counter shows it to edit first). */
+export async function reminderFor(env: Env, b: MailboxRow, key: string) {
+  const c = await getCustomer(env, b.customer_id);
+  const st = await getMailboxSettings(env, b.customer_id);
+  const amount = priceFor(b.size as any, b.term as any);
+  const auto = st.autorenew && st.payment_method_id && st.card_last4 && amount != null ? { amount, last4: st.card_last4, term: b.term } : null;
+  return { msg: reminderText(b, key, store, env.SITE_URL ? `${env.SITE_URL}/account#mailbox` : null, auto), phone: c?.phone ?? null, email: c?.email ?? null, name: c?.name ?? '' };
+}
+
+/** sms: the text as staff edited it (Dec 7 2026); by: who sent it. Without them, the standard wording, sent by the site. */
+export async function sendReminder(env: Env, b: MailboxRow, key: string, edit: { sms?: string; by?: string } = {}): Promise<{ sms: boolean; email: boolean; to: string }> {
   const c = await getCustomer(env, b.customer_id);
   // With automatic renewal on and a card on file, the reminder says it will renew by itself.
   const st = await getMailboxSettings(env, b.customer_id);
@@ -18,8 +28,11 @@ export async function sendReminder(env: Env, b: MailboxRow, key: string): Promis
   const auto = st.autorenew && st.payment_method_id && st.card_last4 && amount != null ? { amount, last4: st.card_last4, term: b.term } : null;
   const msg = reminderText(b, key, store, env.SITE_URL ? `${env.SITE_URL}/account#mailbox` : null, auto);
   // sendSms/sendEmail return true only in mock mode, so "sent" here means "we had a number/address and it went".
-  const sms = c?.phone ? (await sendSms(env, c.phone, msg.sms), true) : false;
-  const email = c?.email ? (await sendEmail(env, c.email, msg.subject, msg.email + `\n\nYour mailbox address: ${addressFor(b.box_no)}`), true) : false;
+  const opts = { customer_id: b.customer_id, by: edit.by ?? null };
+  const custom = edit.sms?.trim();
+  const text = custom ? (custom.toLowerCase().startsWith(store.name.toLowerCase()) ? custom : `${store.name}: ${custom}`) : msg.sms; // every text says who it is from
+  const sms = c?.phone ? (await sendSms(env, c.phone, text, opts), true) : false;
+  const email = c?.email ? (await sendEmail(env, c.email, msg.subject, msg.email + `\n\nYour mailbox address: ${addressFor(b.box_no)}`, opts), true) : false;
   return { sms, email, to: c?.name ?? '' };
 }
 

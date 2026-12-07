@@ -3,7 +3,7 @@
 // With no keys both are logged instead, so the flow can be tested with nothing configured.
 // Each shipment gets at most one message per status, recorded in the notifications table.
 import type { TrackingEvent } from './types';
-import { getContacts, notificationSent, recordNotification, type ShipmentRow } from './store';
+import { getContacts, notificationSent, recordNotification, logMessage, type ShipmentRow } from './store';
 import { store } from '../data/store';
 
 type Notifiable = 'in_transit' | 'out_for_delivery' | 'delivered' | 'exception' | 'returned';
@@ -64,8 +64,18 @@ export async function notifyEvents(env: Env, s: ShipmentRow, fresh: TrackingEven
   return out;
 }
 
-/** Resend. Returns true when it only logged (mock). */
-export async function sendEmail(env: Env, to: string, subject: string, text: string): Promise<boolean> {
+/** Who a message is for and who sent it, for the message log (Dec 7 2026). by: the staff member; empty = the site. */
+export interface SendOpts { customer_id?: string | null; by?: string | null }
+/** Sign-in codes and links never go into the message log. */
+export const redact = (s: string) => s.replace(/([?&](token|key|session_id)=)[^\s&#]+/gi, '$1…').replace(/\b(code is|code:)\s*\d{4,8}\b/gi, '$1 ••••••');
+
+/** Resend. Returns true when it only logged (mock). Every email is recorded in the message log. */
+export async function sendEmail(env: Env, to: string, subject: string, text: string, opts: SendOpts = {}): Promise<boolean> {
+  const log = (status: 'sent' | 'mock' | 'failed') => logMessage(env, { channel: 'email', direction: 'out', to_addr: to.trim().toLowerCase(), customer_id: opts.customer_id ?? null, subject: redact(subject), body: redact(text), status, by_name: opts.by ?? null });
+  try { const mock = await rawEmail(env, to, subject, text); await log(mock ? 'mock' : 'sent'); return mock; }
+  catch (e) { await log('failed'); throw e; }
+}
+async function rawEmail(env: Env, to: string, subject: string, text: string): Promise<boolean> {
   if (!env.RESEND_API_KEY) { console.log(`[mock email] to ${to}: ${subject}\n${text}`); return true; }
   const from = env.MAIL_FROM || `${store.name} <updates@${new URL(env.SITE_URL).hostname}>`;
   const res = await fetch('https://api.resend.com/emails', {
@@ -76,8 +86,13 @@ export async function sendEmail(env: Env, to: string, subject: string, text: str
   return false;
 }
 
-/** Twilio. Returns true when it only logged (mock). */
-export async function sendSms(env: Env, to: string, body: string): Promise<boolean> {
+/** Twilio. Returns true when it only logged (mock). Every text is recorded in the message log. */
+export async function sendSms(env: Env, to: string, body: string, opts: SendOpts = {}): Promise<boolean> {
+  const log = (status: 'sent' | 'mock' | 'failed') => logMessage(env, { channel: 'sms', direction: 'out', to_addr: normalizePhone(to), customer_id: opts.customer_id ?? null, subject: null, body: redact(body.slice(0, 320)), status, by_name: opts.by ?? null });
+  try { const mock = await rawSms(env, to, body); await log(mock ? 'mock' : 'sent'); return mock; }
+  catch (e) { await log('failed'); throw e; }
+}
+async function rawSms(env: Env, to: string, body: string): Promise<boolean> {
   if (!env.TWILIO_ACCOUNT_SID || !env.TWILIO_AUTH_TOKEN || !env.TWILIO_FROM) { console.log(`[mock sms] to ${to}: ${body}`); return true; }
   const res = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${env.TWILIO_ACCOUNT_SID}/Messages.json`, {
     method: 'POST',

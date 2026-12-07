@@ -874,3 +874,23 @@ CREATE TABLE IF NOT EXISTS faxes (
 );
 CREATE INDEX IF NOT EXISTS faxes_customer ON faxes(customer_id, created_at);
 CREATE INDEX IF NOT EXISTS faxes_status ON faxes(status, created_at);
+
+-- Every text and email the site sends (Dec 7 2026, Peter: "keep a log for each customer for whatever activity is
+-- being done"). One row per message: to whom, what it said, sent or failed, and the staff member when a person
+-- sent it. Sign-in codes and links are blanked out before they are stored. direction 'in' is for texts customers
+-- send back (two-way texting, later). The customer's activity on Counter -> Customers reads it with their mail,
+-- pickups, charges and the audit log.
+CREATE TABLE IF NOT EXISTS messages (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  at TEXT NOT NULL,
+  channel TEXT NOT NULL,               -- sms | email
+  direction TEXT NOT NULL DEFAULT 'out',
+  to_addr TEXT NOT NULL,               -- +1XXXXXXXXXX, or the email in lower case
+  customer_id TEXT,
+  subject TEXT,
+  body TEXT NOT NULL,
+  status TEXT NOT NULL,                -- sent | mock | failed
+  by_name TEXT                         -- the staff member who sent it; empty when the site sent it by itself
+);
+CREATE INDEX IF NOT EXISTS messages_to ON messages(to_addr, at);
+CREATE INDEX IF NOT EXISTS messages_customer ON messages(customer_id, at);

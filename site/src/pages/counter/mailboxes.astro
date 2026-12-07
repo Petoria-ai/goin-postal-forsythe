@@ -213,6 +213,13 @@ import MailboxDocs from '../../components/MailboxDocs.astro';
     <h3 data-i18n="st.mb.setdate">Or set the paid-through date</h3>
     <p class="btnrow"><input type="date" id="mbEditNew" /> <button type="button" class="btn small kraft" id="mbEditSave" data-i18n="st.mb.save">Save</button></p>
     <hr />
+    <!-- The reminder shown before it goes (Dec 7 2026): staff send it as written, or change it. -->
+    <div class="mb-preview" id="mbPrev" hidden>
+      <h3 data-i18n="st.mb.preview.h">Check the text, change it if you like, then send</h3>
+      <textarea id="mbPrevText" rows="5" maxlength="320"></textarea>
+      <p class="muted" id="mbPrevMeta"></p>
+      <p class="btnrow"><button type="button" class="btn small" id="mbPrevSend" data-i18n="st.mb.preview.send">Send</button> <button type="button" class="linkish" id="mbPrevReset" data-i18n="st.mb.preview.reset">Back to the standard text</button></p>
+    </div>
     <p class="btnrow mb-edit-foot">
       <button type="button" class="btn small kraft" id="mbEditRemind" data-i18n="st.mb.remindnow">Send a reminder now</button>
       <button type="button" class="btn small" id="mbEditDocs" data-i18n="st.doc.btn">Documents</button>
@@ -467,7 +474,7 @@ import MailboxDocs from '../../components/MailboxDocs.astro';
       const idb = idBadge(x.id_state); if (idb) mm.append(' ', idb);
       loadDetail(x);
     }
-    function openEdit(x: any) { editErr.hidden = true; ($('mbEditAgree') as HTMLInputElement).checked = false; paintEdit(x); dlg.showModal(); }
+    function openEdit(x: any) { editErr.hidden = true; $('mbPrev').hidden = true; ($('mbEditAgree') as HTMLInputElement).checked = false; paintEdit(x); dlg.showModal(); }
     // The Edit window's lower half: what's in the box, the card, the balance (loaded each time it's painted).
     const money = (n: number) => `$${Number(n).toFixed(2)}`;
     async function loadDetail(x: any) {
@@ -707,8 +714,28 @@ import MailboxDocs from '../../components/MailboxDocs.astro';
       editDo({ action: 'adjust', months: Number(b.dataset.months) }, (r) => tf('st.mb.dated', { box: editing.box_no, date: r.paid_through }))));
     $('mbEditSave').addEventListener('click', () =>
       editDo({ action: 'set_paid_through', date: ($('mbEditNew') as HTMLInputElement).value }, (r) => tf('st.mb.dated', { box: editing.box_no, date: r.paid_through })));
-    $('mbEditRemind').addEventListener('click', () =>
-      editDo({ action: 'remind' }, (r) => tf('st.mb.reminded', { box: editing.box_no, how: [r.sms ? t('st.mb.text') : '', r.email ? t('st.mb.email') : ''].filter(Boolean).join(' + ') || '—' })));
+    // Send a reminder now: first show the text (Dec 7 2026, Peter: "I want to be able to know what I'm sending. It can
+    // be prefilled ... but I also want to be able to still send a custom text"), then send it as shown.
+    let prevStd = '';
+    const prevText = $('mbPrevText') as HTMLTextAreaElement;
+    let prevNote = '';
+    const prevMeta = () => { $('mbPrevMeta').textContent = [`${prevText.value.length}/320`, prevNote].filter(Boolean).join(' · '); };
+    $('mbEditRemind').addEventListener('click', async () => {
+      editErr.hidden = true;
+      try {
+        const r = await api({ id: editing.id, action: 'remind_preview' });
+        prevStd = r.sms; prevText.value = r.sms;
+        prevText.disabled = !r.phone;
+        prevNote = [r.phone ? '' : t('st.act.nophone'), r.has_email ? tf('st.mb.preview.email', { subject: r.subject }) : ''].filter(Boolean).join(' · ');
+        prevMeta(); $('mbPrev').hidden = false; prevText.focus();
+      } catch (e: any) { editErr.textContent = e.message; editErr.hidden = false; }
+    });
+    prevText.addEventListener('input', prevMeta);
+    $('mbPrevReset').addEventListener('click', () => { prevText.value = prevStd; prevMeta(); });
+    $('mbPrevSend').addEventListener('click', () => {
+      const custom = prevText.value.trim() !== prevStd.trim() ? prevText.value : undefined;
+      editDo({ action: 'remind', ...(custom ? { sms: custom } : {}) }, (r) => { $('mbPrev').hidden = true; return tf('st.mb.reminded', { box: editing.box_no, how: [r.sms ? t('st.mb.text') : '', r.email ? t('st.mb.email') : ''].filter(Boolean).join(' + ') || '—' }); });
+    });
     $('mbEditClose').addEventListener('click', async () => {
       if (!confirm(tf('st.mb.closeq', { box: editing.box_no }))) return;
       await editDo({ action: 'close' }, () => '');

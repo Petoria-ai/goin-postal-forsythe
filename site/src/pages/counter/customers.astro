@@ -60,6 +60,17 @@ import MailboxDocs from '../../components/MailboxDocs.astro';
         <ol class="timeline" id="addresses"></ol>
       </div>
     </div>
+    <div class="card act" id="activity">
+      <h3 data-i18n="st.act.h">Activity</h3>
+      <p class="muted" data-i18n="st.act.lead">Everything with this customer, newest first: texts and emails sent, mail in and out, charges, faxes and staff actions.</p>
+      <form id="actText" class="act-send" autocomplete="off">
+        <textarea id="actBody" rows="2" maxlength="300" data-i18n-ph="st.act.ph" placeholder="Type a text to this customer…"></textarea>
+        <p class="btnrow"><button class="btn small" type="submit" data-i18n="st.act.send">Send text</button> <span id="actCount" class="muted"></span> <span id="actMsg" role="status"></span></p>
+      </form>
+      <p class="muted" id="actNoPhone" hidden data-i18n="st.act.nophone">No mobile number on file, so texts can’t be sent.</p>
+      <ol class="timeline act-list" id="actList"></ol>
+      <p class="muted" id="actNone" hidden data-i18n="st.act.none">Nothing yet.</p>
+    </div>
     <div class="card">
       <h3 data-i18n="st.c.shipments">Shipments</h3>
       <table class="list" id="history"><thead><tr><th data-i18n="st.q.th.when">When</th><th data-i18n="st.q.th.code">Code</th><th data-i18n="st.q.th.to">To</th><th data-i18n="st.q.th.service">Service</th><th data-i18n="st.c.th.paid">Paid</th><th data-i18n="st.q.th.status">Status</th><th></th></tr></thead><tbody></tbody></table>
@@ -148,13 +159,47 @@ import MailboxDocs from '../../components/MailboxDocs.astro';
           addr.appendChild(li);
         }
         currentCustomer = id;
+        currentPhone = c.phone;
         await loadNotes();
+        await loadActivity();
         await loadBoxes(id);
         detail.classList.remove('hidden');
         detail.scrollIntoView({ behavior: 'smooth' });
       } catch (e: any) { msg.className = 'err'; msg.textContent = e.message; }
     }
     let currentCustomer: string | null = null;
+    let currentPhone: string | null = null;
+
+    // Activity (Dec 7 2026, Peter: "keep a log for each customer for whatever activity is being done"), and a text
+    // typed by staff, which goes into the same log with their name.
+    const ICON: Record<string, string> = { text: '💬', email: '✉️', mail: '📬', pickup: '📤', charge: '💲', fax: '📠', staff: '👤' };
+    async function loadActivity() {
+      if (!currentCustomer) return;
+      $('actText').hidden = !currentPhone; $('actNoPhone').hidden = !!currentPhone;
+      const { items } = await (await api({ action: 'activity', id: currentCustomer })).json();
+      const ol = $('actList'); ol.innerHTML = '';
+      for (const x of items) {
+        const li = document.createElement('li'); li.className = `act-${x.kind}`;
+        const tm = document.createElement('time');
+        tm.textContent = `${new Date(x.at).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })} · ${x.by ? tf('st.act.by', { name: x.by }) : (x.kind === 'text' || x.kind === 'email') ? t('st.act.auto') : ''}${x.status && x.status !== 'sent' ? ` · ${x.status}` : ''}`;
+        const head = document.createElement('strong'); head.textContent = `${ICON[x.kind] ?? ''} ${x.title}`;
+        const body = document.createElement('span'); body.className = 'act-body'; body.textContent = x.detail;
+        li.append(tm, head, body); ol.appendChild(li);
+      }
+      $('actNone').hidden = items.length > 0;
+    }
+    const actBody = $('actBody') as HTMLTextAreaElement;
+    actBody.addEventListener('input', () => { $('actCount').textContent = actBody.value ? `${actBody.value.length}/300` : ''; });
+    $('actText').addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const m = $('actMsg'); m.className = ''; m.textContent = '…';
+      try {
+        const j = await (await api({ action: 'send_text', id: currentCustomer, body: actBody.value })).json();
+        m.className = 'ok-msg'; m.textContent = t(j.mock ? 'st.act.mock' : 'st.act.sent');
+        actBody.value = ''; $('actCount').textContent = '';
+        await loadActivity();
+      } catch (e: any) { m.className = 'err'; m.textContent = e.message; }
+    });
 
     // Mailboxes (Peter, Nov 16 2026): every box this person has had, what to do with their mail, and Documents.
     async function loadBoxes(id: string) {

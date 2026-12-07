@@ -14,7 +14,7 @@ import {
   addMailboxName, listMailboxNames, deleteMailboxName, listDocDates, listAllMailboxDocs, latestPhotoIdExpiry, setKeyDeposit, listKeyDeposits, listVirtual, docOwner, virtualDocKey, addBoxPickup, listBoxPickups, deleteBoxPickup, pickupsByBox,
 } from '../../shipping/store';
 import { SIZES, sizeById, sizeForBox, isTerm, priceFor, addMonths, day, isDay, boxStatus, dueReminder, mailAction, onExpiredList, HOLD_MONTHS, KEEP_MONTHS, vnoMatches } from '../../lib/mailbox';
-import { sendReminder, sendDueReminders, holdEndNotices, extendedDate, logMail, chargeOverages, billOverages, autoRenewals, balanceFor, packageJobs, ID_WARN_DAYS, sendIdNoticeNow, idExpiryNotices } from '../../lib/mailboxJobs';
+import { sendReminder, reminderFor, sendDueReminders, holdEndNotices, extendedDate, logMail, chargeOverages, billOverages, autoRenewals, balanceFor, packageJobs, ID_WARN_DAYS, sendIdNoticeNow, idExpiryNotices } from '../../lib/mailboxJobs';
 import { fullness, packageState, daysHeld, PKG, checkReason, pendingClaim, idState } from '../../lib/mailbox';
 import { checkPhoto, savePiecePhoto, readPiecePhoto, deletePiecePhotos } from '../../lib/mailboxPhotos';
 import { buildMailboxReport, mailboxReportCsv, type MailboxReportData } from '../../lib/mailboxReport';
@@ -505,9 +505,14 @@ export const POST: APIRoute = async ({ request }) => {
       await logAudit(env, who, 'mailbox.close', `#${box.box_no}`, null);
       return json({ ok: true });
     }
-    if (b.action === 'remind') {
+    if (b.action === 'remind_preview' || b.action === 'remind') {
       const left = Math.round((Date.parse(box.paid_through) - Date.parse(today)) / 86_400_000);
-      const sent = await sendReminder(env, box, `${box.paid_through}:${left < 0 ? 'over' : String(left)}`);
+      const key = `${box.paid_through}:${left < 0 ? 'over' : String(left)}`;
+      // Preview first (Dec 7 2026, Peter: "I want to be able to know what I'm sending ... still send a custom text"):
+      // the counter shows the text, staff edit it or not, then remind sends it as shown.
+      if (b.action === 'remind_preview') { const r = await reminderFor(env, box, key); return json({ sms: r.msg.sms, subject: r.msg.subject, email: r.msg.email, phone: r.phone, has_email: !!r.email }); }
+      const custom = typeof b.sms === 'string' ? b.sms.trim().slice(0, 320) : '';
+      const sent = await sendReminder(env, box, key, { sms: custom || undefined, by: who.name });
       await logAudit(env, who, 'mailbox.remind', `#${box.box_no}`, `by hand · text ${sent.sms ? 'sent' : 'no phone'} · email ${sent.email ? 'sent' : 'no email'}`);
       return json({ ok: true, ...sent });
     }
