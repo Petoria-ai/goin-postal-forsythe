@@ -71,3 +71,7 @@ export async function removeDoc(env: Env, id: string): Promise<MailboxDocRow | n
 
 /** Read the raw stored bytes (tests use this to check nothing is stored in the clear). */
 export const storedBytes = async (env: Env, id: string) => kv(env).get(KEY(id), 'arrayBuffer');
+
+/** The papers every box holder must have on file (Dec 7 2026, Peter: warn staff when "documents arent uploaded/ids"). */
+export const REQUIRED_DOCS = ['photo_id', 'second_id', 'form_1583'] as const;
+export const missingDocs = (have: Set<string> | undefined) => REQUIRED_DOCS.filter((k) => !have?.has(k));

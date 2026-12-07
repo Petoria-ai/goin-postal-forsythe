@@ -1,4 +1,5 @@
 export const prerender = false;
+import { missingDocs } from '../../lib/mailboxDocs';
 import type { APIRoute } from 'astro';
 import { env } from '../../lib/env';
 import { json } from '../../lib/validate';
@@ -36,6 +37,8 @@ const VIRTUAL = virtualCfg.providers as { id: string; name: string }[];
 
 /** The saved card in a form the pages can show (never the card itself), or null. */
 const cardOf = (st: { payment_method_id: string | null; card_brand: string | null; card_last4: string | null }) => st.payment_method_id ? { brand: st.card_brand, last4: st.card_last4 } : null;
+
+
 
 export const POST: APIRoute = async ({ request }) => {
   try {
@@ -129,6 +132,8 @@ export const POST: APIRoute = async ({ request }) => {
       const c = people.get(id); return c ? { name: c.name, email: c.email, phone: c.phone } : { name: '?', email: null, phone: null };
     };
     let docCounts: Map<string, number> | null = null;
+    // What each holder has on file, to name what's still missing (Dec 7 2026).
+    let kindsOnFile: Map<string, Set<string>> | null = null;
     let inBox: Awaited<ReturnType<typeof countItemsIn>> | null = null;
     let namesByBox: Map<number, { id: number; name: string; kind: string }[]> | null = null;
     let pickupsWall: Map<number, { id: number; name: string; relation: string | null }[]> | null = null;
@@ -136,6 +141,7 @@ export const POST: APIRoute = async ({ request }) => {
     let keyDeps: Awaited<ReturnType<typeof listKeyDeposits>> | null = null;
     const view = async (x: MailboxRow) => {
       docCounts ??= await countMailboxDocs(env);
+      if (!kindsOnFile) { kindsOnFile = new Map(); for (const d of await listAllMailboxDocs(env)) (kindsOnFile.get(d.customer_id) ?? kindsOnFile.set(d.customer_id, new Set()).get(d.customer_id)!).add(d.kind); }
       inBox ??= await countItemsIn(env);
       photoIds ??= await latestPhotoIdExpiry(env);
       keyDeps ??= await listKeyDeposits(env);
@@ -144,7 +150,7 @@ export const POST: APIRoute = async ({ request }) => {
       const n = inBox.get(x.id) ?? { letters: 0, packages: 0, last: null, first_pkg: null, first_letter: null };
       // Letters fill the box; packages are flagged when the oldest is past its free days or due back to the sender.
       const oldest = n.first_pkg ? daysHeld(n.first_pkg, today) : 0;
-      return { ...x, customer: await person(x.customer_id), state: boxStatus(x, today), mail: mailAction(x, today), docs: docCounts.get(x.customer_id) ?? 0, names: namesByBox.get(x.id) ?? [], pickups: pickupsWall!.get(x.id) ?? [], id_state: x.status === 'active' ? idState(photoIds.get(x.customer_id), today) : null, key_deposit: keyDeps.get(x.id) ?? { deposit: 'unpaid', changed_at: null, changed_by: null },
+      return { ...x, customer: await person(x.customer_id), state: boxStatus(x, today), mail: mailAction(x, today), docs: docCounts.get(x.customer_id) ?? 0, missing_docs: missingDocs(kindsOnFile.get(x.customer_id)), names: namesByBox.get(x.id) ?? [], pickups: pickupsWall!.get(x.id) ?? [], id_state: x.status === 'active' ? idState(photoIds.get(x.customer_id), today) : null, key_deposit: keyDeps.get(x.id) ?? { deposit: 'unpaid', changed_at: null, changed_by: null },
         inbox: { ...n, ...fullness(n.letters, x.size), pkg_late: n.packages > 0 && oldest > PKG.freeDays, pkg_rts: n.packages > 0 && oldest >= PKG.returnNoticeDay + PKG.returnAfter } };
     };
 

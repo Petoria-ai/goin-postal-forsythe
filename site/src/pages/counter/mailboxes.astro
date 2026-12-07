@@ -93,6 +93,7 @@ import MailboxDocs from '../../components/MailboxDocs.astro';
 
     <div class="card">
       <h3 data-i18n="st.mb.boxes">Boxes on the website</h3>
+      <p id="needAlert" class="mb-rts-alert" hidden></p>
       <table class="list" id="boxTable"><thead><tr><th data-i18n="st.mb.box">Box #</th><th data-i18n="st.mb.holder">Holder</th><th data-i18n="st.mb.contact">Contact</th><th data-i18n="st.mb.size">Size</th><th data-i18n="st.mb.paidthru">Paid through</th><th data-i18n="st.mb.status">Status</th><th data-i18n="st.mi.inbox">In box</th><th></th></tr></thead><tbody></tbody></table>
       <p class="muted" id="noBoxes" hidden data-i18n="st.mb.noboxes">No boxes assigned on the website yet.</p>
     </div>
@@ -353,6 +354,7 @@ import MailboxDocs from '../../components/MailboxDocs.astro';
         }
         const bb = $('boxTable').querySelector('tbody')!; bb.innerHTML = '';
         $('noBoxes').hidden = j.boxes.length > 0;
+        const needing: string[] = [];
         for (const x of j.boxes) {
           const tr = document.createElement('tr');
           cell(tr, `#${x.box_no}`); cell(tr, x.customer.name); cell(tr, contact(x.customer)); cell(tr, sizeName(x.size)); cell(tr, x.paid_through);
@@ -362,8 +364,20 @@ import MailboxDocs from '../../components/MailboxDocs.astro';
           if (x.inbox.packages) { const pk = document.createElement('span'); pk.className = `mb-pk${x.inbox.pkg_rts ? ' rts' : x.inbox.pkg_late ? ' late' : ''}`; pk.textContent = `${tf('st.pk.n', { n: x.inbox.packages })}${x.inbox.pkg_rts ? ` · ${t('st.pk.rts')}` : x.inbox.pkg_late ? ` · ${t('st.pk.late')}` : ''}`; ib.append(' ', pk); }
           const act = cell(tr, ''); act.className = 'mb-acts';
           act.append(btn(t('st.mb.edit'), 'kraft', () => openEdit(x)), docBtn(x), keyBtn(x));
+          // Still to collect (Dec 7 2026, Peter: "make the customers line glow in red"): missing papers, unpaid key deposit.
+          const needs = [
+            ...(x.missing_docs?.length ? [tf('st.need.docs', { list: x.missing_docs.map((k: string) => t(`st.doc.kind.${k}`)).join(', ') })] : []),
+            ...(x.key_deposit?.deposit !== 'paid' ? [t('st.need.key')] : []),
+          ];
+          if (needs.length) {
+            tr.classList.add('mb-needs');
+            for (const n of needs) { const d = document.createElement('div'); d.className = 'mb-need'; d.textContent = `⚠ ${n}`; st.appendChild(d); }
+            needing.push(`#${x.box_no} ${x.customer.name}`);
+          }
           bb.appendChild(tr);
         }
+        $('needAlert').hidden = !needing.length;
+        $('needAlert').textContent = needing.length ? `${tf('st.need.sum', { n: needing.length })} ${needing.join(' · ')}` : '';
         // Expired and closed: what to do with their mail, return-to-sender first.
         $('endedP').textContent = tf('st.mb.ended.p', { hold: j.hold_months, keep: j.keep_months });
         const eb = $('endedTable').querySelector('tbody')!; eb.innerHTML = '';
