@@ -4,16 +4,18 @@ Everything that has to happen to put the Goin' Postal Monroe website live, in or
 
 Until step 7, the site runs only on your own computer (`npm run dev` in `site/`). Nothing here is deployed by Claude: each step is done by Peter (or Rin), with Claude helping on the screens.
 
-## Where we left off (Dec 6 2026)
+## Where we left off (Dec 7 2026)
 
-The site is **live in pre-launch mode** (hidden from Google) on Cloudflare: Workers & Pages → `goin-postal-forsythe`, built from the `peter` branch on every push (`goin-postal-forsythe.holsompostal.workers.dev`, domain **goinpostalmonroe.com**). Done today: build settings, live KV and D1 ids, database tables (`npm run db:remote`), `OWNER_PIN` / `COUNTER_PIN` / `DOCS_KEY`, Always Use HTTPS, Stripe live key and webhook.
+The site is **live in pre-launch mode** (hidden from Google) on Cloudflare: Workers & Pages → `goin-postal-forsythe`, built from the `peter` branch on every push (`goin-postal-forsythe.holsompostal.workers.dev`, domain **goinpostalmonroe.com**). Done: build settings, live KV and D1 ids, database tables, Always Use HTTPS, Stripe webhook. **Dec 7:** email works (Resend); card payments work on the live site (Stripe opens on the walk-in fax); new Terms page (`/terms`, SMS terms at `/terms#sms`).
+
+**Where secrets go:** Cloudflare → `goin-postal-forsythe` → Settings → **Runtime** variables and secrets, type **Secret**. Never the **Build** box: the live site doesn't see those. Runtime now has `COUNTER_PIN`, `OWNER_PIN`, `DOCS_KEY`, `RESEND_API_KEY`, `MAIL_FROM`, `STAFF_EMAIL`. Keep a copy of `DOCS_KEY` in a password manager: if it changes, the Stripe key must be saved again in Settings.
 
 **Pick up here, in order:**
-1. Open `https://goinpostalmonroe.com`. If it doesn't load, check the worker's **Domains** tab lists `goinpostalmonroe.com` and `www.goinpostalmonroe.com` as custom domains.
-2. Sign in at `/counter` with the owner PIN → **Settings** → turn **Print shop** off (Preview on this computer to keep seeing it).
-3. **Resend**: check the domain shows Verified, create a `re_` API key (Sending access), and add Cloudflare secrets `RESEND_API_KEY`, `MAIL_FROM` (`Goin' Postal Monroe <hello@goinpostalmonroe.com>`), `STAFF_EMAIL`. Test by creating an account at `/account` with your own email. Optional: Cloudflare Email Routing so replies to `hello@` reach your inbox.
-4. **Twilio**: when the brand is approved, buy a 318 SMS number and submit the Low Volume Mixed campaign (privacy link `https://goinpostalmonroe.com/privacy#sms`). When the campaign is approved, add `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM` as Cloudflare secrets.
-5. **Faxage**: type the login on Counter → Settings, send a test fax to the store's own fax (a real card hold through Stripe), then turn Online faxing on.
+1. Sign in at `/counter` with the owner PIN → **Settings** → turn **Print shop** off if it isn't ready.
+2. **Faxage**: type the login on Counter → Settings, send a test fax to the store's own fax (a real card hold through Stripe), then turn Online faxing on.
+3. **Twilio campaign**: resubmit with the "Holsom Postal LLC, doing business as Goin' Postal Monroe" description, the consent text naming the terms link, and terms URL `https://goinpostalmonroe.com/terms#sms`.
+4. **Twilio Verify** (phone-number sign-in on `/fax`): creating the service gave "Something went wrong"; waiting on Twilio support. When it exists (SMS only, Fraud Guard Standard, Geo: United States only), add `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_VERIFY_SID` as Runtime secrets. Until then customers sign in by email.
+5. When the campaign is approved: buy a 318 number, add `TWILIO_FROM` (status texts start working).
 6. Contact form (Formspree), then moving the laptop's customers over (section below), then going fully public (`PUBLIC_SITE_URL`).
 
 Never run `npx wrangler deploy` by hand: pushes to `peter` deploy. Keep the laptop's `site\.wrangler` folder safe until the customers are moved.
