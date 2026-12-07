@@ -17,7 +17,7 @@ import MailboxDashboard from '../../components/MailboxDashboard.astro';
 import { listFaxes } from '../../shipping/store';
 import { onlineFaxOn } from '../../lib/siteSettings';
 import { formatFaxNumber } from '../../lib/fax';
-import { sizeById, addressFor, boxStatus, day, priceFor, idState } from '../../lib/mailbox';
+import { SIZES, sizeById, addressFor, boxStatus, day, priceFor, idState } from '../../lib/mailbox';
 import { extendedDate, balanceFor } from '../../lib/mailboxJobs';
 import { findCustomer, getCustomer, customerQuotes, listCustomerAddresses, accountForContact, accountOpenShipments, accountOpenFees, listStatements, pickupsForAccount, listReturnLinks, listProducts, listFulfillmentOrders, listApiKeys } from '../../shipping/store';
 
@@ -69,7 +69,7 @@ const keys = biz ? (await listApiKeys(env, biz.id)).filter((k) => k.active) : []
 const fmt = (iso: string) => iso.slice(0, 10);
 // Online faxes (Peter, Dec 3 2026): the last few under My orders, shown while faxing is on or once the account has any.
 const faxOn = await onlineFaxOn(env);
-const myFaxes = me ? await listFaxes(env, { customer_id: me.id, limit: 5 }) : [];
+const myFaxes = me ? await listFaxes(env, { customer_id: me.id, limit: 25 }) : [];
 const consent = me ? await marketingConsent(env, me.id) : null;
 // Saved designs (Peter, Nov 15 2026): business cards today; t-shirts, banners, yard signs and promo items join
 // this list when they're ordered online. Each shows its picture, what was picked last time, and Edit / Reorder / Delete.
@@ -164,7 +164,10 @@ import SmsTermsLinks from '../../components/SmsTermsLinks.astro';
       <a href="#orders" role="tab" data-tab="orders" data-i18n="acct.tab.orders">My orders</a>
       <a href="#designs" role="tab" data-tab="designs" data-i18n="acct.tab.designs">My designs</a>
       <a href="#addresses" role="tab" data-tab="addresses" data-i18n="acct.tab.addresses">Addresses</a>
-      {(myBoxes.length > 0 || myRes) && <a href="#mailbox" role="tab" data-tab="mailbox" data-i18n="acct.tab.mailbox">My mailbox</a>}
+      <!-- Always there (Dec 7 2026, Peter: "a "My Mailbox" and "My Faxes" button regardless if they have a mailbox or done
+           a fax"): empty, each one says what it is and how to start. -->
+      <a href="#mailbox" role="tab" data-tab="mailbox" data-i18n="acct.tab.mailbox">My mailbox</a>
+      <a href="#faxes" role="tab" data-tab="faxes" data-i18n="acct.tab.faxes">My faxes</a>
       {biz && <a href="#business" role="tab" data-tab="business" data-i18n="acct.tab.business">Business</a>}
     </nav>
     <p id="msg" role="alert"></p>
@@ -206,11 +209,6 @@ import SmsTermsLinks from '../../components/SmsTermsLinks.astro';
       </div>
     </section>
     <section class="acct-panel" id="orders" data-panel="orders" role="tabpanel">
-      {(faxOn || myFaxes.length > 0) && <div class="card" id="faxes">
-        <h3 data-i18n="fax.yours">Your faxes</h3>
-        {myFaxes.length ? <table class="list">{myFaxes.map((f) => <tr><td>{fmt(f.created_at)}</td><td>{f.to_name} {formatFaxNumber(f.to_number)}</td><td data-i18n={`fax.st.${f.status}`}>{f.status}</td><td>{f.status === 'sent' && f.charged_usd !== null ? `$${f.charged_usd.toFixed(2)}` : ''}</td></tr>)}</table> : <p class="muted" data-i18n="fax.none">No faxes yet.</p>}
-        {faxOn && <p><a class="btn small" href="/fax" data-i18n="fax.h1">Send a fax</a></p>}
-      </div>}
       <div class="card">
         <h3 data-i18n="acct.myorders.cards">Business cards</h3>
         {!cardOrders.length && <p class="muted" data-i18n="acct.nocards">No card orders yet.</p>}
@@ -255,7 +253,25 @@ import SmsTermsLinks from '../../components/SmsTermsLinks.astro';
         <p id="savedMsg" role="alert"></p>
       </div>
     </section>
-    {(myBoxes.length > 0 || myRes) && <section class="acct-panel" id="mailbox" data-panel="mailbox" role="tabpanel">
+    <section class="acct-panel" id="faxes" data-panel="faxes" role="tabpanel">
+      {myFaxes.length ? <div class="card">
+        <h3 data-i18n="fax.yours">Your faxes</h3>
+        <table class="list">{myFaxes.map((f) => <tr><td>{fmt(f.created_at)}</td><td>{f.to_name} {formatFaxNumber(f.to_number)}</td><td data-i18n={`fax.st.${f.status}`}>{f.status}</td><td>{f.status === 'sent' && f.charged_usd !== null ? `$${f.charged_usd.toFixed(2)}` : ''}</td></tr>)}</table>
+        {faxOn ? <p><a class="btn small" href="/fax" data-i18n="fax.h1">Send a fax</a></p> : <p class="muted" data-i18n="acct.fax.off">Online faxing is paused right now. You can still fax at our counter.</p>}
+      </div> : <div class="card acct-pitch">
+        <h3 data-i18n="acct.fax.none.h">Send a fax from your phone or computer</h3>
+        <p data-i18n="acct.fax.none.p">No fax machine needed: upload your pages, type the fax number, and pay by card. Every fax you send is saved here, with whether it went through and what it cost.</p>
+        {faxOn ? <p><a class="btn" href="/fax" data-i18n="fax.h1">Send a fax</a></p> : <p class="muted" data-i18n="acct.fax.off">Online faxing is paused right now. You can still fax at our counter.</p>}
+      </div>}
+    </section>
+    <section class="acct-panel" id="mailbox" data-panel="mailbox" role="tabpanel">
+      {!myBoxes.length && !myRes && <div class="card acct-pitch">
+        <h3 data-i18n="acct.mb.none.h">Get a mailbox with a real street address</h3>
+        <p data-i18n="acct.mb.none.p">Packages from every carrier, a text when mail arrives, and a reminder before it's time to renew. Reserve one online and pay, then bring your two IDs to the counter.</p>
+        <p><span data-i18n="acct.mb.none.from">Small boxes from</span> <strong>${Math.min(...SIZES.map((s) => s.price6))}</strong> <span data-i18n="mb.per6">for 6 months</span></p>
+        <p><a class="btn" href="/mailbox#reserve" data-i18n="acct.mb.none.btn">See sizes and reserve</a></p>
+        <p class="muted" data-i18n="acct.mb.none.after">Once you have a box, this is where you'll see your mail, packages, renewal date and payments.</p>
+      </div>}
       {renewal && (renewal.status === 'paid' && renewal.paid_through
         ? <p class="ok-msg mb-thanks" data-i18n="mb.renewed.ok" data-i18n-vars={JSON.stringify({ date: longDate(renewal.paid_through) })}>Thank you! Your mailbox is now paid through {longDate(renewal.paid_through)}.</p>
         : <p class="ok-msg mb-thanks" data-i18n="mb.renewed.wait">Thank you! We are confirming your payment. Your new date will show here in a minute.</p>)}
@@ -271,7 +287,7 @@ import SmsTermsLinks from '../../components/SmsTermsLinks.astro';
         <p data-i18n="mb.reserved.p">Bring your two IDs to the counter and we'll get your box ready. We'll call you if we have questions.</p>
         <p><a href="/mailbox" data-i18n="mb.what">What to bring</a></p>
       </div>}
-    </section>}
+    </section>
     <section class="acct-panel" id="addresses" data-panel="addresses" role="tabpanel">
       <div class="card">
         <h3 data-i18n="acct.addresses">Saved addresses</h3>

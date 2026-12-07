@@ -1707,3 +1707,6 @@ html:root[data-contrast="high"] main a.dash-qcard, html:root[data-contrast="high
 .act-list .act-body { white-space: pre-wrap; color: var(--muted); font-size: .92rem; max-height: 7.5em; overflow: auto; }
 .act-list .act-text strong, .act-list .act-email strong { color: var(--ink, #17202d); }
 .mb-preview textarea { width: 100%; font: inherit; padding: .5rem .6rem; border-radius: 10px; border: 1px solid var(--line, #d8d2c4); }
+/* Account tabs with nothing in them yet (Dec 7 2026): a short pitch for the service. */
+.acct-pitch { border-left: 4px solid var(--accent, #f2b705); }
+.acct-pitch h3 { margin-top: 0; }
