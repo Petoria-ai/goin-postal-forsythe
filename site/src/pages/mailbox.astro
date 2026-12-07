@@ -13,6 +13,8 @@ import { KEY_DEPOSIT } from '../lib/keyDeposits';
 import { SIZES, addressFor } from '../lib/mailbox';
 import { mailboxFinePrint } from '../lib/mailboxFinePrint';
 import { richText } from '../lib/richtext';
+import Form1583 from '../components/Form1583.astro';
+import { FORM_1583_URL } from '../lib/mailbox';
 
 // Physical mailboxes (Peter, Nov 15 2026): sizes and prices, what a box gives you, what to bring, and Reserve.
 // A reservation is finished at the counter (two IDs and USPS Form 1583); staff then assign the box, and the
@@ -71,11 +73,13 @@ const money = (n: number) => `$${n.toFixed(0)}`;
       <ul>
         <li data-i18n="mb.bring1">A photo ID (driver's license, state ID, passport or military ID)</li>
         <li data-i18n="mb.bring2">A second ID that shows your current address (a lease, a utility bill, vehicle registration)</li>
-        <li data-i18n="mb.bring3">USPS Form 1583. We have blank ones, or print it at home and fill it in, but sign it at the counter.</li>
+        <li><span data-i18n="mb.bring3">USPS Form 1583. We have blank ones, or print it at home and fill it in, but sign it at the counter.</span> <a href="#form1583" data-i18n="f1583.how">Download it and see how</a></li>
         <li data-i18n="mb.bring4">Payment for 6 months or a year</li>
       </ul>
     </div>
   </div>
+
+  <Form1583 />
 
   <section class="card mb-reserve" id="reserve">
     {mine.length > 0 ? <h3 data-i18n="mb.bigger.h">Need a bigger box?</h3> : <h3 data-i18n="mb.reserve.h">Reserve a mailbox</h3>}
@@ -86,6 +90,7 @@ const money = (n: number) => `$${n.toFixed(0)}`;
         {resPaid ? <>
           <p class="ok-msg"><span data-i18n="mb.paid.h">Paid online</span>: <strong>${resPaid.amount.toFixed(2)}</strong> · <span data-i18n="mb.paid.receipt">receipt</span> {resPaid.code}</p>
           <p data-i18n="mb.paid.p">Bring your two IDs and USPS Form 1583 to the counter. We assign your box number then, and your term starts that day.</p>
+          <p><a class="btn small kraft" href={FORM_1583_URL} target="_blank" rel="noopener" data-i18n="f1583.dl">Download Form 1583 (PDF)</a> <a href="#form1583" data-i18n="f1583.how">Download it and see how</a></p>
           <p class="muted" data-i18n="mb.paid.change">To change or cancel a paid reservation, call us and we'll refund you.</p>
         </> : <>
           <p data-i18n="mb.reserved.p">Bring your two IDs to the counter and we'll get your box ready. We'll call you if we have questions.</p>

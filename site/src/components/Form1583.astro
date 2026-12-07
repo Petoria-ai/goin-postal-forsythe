@@ -1,0 +1,19 @@
+---
+// USPS Form 1583 to download (Dec 7 2026, Peter: "can we add a form 1583 for customers to download?"). It links to
+// the official USPS PDF, so customers always get the current edition, and says how to fill it in for this store.
+// Filling it in at home saves time at the counter; it is signed there, in front of staff, with the two IDs.
+import { store } from '../data/store';
+import { FORM_1583_URL } from '../lib/mailbox';
+const agent = `${store.name}, ${[store.street, store.suite].filter(Boolean).join(', ')}, ${store.city}, ${store.region} ${store.postalCode}`;
+---
+<div class="card f1583" id="form1583">
+  <h3 data-i18n="f1583.h">Save time: fill in USPS Form 1583 at home</h3>
+  <p><a class="btn" href={FORM_1583_URL} target="_blank" rel="noopener" data-i18n="f1583.dl">Download Form 1583 (PDF)</a> <span class="muted mb-small" data-i18n="f1583.from">The official form, from usps.com</span></p>
+  <ol>
+    <li data-i18n="f1583.s1">Fill in your name, home address and phone, and anyone else who will get mail at the box.</li>
+    <li><span data-i18n="f1583.s2">Where it asks for the mail agent (the CMRA), write:</span> <strong>{agent}</strong></li>
+    <li data-i18n="f1583.s3">Leave the box number blank. We fill it in when we assign your box.</li>
+    <li data-i18n="f1583.s4">Don't sign it yet. You sign it at the counter, in front of us, when we check your two IDs.</li>
+  </ol>
+  <p class="muted mb-small" data-i18n="f1583.none">No printer? No problem: we have blank forms at the counter.</p>
+</div>

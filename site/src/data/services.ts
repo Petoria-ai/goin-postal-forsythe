@@ -603,7 +603,7 @@ export const SERVICES: ServiceEntry[] = [
       { h: 'How to sign up', list: [
         '**Reserve online.** [Pick a size and term](/mailbox) with a free account, or just come in.',
         '**Bring two IDs to the counter.** A photo ID (driver\'s license, state ID, passport or military ID) and a second ID that shows your current address (a lease, a utility bill or vehicle registration).',
-        '**Sign USPS Form 1583** at the counter. It authorizes us to receive mail for you; we have blank forms.',
+        '**Sign USPS Form 1583** at the counter. It authorizes us to receive mail for you. [Download it](/mailbox#form1583) and fill it in at home to save time (sign it here), or use one of our blank forms.',
         '**Pay for the term** and get your box and key.',
       ] },
       { h: 'Your address format', body: [

@@ -226,3 +226,6 @@ export const vnoMatches = (vno: string, typed: string) => {
   const full = vno.trim().toLowerCase(); const short = vnoShort(vno); const qs = vnoShort(q);
   return full.startsWith(q) || short.startsWith(qs);
 };
+
+/** The official USPS Form 1583 (Dec 7 2026): linked, not copied, so customers always get the current edition. */
+export const FORM_1583_URL = 'https://about.usps.com/forms/ps1583.pdf';

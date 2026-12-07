@@ -1172,6 +1172,8 @@ header.top nav, .utility-in, header.top .wrap, .utility .wrap { min-width: 0; }
 .mb-depstats div { display: flex; flex-direction: column; }
 .mb-depstats strong { font-size: 1.15em; }
 .mb-dep-held { font-size: 1.05em; }
+.f1583 ol { padding-left: 1.3rem; }
+.f1583 li { margin: .3rem 0; }
 .mb-key.paid { background: #2f7d5b; border-color: #2f7d5b; color: #fff; }
 .mb-key.unpaid { background: #fbe4e3; border-color: #c0392b; color: #9b2420; }
 /* Services on the home page (Peter, Nov 18 2026) */

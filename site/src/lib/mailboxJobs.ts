@@ -425,7 +425,7 @@ export async function payReservation(env: Env, code: string, session: any | null
   try {
     if (c?.email) await sendEmail(env, c.email, 'Your mailbox is paid for: bring your IDs to finish',
       `Thank you! You paid $${(p.amount + p.tax + p.deposit).toFixed(2)} for a ${p.size} mailbox, ${term}, at ${store.name}: $${p.amount.toFixed(2)} rent${p.tax ? `, $${p.tax.toFixed(2)} sales tax` : ''}${p.deposit ? ` and a $${p.deposit.toFixed(2)} refundable key deposit (you get it back when your rental ends and the keys come back)` : ''}. Receipt number ${code}, reservation ${p.reservation_code}.\n\n` +
-      `To finish, bring these to the counter:\n- A photo ID\n- A second ID that shows your current address (a lease, a utility bill, vehicle registration)\n- USPS Form 1583 (we have blank ones; sign it at the counter)\n\n` +
+      `To finish, bring these to the counter:\n- A photo ID\n- A second ID that shows your current address (a lease, a utility bill, vehicle registration)\n- USPS Form 1583: download it at ${env.SITE_URL}/mailbox#form1583 and fill it in at home, or use one of our blank ones. Sign it at the counter, not before.\n\n` +
       `We assign your box number then, and your ${term} starts that day. Your card is saved for renewals; turn automatic renewal off any time on your account.\n\nQuestions? Call us at ${store.phone}.`,
       { customer_id: p.customer_id });
   } catch (e) { console.error('reservation email:', e); }
