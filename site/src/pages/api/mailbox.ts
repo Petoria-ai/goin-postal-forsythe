@@ -3,9 +3,10 @@ import { missingDocs } from '../../lib/mailboxDocs';
 import type { APIRoute } from 'astro';
 import { env } from '../../lib/env';
 import { json } from '../../lib/validate';
+import { store } from '../../data/store';
 import { authenticate, atLeast } from '../../lib/auth';
 import { readSession } from '../../lib/session';
-import { createMailboxCheckout, createCardSetup, ensureStripeCustomer } from '../../lib/stripe';
+import { createMailboxCheckout, createCardSetup, ensureStripeCustomer , createReservationCheckout } from '../../lib/stripe';
 import { sendEmail } from '../../shipping/notify';
 import {
   getCustomer, searchCustomers, logAudit, reserveMailbox, waitingReservation, listWaitingReservations, getReservation, setReservationStatus,
@@ -13,7 +14,7 @@ import {
   countItemsIn, listMailboxItems, getMailboxItem, deleteMailboxItem, clearMailboxItems, getMailboxSettings, saveMailboxSettings,
   listMailboxCharges, settleMailboxCharges, addMailboxForward, listMailboxForwards, setMailboxForward, activeBox, photosForBox, moveMailboxItem, exportTable,
   addMailboxName, listMailboxNames, deleteMailboxName, listDocDates, listAllMailboxDocs, latestPhotoIdExpiry, setKeyDeposit, listKeyDeposits, listVirtual, docOwner, virtualDocKey, addBoxPickup, listBoxPickups, deleteBoxPickup, pickupsByBox,
-} from '../../shipping/store';
+  paidPrepayFor, createPrepay, applyPrepay, addMailboxCharge } from '../../shipping/store';
 import { SIZES, sizeById, sizeForBox, isTerm, priceFor, addMonths, day, isDay, boxStatus, dueReminder, mailAction, onExpiredList, HOLD_MONTHS, KEEP_MONTHS, vnoMatches } from '../../lib/mailbox';
 import { sendReminder, reminderFor, sendDueReminders, holdEndNotices, extendedDate, logMail, chargeOverages, billOverages, autoRenewals, balanceFor, packageJobs, ID_WARN_DAYS, sendIdNoticeNow, idExpiryNotices } from '../../lib/mailboxJobs';
 import { fullness, packageState, daysHeld, PKG, checkReason, pendingClaim, idState } from '../../lib/mailbox';
@@ -46,14 +47,31 @@ export const POST: APIRoute = async ({ request }) => {
     const today = day(new Date());
 
     // ---- customer
-    if (['reserve', 'cancel_reservation', 'renew_checkout', 'card_setup', 'card_remove', 'set_prefs', 'forward_request', 'forward_cancel', 'emptied'].includes(b.action)) {
+    if (['reserve', 'pay_reservation', 'cancel_reservation', 'renew_checkout', 'card_setup', 'card_remove', 'set_prefs', 'forward_request', 'forward_cancel', 'emptied'].includes(b.action)) {
       const meId = await readSession(env, request.headers.get('cookie')).catch(() => null);
       const me = meId ? await getCustomer(env, meId) : null;
       if (!me) return json({ error: 'Sign in to reserve a mailbox.', signin: true }, 401);
+      // Paid online (Dec 7 2026): the counter cancels it, so the refund is done by a person.
+      const paidHold = async () => { const r = await waitingReservation(env, me.id); return r ? await paidPrepayFor(env, r.code) : null; };
       if (b.action === 'cancel_reservation') {
+        if (await paidHold()) return json({ error: `This reservation is paid. Call us at ${store.phone} to change or cancel it, and we'll refund you.` }, 400);
         const r = await waitingReservation(env, me.id);
         if (r) await setReservationStatus(env, r.id, 'cancelled');
         return json({ ok: true });
+      }
+      // Reserve and pay online (Dec 7 2026, Peter): Stripe's page for the first term; it saves the card for renewals too.
+      if (b.action === 'pay_reservation') {
+        const r = await waitingReservation(env, me.id);
+        if (!r) return json({ error: 'Reserve a mailbox first.' }, 400);
+        if (await paidPrepayFor(env, r.code)) return json({ error: 'This reservation is already paid.' }, 400);
+        const amount = priceFor(r.size as any, r.term as any);
+        if (amount == null) return json({ error: 'This size has no online price. Pay at the counter.' }, 400);
+        const st = await getMailboxSettings(env, me.id);
+        const sc = await ensureStripeCustomer(env, me, st.stripe_customer_id);
+        if (sc && sc !== st.stripe_customer_id) await saveMailboxSettings(env, me.id, { stripe_customer_id: sc });
+        const p = await createPrepay(env, { reservation_code: r.code, customer_id: me.id, size: r.size, term: r.term, amount });
+        const url = await createReservationCheckout(env, { code: p.code, stripe_customer_id: sc, amount, size: sizeById(r.size)?.name ?? r.size, term: r.term });
+        return json({ ok: true, url, code: p.code });
       }
       // The holder's dashboard (Peter, Nov 16 2026): card on file, automatic renewal, notices, forwarding.
       if (b.action === 'card_setup') {
@@ -116,6 +134,7 @@ export const POST: APIRoute = async ({ request }) => {
       const term = Number(b.term);
       if (!size) return json({ error: 'Pick a mailbox size.' }, 400);
       if (!isTerm(term)) return json({ error: 'Pick 6 months or a year.' }, 400);
+      if (await paidHold()) return json({ error: `You already paid for a reservation. Call us at ${store.phone} to change it.` }, 400);
       const r = await reserveMailbox(env, { customer_id: me.id, size: size.id, term });
       return json({ ok: true, reservation: { code: r.code, size: size.id, term, price: priceFor(size.id, term) } });
     }
@@ -165,7 +184,7 @@ export const POST: APIRoute = async ({ request }) => {
       return json({
         today, hold_months: HOLD_MONTHS, keep_months: KEEP_MONTHS, used: [...used].sort((a, c) => a - c),
         sizes: SIZES.map((s) => ({ ...s, free: Array.from({ length: s.to - s.from + 1 }, (_, i) => s.from + i).filter((n) => !used.has(n)).length })),
-        reservations: await Promise.all(res.map(async (r) => ({ ...r, customer: await person(r.customer_id), price: priceFor(r.size as any, r.term as any), card: cardOf(await getMailboxSettings(env, r.customer_id)) }))),
+        reservations: await Promise.all(res.map(async (r) => ({ ...r, customer: await person(r.customer_id), price: priceFor(r.size as any, r.term as any), card: cardOf(await getMailboxSettings(env, r.customer_id)), prepaid: await paidPrepayFor(env, r.code).then((p) => p ? { code: p.code, amount: p.amount, paid_at: p.paid_at } : null) }))),
         boxes: views.filter((x) => x.mail.do === 'box').map((x) => ({ ...x, due: dueReminder({ ...x, reminders: JSON.parse(x.reminders) }, today) })),
         ids_expiring: await (async () => {
           const docs = new Map((await listAllMailboxDocs(env)).map((d) => [d.id, d]));
@@ -247,8 +266,21 @@ export const POST: APIRoute = async ({ request }) => {
       const start = isDay(b.start_date) ? b.start_date : today;
       const paid_through = isDay(b.paid_through) ? b.paid_through : addMonths(start, term);
       const box = await assignMailbox(env, { box_no: boxNo, customer_id: customer.id, size: size.id, term, start_date: start, paid_through });
-      if (b.reservation_code) { const r = await getReservation(env, String(b.reservation_code)); if (r && r.customer_id === customer.id) await setReservationStatus(env, r.id, 'done'); }
-      await logAudit(env, who, 'mailbox.assign', `#${boxNo}`, `${customer.name} · ${size.name} · ${term} months · paid through ${paid_through}`);
+      let paidOnline = '';
+      if (b.reservation_code) {
+        const r = await getReservation(env, String(b.reservation_code));
+        if (r && r.customer_id === customer.id) {
+          await setReservationStatus(env, r.id, 'done');
+          // Paid online when reserved (Dec 7 2026): that payment is this first term, on the box's billing.
+          const p = await paidPrepayFor(env, r.code);
+          if (p && p.status === 'paid') {
+            await applyPrepay(env, p.code, boxNo);
+            await addMailboxCharge(env, { customer_id: customer.id, mailbox_id: box.id, kind: 'renewal', amount: p.amount, description: `First term, paid online when reserved (${p.code})`, status: 'paid', payment_ref: p.payment_ref, paid_at: p.paid_at });
+            paidOnline = ` · paid online ${p.code} $${p.amount.toFixed(2)}`;
+          }
+        }
+      }
+      await logAudit(env, who, 'mailbox.assign', `#${boxNo}`, `${customer.name} · ${size.name} · ${term} months · paid through ${paid_through}${paidOnline}`);
       return json({ ok: true, box });
     }
     // ---- the mail log (Peter, Nov 16 2026)

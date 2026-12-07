@@ -6,7 +6,8 @@ import { store } from '../data/store';
 import { sendEmail, sendSms } from '../shipping/notify';
 import { getCustomer, listActiveMailboxes, listAllMailboxes, updateMailbox, getMailbox, logAudit, claimRenewal, getRenewal, setRenewalPaidThrough, type MailboxRow,
   addMailboxItem, countItemsIn, listItemsIn, addMailboxCharge, listDocDates, markDocReminded, listAllMailboxDocs, mailboxesFor, docOwner, listMailboxCharges, settleMailboxCharges, getMailboxSettings, saveMailboxSettings, type MailboxCharge } from '../shipping/store';
-import { chargeSavedCard, stripeClient, cardFromSetup } from './stripe';
+import { chargeSavedCard, stripeClient, cardFromSetup, cardFromPayment } from './stripe';
+import { getPrepay, claimPrepay, type MailboxPrepay } from '../shipping/store';
 import { idState, addMonths, addressFor, day, dueReminder, reminderText, mailAction, onExpiredList, HOLD_MONTHS as HOLD, fullness, OVERAGE_FEE, MIN_CHARGE, priceFor, money, PKG, packageFeesDue, daysHeld, freeUntil, returnOn } from './mailbox';
 
 /** Text and email one reminder. "sms"/"email" say whether the holder had a number/address to send to. */
@@ -393,4 +394,43 @@ export async function sendIdNoticeNow(env: Env, customerId: string, kind: string
   const reminded: string[] = JSON.parse(best.dd!.reminded);
   if (!reminded.includes(stage)) await markDocReminded(env, best.d.id, stage);
   return { stage, sms, email, name: c?.name ?? '' };
+}
+
+/**
+ * A reservation paid online (Dec 7 2026): mark it paid once, save the card it was paid with (a card on file before any
+ * box starts, and automatic renewal, as the Stripe page said), and email a receipt with what to bring. session is
+ * Stripe's finished Checkout session; null in demo mode, which saves the demo card. Called by the webhook and by the
+ * page Stripe returns to, whichever comes first. Returns the payment, or null.
+ */
+export async function payReservation(env: Env, code: string, session: any | null): Promise<MailboxPrepay | null> {
+  const p = await getPrepay(env, code);
+  if (!p) return null;
+  const pi = session ? (typeof session.payment_intent === 'string' ? session.payment_intent : session.payment_intent?.id ?? null) : `mock_pi_${code}`;
+  if (!(await claimPrepay(env, code, { session_id: session?.id ?? null, payment_ref: pi }))) return getPrepay(env, code); // already done
+  const card = session ? await cardFromPayment(env, session).catch((e) => { console.error('reservation card:', e); return null; }) : { payment_method_id: 'pm_mock_visa', brand: 'visa', last4: '4242', exp: '12/30' };
+  if (card) await saveCard(env, p.customer_id, card, 'customer', session?.customer ? String(session.customer) : null);
+  const term = p.term === 12 ? '1 year' : '6 months';
+  await logAudit(env, { id: null, name: 'Customer (online)' }, 'mailbox.reserve_paid', p.customer_id, `${p.reservation_code} · ${p.size} · ${term} · $${p.amount.toFixed(2)} · ${code}`);
+  const c = await getCustomer(env, p.customer_id);
+  try {
+    if (c?.email) await sendEmail(env, c.email, 'Your mailbox is paid for: bring your IDs to finish',
+      `Thank you! You paid $${p.amount.toFixed(2)} for a ${p.size} mailbox, ${term}, at ${store.name}. Receipt number ${code}, reservation ${p.reservation_code}.\n\n` +
+      `To finish, bring these to the counter:\n- A photo ID\n- A second ID that shows your current address (a lease, a utility bill, vehicle registration)\n- USPS Form 1583 (we have blank ones; sign it at the counter)\n\n` +
+      `We assign your box number then, and your ${term} starts that day. Your card is saved for renewals; turn automatic renewal off any time on your account.\n\nQuestions? Call us at ${store.phone}.`,
+      { customer_id: p.customer_id });
+  } catch (e) { console.error('reservation email:', e); }
+  return getPrepay(env, code);
+}
+
+/** Back from Stripe after paying for a reservation: confirm it from Stripe now, for the signed-in customer only. */
+export async function confirmReservationPayment(env: Env, sessionId: string, onlyFor: string): Promise<MailboxPrepay | null> {
+  if (!/^cs_[A-Za-z0-9_]+$/.test(sessionId)) return null;
+  const stripe = await stripeClient(env);
+  if (!stripe) return null;
+  const s: any = await stripe.checkout.sessions.retrieve(sessionId);
+  const ref = String(s.client_reference_id ?? '');
+  if (s.mode !== 'payment' || s.payment_status !== 'paid' || !ref.startsWith('MRP-')) return null;
+  const p = await getPrepay(env, ref);
+  if (!p || p.customer_id !== onlyFor) return null;
+  return payReservation(env, ref, s);
 }

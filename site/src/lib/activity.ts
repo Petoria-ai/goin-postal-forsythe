@@ -12,7 +12,7 @@ const ACTIONS: Record<string, string> = {
   'mailbox.card_saved': 'Card saved', 'mailbox.card_link': 'Card page opened (customer agreed to automatic charges)', 'mailbox.remind': 'Renewal reminder sent',
   'mailbox.pickup': 'Mail picked up', 'mailbox.close': 'Box closed', 'mailbox.assign': 'Box assigned', 'mailbox.autorenew_set': 'Automatic renewal changed',
   'mailbox.id_remind': 'ID reminder sent', 'mailbox.charge_now': 'Card charged', 'mailbox.paid_counter': 'Paid at the counter', 'mailbox.waive': 'Fees waived',
-  'customer.text': 'Text sent',
+  'customer.text': 'Text sent', 'mailbox.reserve_paid': 'Mailbox reserved and paid online',
 };
 
 export async function customerActivity(env: Env, customerId: string, limit = 150): Promise<ActivityItem[]> {

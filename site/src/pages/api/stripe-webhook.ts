@@ -6,7 +6,7 @@ import { getOrder, saveOrder } from '../../lib/orders';
 import { fulfil } from '../../lib/fulfil';
 import { getCardOrder, saveCardOrder } from '../../lib/cardOrders';
 import { getPrintOrder, updatePrintOrder } from '../../lib/printOrders';
-import { payRenewal, saveCard } from '../../lib/mailboxJobs';
+import { payRenewal, saveCard, payReservation } from '../../lib/mailboxJobs';
 import { cardFromSetup } from '../../lib/stripe';
 import { authorizeFax } from '../../lib/faxFlow';
 
@@ -25,6 +25,10 @@ export const POST: APIRoute = async ({ request }) => {
     if (ref.startsWith('MCARD-') && session.mode === 'setup') { // a mailbox holder saved a card (Peter, Nov 16 2026)
       const card = await cardFromSetup(env, session);
       if (card) await saveCard(env, ref.slice(6), card, session.metadata?.added_by || 'customer', session.customer ? String(session.customer) : null);
+      return new Response('ok');
+    }
+    if (ref.startsWith('MRP-') && session.payment_status === 'paid') { // a mailbox reserved and paid online (Dec 7 2026)
+      await payReservation(env, ref, session);
       return new Response('ok');
     }
     if (ref.startsWith('MRN-')) { // a mailbox renewal: extends the box once (Peter, Nov 17 2026)

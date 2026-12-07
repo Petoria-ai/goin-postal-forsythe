@@ -5,7 +5,8 @@ import MailboxCrossSell from '../components/seo/MailboxCrossSell.astro';
 import { store } from '../data/store';
 import { env } from '../lib/env';
 import { readSession } from '../lib/session';
-import { getCustomer, waitingReservation, mailboxesFor } from '../shipping/store';
+import { getCustomer, waitingReservation, mailboxesFor, paidPrepayFor } from '../shipping/store';
+import { confirmReservationPayment } from '../lib/mailboxJobs';
 import { SIZES, addressFor } from '../lib/mailbox';
 import { mailboxFinePrint } from '../lib/mailboxFinePrint';
 import { richText } from '../lib/richtext';
@@ -16,7 +17,12 @@ import { richText } from '../lib/richtext';
 const meId = await readSession(env, Astro.request.headers.get('cookie')).catch(() => null);
 const me = meId ? await getCustomer(env, meId) : null;
 const mine = me ? await mailboxesFor(env, me.id) : [];
+// Back from paying on Stripe (Dec 7 2026): confirm it now instead of waiting for the webhook.
+const sid = Astro.url.searchParams.get('session_id');
+if (me && sid) await confirmReservationPayment(env, sid, me.id).catch((e) => console.error('reservation confirm:', e));
 const res = me ? await waitingReservation(env, me.id) : null;
+const resPaid = res ? await paidPrepayFor(env, res.code) : null;
+const resPrice = res ? SIZES.find((s) => s.id === res.size)?.[res.term === 12 ? 'price12' : 'price6'] ?? null : null;
 const sample = addressFor(SIZES[0].from + 5);
 const money = (n: number) => `$${n.toFixed(0)}`;
 ---
@@ -68,8 +74,17 @@ const money = (n: number) => `$${n.toFixed(0)}`;
     {res ? (
       <div>
         <p><span data-i18n="mb.reserved">Reserved:</span> <strong data-i18n={`mb.size.${res.size}`}>{SIZES.find((s) => s.id === res.size)?.name}</strong> · {res.term === 12 ? <span data-i18n="mb.year">1 year</span> : <span data-i18n="mb.six">6 months</span>} · <span data-i18n="mb.code">code</span> <strong>{res.code}</strong></p>
-        <p data-i18n="mb.reserved.p">Bring your two IDs to the counter and we'll get your box ready. We'll call you if we have questions.</p>
-        <p><button type="button" class="linkish" id="mbCancel" data-i18n="mb.cancel">Cancel this reservation</button></p>
+        {resPaid ? <>
+          <p class="ok-msg"><span data-i18n="mb.paid.h">Paid online</span>: <strong>${resPaid.amount.toFixed(2)}</strong> · <span data-i18n="mb.paid.receipt">receipt</span> {resPaid.code}</p>
+          <p data-i18n="mb.paid.p">Bring your two IDs and USPS Form 1583 to the counter. We assign your box number then, and your term starts that day.</p>
+          <p class="muted" data-i18n="mb.paid.change">To change or cancel a paid reservation, call us and we'll refund you.</p>
+        </> : <>
+          <p data-i18n="mb.reserved.p">Bring your two IDs to the counter and we'll get your box ready. We'll call you if we have questions.</p>
+          {resPrice != null && <p><button type="button" class="btn" id="mbPayNow"><span data-i18n="mb.pay.now">Pay now</span> ${resPrice}</button></p>}
+          {resPrice != null && <p class="muted mb-small" data-i18n="mb.pay.note">Paying online also saves your card for renewals (automatic renewal; turn it off any time on your account).</p>}
+          <p class="err" id="mbErr" hidden></p>
+          <p><button type="button" class="linkish" id="mbCancel" data-i18n="mb.cancel">Cancel this reservation</button></p>
+        </>}
       </div>
     ) : me ? (
       <form id="mbForm" class="mb-form">
@@ -80,8 +95,10 @@ const money = (n: number) => `$${n.toFixed(0)}`;
           <label class="check"><input type="radio" name="term" value="6" checked /> <span data-i18n="mb.six">6 months</span></label>
           <label class="check"><input type="radio" name="term" value="12" /> <span data-i18n="mb.year">1 year</span></label>
         </fieldset>
-        <p class="mb-total"><span data-i18n="done.total">Total</span>: <strong id="mbTotal"></strong> <span class="muted" data-i18n="mb.paycounter">(you pay at the counter)</span></p>
-        <button class="btn" type="submit" data-i18n="mb.reserve">Reserve my mailbox</button>
+        <p class="mb-total"><span data-i18n="done.total">Total</span>: <strong id="mbTotal"></strong></p>
+        <!-- Reserve and pay online (Dec 7 2026, Peter), or reserve and pay at the counter as before. -->
+        <p class="btnrow"><button class="btn" type="submit" data-pay="1" data-i18n="mb.pay.reserve">Reserve and pay now</button> <button class="btn kraft" type="submit" data-pay="0" data-i18n="mb.pay.later">Reserve, pay at the counter</button></p>
+        <p class="muted mb-small" data-i18n="mb.pay.note">Paying online also saves your card for renewals (automatic renewal; turn it off any time on your account).</p>
         <p class="err" id="mbErr" hidden></p>
       </form>
     ) : (
@@ -95,16 +112,26 @@ const money = (n: number) => `$${n.toFixed(0)}`;
     const pick = (n) => form?.querySelector(`input[name=${n}]:checked`)?.value;
     const paint = () => { if (form) document.getElementById('mbTotal').textContent = `$${prices[pick('size')][pick('term')]}`; };
     form?.addEventListener('change', paint); paint();
+    const post = async (body) => { const r = await fetch('/api/mailbox', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'Try again'); return j; };
+    const fail = (m) => { const err = document.getElementById('mbErr'); if (err) { err.textContent = m; err.hidden = false; } };
+    // Pay now: Stripe's page for the first term (Dec 7 2026); it comes back here.
+    const pay = async () => { const j = await post({ action: 'pay_reservation' }); location.href = j.url; };
     form?.addEventListener('submit', async (e) => {
       e.preventDefault();
-      const res = await fetch('/api/mailbox', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'reserve', size: pick('size'), term: Number(pick('term')) }) });
-      const j = await res.json().catch(() => ({}));
-      if (!res.ok) { const err = document.getElementById('mbErr'); err.textContent = j.error || 'Try again'; err.hidden = false; return; }
-      location.hash = 'reserve'; location.reload();
+      const payNow = e.submitter?.dataset.pay === '1';
+      form.querySelectorAll('button').forEach((b) => (b.disabled = true));
+      try {
+        await post({ action: 'reserve', size: pick('size'), term: Number(pick('term')) });
+        if (payNow) return await pay();
+        location.hash = 'reserve'; location.reload();
+      } catch (err) { fail(err.message); form.querySelectorAll('button').forEach((b) => (b.disabled = false)); }
+    });
+    document.getElementById('mbPayNow')?.addEventListener('click', async (e) => {
+      e.currentTarget.disabled = true;
+      try { await pay(); } catch (err) { fail(err.message); e.currentTarget.disabled = false; }
     });
     document.getElementById('mbCancel')?.addEventListener('click', async () => {
-      await fetch('/api/mailbox', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'cancel_reservation' }) });
-      location.reload();
+      try { await post({ action: 'cancel_reservation' }); location.reload(); } catch (err) { fail(err.message); }
     });
   </script>
 </Base>

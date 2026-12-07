@@ -5,7 +5,7 @@ import { getOrder } from '../../lib/orders';
 import { fulfil } from '../../lib/fulfil';
 import { getCardOrder, saveCardOrder } from '../../lib/cardOrders';
 import { getPrintOrder, updatePrintOrder } from '../../lib/printOrders';
-import { payRenewal, saveCard } from '../../lib/mailboxJobs';
+import { payRenewal, saveCard, payReservation } from '../../lib/mailboxJobs';
 import { authorizeFax } from '../../lib/faxFlow';
 import { getFax } from '../../shipping/store';
 import { stripeLive } from '../../lib/stripe';
@@ -20,6 +20,10 @@ export const GET: APIRoute = async ({ url, redirect }) => {
     await saveCard(env, ref.slice(6), { payment_method_id: 'pm_mock_visa', brand: 'visa', last4: '4242', exp: '12/30' }, url.searchParams.get('by') || 'customer', null);
     const back = url.searchParams.get('back');
     return redirect(back === 'popup' ? '/counter/card-done?saved=1' : back === 'counter' ? '/counter/mailboxes?card=1' : '/account?card=1#mailbox');
+  }
+  if (ref.startsWith('MRP-')) { // a mailbox reserved and paid online (Dec 7 2026): the demo card
+    await payReservation(env, ref, null);
+    return redirect(`/mailbox?paid=${encodeURIComponent(ref)}#reserve`);
   }
   if (ref.startsWith('MRN-')) { // a mailbox renewal (Peter, Nov 17 2026)
     await payRenewal(env, ref, null);

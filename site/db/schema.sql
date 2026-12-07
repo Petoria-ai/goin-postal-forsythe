@@ -622,6 +622,10 @@ CREATE TABLE IF NOT EXISTS mailbox_renewals (
   paid_at TEXT
 );
 CREATE INDEX IF NOT EXISTS mailbox_renewals_box ON mailbox_renewals(mailbox_id);
+-- A mailbox paid for online when it was reserved (Dec 7 2026): MRP-XXXXX is Stripe's client_reference_id.
+-- status: pending (sent to Stripe), paid, applied (staff assigned the box, box_no). Also made on first use by store.ts.
+CREATE TABLE IF NOT EXISTS mailbox_prepays (code TEXT PRIMARY KEY, reservation_code TEXT NOT NULL, customer_id TEXT NOT NULL, size TEXT NOT NULL, term INTEGER NOT NULL, amount REAL NOT NULL, status TEXT NOT NULL DEFAULT 'pending', stripe_session_id TEXT, payment_ref TEXT, created_at TEXT NOT NULL, paid_at TEXT, box_no INTEGER);
+CREATE INDEX IF NOT EXISTS mailbox_prepays_reservation ON mailbox_prepays(reservation_code);
 
 -- Mailbox holders' documents (Peter, Nov 16 2026): photo IDs and the PS Form 1583, uploaded by staff on
 -- /counter/mailboxes or /counter/customers. This row is the label; the file itself is encrypted (AES-GCM, key

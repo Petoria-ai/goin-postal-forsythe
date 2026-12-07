@@ -333,7 +333,10 @@ import MailboxDocs from '../../components/MailboxDocs.astro';
         $('noRes').hidden = j.reservations.length > 0;
         for (const r of j.reservations) {
           const tr = document.createElement('tr');
-          cell(tr, r.code); cell(tr, r.customer.name); cell(tr, contact(r.customer)); cell(tr, sizeName(r.size)); cell(tr, `${termName(r.term)} · $${r.price}`);
+          const codeCell = cell(tr, r.code);
+          // Paid online when reserved (Dec 7 2026): Assign makes it the box's first term; nothing to take at the counter.
+          if (r.prepaid) { const pd = document.createElement('div'); pd.className = 'mb-card-ok mb-small'; pd.textContent = tf('st.res.paid', { amount: Number(r.prepaid.amount).toFixed(2) }); codeCell.appendChild(pd); }
+          cell(tr, r.customer.name); cell(tr, contact(r.customer)); cell(tr, sizeName(r.size)); cell(tr, `${termName(r.term)} · $${r.price}`);
           const input = document.createElement('input'); input.inputMode = 'numeric'; input.size = 6; input.placeholder = String(j.sizes.find((s: any) => s.id === r.size)?.from ?? '');
           const pc = cell(tr, ''); pc.append(input, ' ', btn(t('st.pick.btn'), 'kraft', () => openPicker(input, r.size)));
           const act = cell(tr, '');

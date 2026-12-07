@@ -14,7 +14,7 @@ import { renderCard, sanitizeDesign, CARD_OPTIONS } from '../../lib/cards';
 import { listCardOrdersFor, cardTotal } from '../../lib/cardOrders';
 import { mailboxesFor, waitingReservation, getRenewal, countItemsIn, listMailboxItems, getMailboxSettings, paidRenewalsFor, listMailboxForwards, photosForBox, latestPhotoIdExpiry } from '../../shipping/store';
 import MailboxDashboard from '../../components/MailboxDashboard.astro';
-import { listFaxes } from '../../shipping/store';
+import { listFaxes, paidPrepayFor } from '../../shipping/store';
 import { onlineFaxOn } from '../../lib/siteSettings';
 import { formatFaxNumber } from '../../lib/fax';
 import { SIZES, sizeById, addressFor, boxStatus, day, priceFor, idState } from '../../lib/mailbox';
@@ -77,6 +77,7 @@ const savedDesigns = me ? await listSavedDesigns(env, me.id) : [];
 // Mailboxes (Peter, Nov 15 2026): the holder's boxes once the store assigns them, and a reservation still waiting.
 const myBoxes = me ? (await mailboxesFor(env, me.id)).map((b) => ({ ...b, sizeName: sizeById(b.size)?.name ?? b.size, address: addressFor(b.box_no), state: boxStatus(b, day(new Date())) })) : [];
 const myRes = me ? await waitingReservation(env, me.id) : null;
+const myResPaid = myRes ? await paidPrepayFor(env, myRes.code) : null; // paid online when reserved (Dec 7 2026)
 // Back from paying for a renewal online (Peter, Nov 17 2026): ?renewed=MRN-XXXXX. Paid shows the new date; still
 // pending means Stripe's webhook hasn't arrived yet.
 const renewedCode = Astro.url.searchParams.get('renewed');
@@ -284,6 +285,9 @@ import SmsTermsLinks from '../../components/SmsTermsLinks.astro';
       {myRes && <div class="card">
         <h3 data-i18n="mb.reserve.h">Reserve a mailbox</h3>
         <p><span data-i18n="mb.reserved">Reserved:</span> <strong data-i18n={`mb.size.${myRes.size}`}>{sizeById(myRes.size)?.name}</strong> · {myRes.term === 12 ? <span data-i18n="mb.year">1 year</span> : <span data-i18n="mb.six">6 months</span>} · <span data-i18n="mb.code">code</span> <strong>{myRes.code}</strong></p>
+        {myResPaid
+          ? <p class="ok-msg"><span data-i18n="mb.paid.h">Paid online</span>: <strong>${myResPaid.amount.toFixed(2)}</strong> · <span data-i18n="mb.paid.receipt">receipt</span> {myResPaid.code}</p>
+          : <p><a class="btn small" href="/mailbox#reserve" data-i18n="mb.pay.now">Pay now</a></p>}
         <p data-i18n="mb.reserved.p">Bring your two IDs to the counter and we'll get your box ready. We'll call you if we have questions.</p>
         <p><a href="/mailbox" data-i18n="mb.what">What to bring</a></p>
       </div>}

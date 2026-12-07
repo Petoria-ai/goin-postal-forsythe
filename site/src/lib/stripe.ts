@@ -174,6 +174,41 @@ export async function createMailboxCheckout(env: Env, r: { code: string; email: 
   return session.url!;
 }
 
+/**
+ * Reserve and pay online (Dec 7 2026): the first term, paid now, and the card saved for renewals at the same time
+ * (a card on file before any box starts, P15), with the same automatic-renewal words as Add card.
+ */
+export async function createReservationCheckout(env: Env, r: { code: string; stripe_customer_id: string | null; amount: number; size: string; term: number }): Promise<string> {
+  const stripe = await stripeClient(env);
+  const site = env.SITE_URL;
+  if (!stripe) mockOnlyHere(env);
+  if (!stripe || !r.stripe_customer_id) return `${site}/api/mock-paid?order=${r.code}`;
+  const session = await stripe.checkout.sessions.create({
+    mode: 'payment',
+    customer: r.stripe_customer_id,
+    client_reference_id: r.code,
+    payment_intent_data: { setup_future_usage: 'off_session', metadata: { reservation_payment: r.code } },
+    line_items: [{ quantity: 1, price_data: { currency: 'usd', unit_amount: Math.round(r.amount * 100), product_data: { name: `${r.size} mailbox, ${r.term === 12 ? '1 year' : '6 months'}`, description: `${store.name}. Your box is assigned when you bring your two IDs and USPS Form 1583 to the counter; the term starts that day.` } } }],
+    custom_text: { submit: { message: CARD_CONSENT } },
+    success_url: `${site}/mailbox?paid=${r.code}&session_id={CHECKOUT_SESSION_ID}#reserve`,
+    cancel_url: `${site}/mailbox#reserve`,
+  });
+  return session.url!;
+}
+
+/** The card a paid reservation saved (setup_future_usage), in the same shape as cardFromSetup. */
+export async function cardFromPayment(env: Env, session: any): Promise<{ payment_method_id: string; brand: string; last4: string; exp: string } | null> {
+  const stripe = await stripeClient(env);
+  const piId = typeof session.payment_intent === 'string' ? session.payment_intent : session.payment_intent?.id;
+  if (!stripe || !piId) return null;
+  const pi = await stripe.paymentIntents.retrieve(piId, { expand: ['payment_method'] });
+  const pm: any = pi.payment_method;
+  if (!pm) return null;
+  if (session.customer) await stripe.customers.update(String(session.customer), { invoice_settings: { default_payment_method: pm.id } });
+  if (!pm.card) return { payment_method_id: pm.id, brand: String(pm.type ?? 'card'), last4: String(pm[pm.type]?.last4 ?? ''), exp: '' };
+  return { payment_method_id: pm.id, brand: pm.card.brand, last4: pm.card.last4, exp: `${String(pm.card.exp_month).padStart(2, '0')}/${String(pm.card.exp_year).slice(-2)}` };
+}
+
 // ---- Card on file for mailbox holders (Peter, Nov 16 2026) ----------------------------------------------
 // The card is typed on Stripe's own page (Checkout in setup mode), by the holder or at the counter; the site keeps
 // only Stripe's ids and the brand, last 4 and expiry. Renewals and overage fees are then charged off-session.
