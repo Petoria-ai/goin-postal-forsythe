@@ -85,4 +85,4 @@ flowchart LR
 3. Is exclusivity to Goin' Postal acceptable for a term, and at what minimum?
 4. Who makes the approach: Peter as the franchisee GP Brands knows, with William for the demo?
 
-Sources: [FedEx compatible provider, Goin' Postal](https://www.fedex.com/en-us/compatible/find-a-solution/goin-postal.html), [issue 11, GP Rate Pro export or API](https://github.com/wbp318/goin-postal-forsythe/issues/11), [Goin' Postal franchise review](https://www.franchisegrade.com/franchises/goin-postal), [GP Rate Pro listing](https://gp-rate-pro.software.informer.com/).
+Sources: [FedEx compatible provider, Goin' Postal](https://www.fedex.com/en-us/compatible/find-a-solution/goin-postal.html), issue 11, GP Rate Pro export or API, [Goin' Postal franchise review](https://www.franchisegrade.com/franchises/goin-postal), [GP Rate Pro listing](https://gp-rate-pro.software.informer.com/).

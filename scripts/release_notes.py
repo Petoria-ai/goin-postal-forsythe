@@ -11,7 +11,7 @@ Every release since October 29, 2026 ends with this section, so a reader can go 
 """
 import argparse, pathlib, re, subprocess, sys
 
-REPO = 'https://github.com/wbp318/goin-postal-forsythe'
+REPO = 'https://github.com/Petoria-ai/goin-postal-forsythe'
 AREAS = [
     ('Site pages', re.compile(r'^site/src/pages/(?!api/|counter/)')),
     ('Counter pages (staff)', re.compile(r'^site/src/pages/counter/')),

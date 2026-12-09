@@ -6,7 +6,7 @@ Claude Code is an AI helper that runs in your terminal. You type what you want i
 
 ## Before you start
 
-- **Accept the GitHub invite.** Check your email for the invite to `wbp318/goin-postal-forsythe` and click **Accept invitation**. You need a free GitHub account.
+- **Accept the GitHub invite.** Check your email for the invite to `Petoria-ai/goin-postal-forsythe` and click **Accept invitation**. You need a free GitHub account.
 - **A Claude account with Claude Code access.** A Claude Pro or Max plan works (sign up at [claude.ai](https://claude.ai)). A Claude Console account with API billing also works.
 - **Admin rights on your computer**, an internet connection and about 30 minutes.
 - **Copying commands:** type or paste each command exactly as shown, then press **Enter**. Wait for it to finish before running the next one.
@@ -77,7 +77,7 @@ Claude Code is an AI helper that runs in your terminal. You type what you want i
    ```
 2. **Sign in.** Pick a color theme, then choose to log in with your Claude account. A browser window opens; approve it, then go back to the terminal.
 3. **Get this repo.** Paste this into Claude Code as a normal message:
-   > Install the GitHub CLI, log me in to GitHub with `gh auth login` (walk me through each question), then clone wbp318/goin-postal-forsythe into my Documents folder.
+   > Install the GitHub CLI, log me in to GitHub with `gh auth login` (walk me through each question), then clone Petoria-ai/goin-postal-forsythe into my Documents folder.
 4. **Restart Claude Code inside the repo.** Type `/exit`, then:
    ```
    cd ~/Documents/goin-postal-forsythe

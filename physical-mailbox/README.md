@@ -10,7 +10,7 @@ PeterShip; physical boxes exist at one location only, so they are not part of Pe
 **The template is a blank starting point. The register you type customers into is your own copy of
 it, and that copy never goes on GitHub.**
 
-1. **Download the template.** Use **[mailbox-register-TEMPLATE.ods](https://github.com/wbp318/goin-postal-forsythe/raw/main/physical-mailbox/mailbox-register-TEMPLATE.ods)**,
+1. **Download the template.** Use **[mailbox-register-TEMPLATE.ods](https://github.com/Petoria-ai/goin-postal-forsythe/raw/peter/physical-mailbox/mailbox-register-TEMPLATE.ods)**,
    or on GitHub open `mailbox-register-TEMPLATE.ods` and press the download button. In a clone of
    this repo, it is already here in `physical-mailbox/`.
 2. **Make your copy.** Put the file in a folder on the counter PC, such as `C:\Mailbox`, and rename it

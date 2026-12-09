@@ -14,8 +14,8 @@ When Peter's work does need to change the website or another part of the repo, t
 
 ## How William sees Peter's work
 
-- On GitHub, switch the branch picker from `main` to `peter`, or open the [peter branch](https://github.com/wbp318/goin-postal-forsythe/tree/peter).
-- To see everything that differs from `main`: [compare main...peter](https://github.com/wbp318/goin-postal-forsythe/compare/main...peter).
+- On GitHub, switch the branch picker from `main` to `peter`, or open the [peter branch](https://github.com/Petoria-ai/goin-postal-forsythe/tree/peter).
+- To see everything that differs from `main`: [compare main...peter](https://github.com/Petoria-ai/goin-postal-forsythe/compare/main...peter).
 - On his own computer: `git fetch origin peter` then `git switch peter`.
 
 ## How Peter works on it

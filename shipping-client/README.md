@@ -13,7 +13,7 @@ New to this? [Instructions](#instructions-how-to-run-and-test-petership) right b
 You need Node.js 22 or newer and Git (section 4 of the long version says how to install them and how to open a terminal). Then, in a terminal:
 
 ```
-git clone https://github.com/wbp318/goin-postal-forsythe.git
+git clone https://github.com/Petoria-ai/goin-postal-forsythe.git
 cd goin-postal-forsythe/site
 npm install
 cp .dev.vars.example .dev.vars
@@ -172,7 +172,7 @@ flowchart LR
 | PeterShip store: shipments, tracking events, print queue, drop-offs in D1, with a memory fallback when no database is bound | `site/src/shipping/store.ts` | Done. Every bought label is recorded here as well as in KV |
 | Tracking: `track()` and `voidLabel()` routed by label id prefix, public page at `/track`, `GET /api/track` refreshes from the carrier when events are older than fifteen minutes | `site/src/pages/track/`, `site/src/pages/api/track.ts` | Done in mock mode. Linked from the done page, in all 14 languages |
 | Staff pages in 14 languages: the header picker on every `/counter/` page, the same languages as the website plus Quebec French, which was added to the website at the same time. About 290 staff strings, dynamic messages included; tables re-render when the language changes. Receipts and emails stay in English | `site/src/i18n/staff.ts`, `staff2.ts`, `staff3.ts` | Done. Native-speaker review wanted (issue 10) |
-| Print queue and printer agent: staff tap Print at the counter, a small Node program on the counter PC prints ZPL to a Zebra or a PDF through the OS | `POST /api/print`, [`printer-agent/`](printer-agent/README.md) | Done, untested against a real Zebra ([issue 5](https://github.com/wbp318/goin-postal-forsythe/issues/5)) |
+| Print queue and printer agent: staff tap Print at the counter, a small Node program on the counter PC prints ZPL to a Zebra or a PDF through the OS | `POST /api/print`, [`printer-agent/`](printer-agent/README.md) | Done, untested against a real Zebra (issue 5) |
 | Drop-off capture: scan a prepaid or return package's barcode, carrier guessed from the number, "carrier picked up" marks the day's hand-over | `/counter/dropoff`, `POST /api/dropoff` | Done |
 | Tracking poll: refreshes every open shipment older than fifteen minutes from its carrier adapter. Run by the printer agent every ten minutes while the shop PC is on, by a scheduled GitHub Action every thirty minutes, or by staff on demand | `site/src/shipping/poll.ts`, `POST /api/track-poll`, `.github/workflows/track-poll.yml` | Done in mock mode |
 | Exceptions list for staff: carrier exceptions, returns to sender, labels not scanned after three days, no movement for seven days, with Check carriers now | `/counter/exceptions`, `POST /api/exceptions` | Done |
@@ -404,7 +404,7 @@ It should print `/Users/peter/Desktop` or similar. `~` is short for your home fo
 **Now get the code and start it.** The same six lines work on both systems, in that terminal, in that folder:
 
 ```
-git clone https://github.com/wbp318/goin-postal-forsythe.git
+git clone https://github.com/Petoria-ai/goin-postal-forsythe.git
 cd goin-postal-forsythe/site
 npm install
 cp .dev.vars.example .dev.vars

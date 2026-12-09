@@ -1,6 +1,6 @@
 # goin-postal-forsythe
 
-[![CI](https://github.com/wbp318/goin-postal-forsythe/actions/workflows/ci.yml/badge.svg)](https://github.com/wbp318/goin-postal-forsythe/actions/workflows/ci.yml)
+[![CI](https://github.com/Petoria-ai/goin-postal-forsythe/actions/workflows/ci.yml/badge.svg)](https://github.com/Petoria-ai/goin-postal-forsythe/actions/workflows/ci.yml)
 
 This is a public repo. Everything here is a marketing kit and site research for a Goin' Postal store, with no customer data; the store's live pages stay private. Goin' Postal's name and logo belong to GP Brands, and nothing here is endorsed by them. Copyright Peter Ho, Rin Ho and William Parker. The scripts and pages are under the Apache License 2.0; the designs, documents and research are under Creative Commons BY-NC-ND 4.0, which means they can be shared with credit but not sold, altered, or used to promote another business. PeterShip, the shipping client, is proprietary: read it and run it locally, but do not deploy or reuse it, per [shipping-client/LICENSE](shipping-client/LICENSE). See [LICENSE](LICENSE) and [NOTICE](NOTICE).
 
@@ -92,7 +92,7 @@ In that same terminal:
 
 ```
 cd Desktop
-git clone https://github.com/wbp318/goin-postal-forsythe.git
+git clone https://github.com/Petoria-ai/goin-postal-forsythe.git
 cd goin-postal-forsythe
 ```
 
@@ -270,7 +270,7 @@ flowchart TB
 
 ### Before you start
 
-- **No invite needed.** This repo is public, so anyone can read it and clone it at [github.com/wbp318/goin-postal-forsythe](https://github.com/wbp318/goin-postal-forsythe). You only need a free GitHub account if you want to push changes back, and the owner has to add you as a collaborator for that.
+- **An invite to the repo.** The repo is private: you need a free GitHub account, and Peter adds you as a collaborator at [github.com/Petoria-ai/goin-postal-forsythe](https://github.com/Petoria-ai/goin-postal-forsythe). Accept the invite from your email first.
 - **A Claude account with Claude Code access.** A Claude Pro or Max plan works (sign up at [claude.ai](https://claude.ai)). A Claude Console account with API billing also works.
 - **Admin rights on your computer**, an internet connection and about 30 minutes.
 - **Copying commands:** type or paste each command exactly as shown, then press **Enter**. Wait for it to finish before running the next one.
@@ -341,7 +341,7 @@ flowchart TB
    ```
 2. **Sign in.** Pick a color theme, then choose to log in with your Claude account. A browser window opens; approve it, then go back to the terminal.
 3. **Get this repo.** Paste this into Claude Code as a normal message:
-   > Clone the public repo https://github.com/wbp318/goin-postal-forsythe into my Documents folder. If I will be pushing changes, also install the GitHub CLI and log me in with `gh auth login` (walk me through each question).
+   > Clone the public repo https://github.com/Petoria-ai/goin-postal-forsythe into my Documents folder. If I will be pushing changes, also install the GitHub CLI and log me in with `gh auth login` (walk me through each question).
 4. **Restart Claude Code inside the repo.** Type `/exit`, then:
    ```
    cd ~/Documents/goin-postal-forsythe
@@ -471,7 +471,7 @@ Once Claude Code is running, the easiest fix for almost anything is to paste the
 - **"Usage limit reached":** Pro and Max plans have limits that reset every few hours. Wait for the reset time it shows, or upgrade the plan.
 - **Two copies of Claude Code fight each other** (`/doctor` warns about multiple installs): keep the one from Part 1. If you once installed it with npm, remove that copy with `npm uninstall -g @anthropic-ai/claude-code`.
 - **Updating Claude Code:** it updates itself. To force it, run `claude update`.
-- **Cloning the repo fails:** the repo is public, so a plain `git clone https://github.com/wbp318/goin-postal-forsythe` needs no login. If a push fails with "permission denied", `gh` is logged in to an account that isn't a collaborator. Run `gh auth status` to see which account is logged in, `gh auth login` to switch, and ask the owner to add you.
+- **Cloning the repo fails:** the repo is private, so `gh` must be logged in to an account Peter added as a collaborator (`gh auth login`, then `git clone https://github.com/Petoria-ai/goin-postal-forsythe`). If a clone or push fails with "permission denied", `gh` is logged in to an account that isn't a collaborator. Run `gh auth status` to see which account is logged in, `gh auth login` to switch, and ask the owner to add you.
 - **Antivirus or a work laptop blocks the install:** these steps need admin rights. Use a personal computer or ask whoever manages the laptop.
 - **`dotnet` works but says "No .NET SDKs were found":** only the .NET *Runtime* is installed. Install the **SDK** (Part 3, F#).
 - **`dotnet fsi` seems stuck:** F# Interactive waits for `;;` at the end of each line. Type `;;` and press **Enter**, or `#quit;;` to leave.
