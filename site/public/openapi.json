@@ -6,7 +6,7 @@
     "summary": "Rates, labels, tracking, batches and pickups for a business account at a Goin' Postal store running PeterShip.",
     "description": "Every call carries `Authorization: Bearer psk_...`, an API key made for the account on the store's counter. Every label is billed to the account's monthly statement with its discount already applied. Errors are `{ \"error\": \"a plain sentence\" }` with the usual status codes. Webhooks (`shipment.tracking`) are set on the key and signed with HMAC-SHA256 in the `X-PeterShip-Signature` header.",
     "contact": { "name": "The store", "url": "https://goinpostalforsythe.com/contact" },
-    "license": { "name": "PeterShip Proprietary License", "url": "https://github.com/wbp318/goin-postal-forsythe/blob/main/shipping-client/LICENSE" }
+    "license": { "name": "PeterShip Proprietary License" }
   },
   "servers": [{ "url": "https://goinpostalforsythe.com/api/v1", "description": "Goin' Postal Forsythe. Another store running PeterShip has its own host with the same paths." }],
   "security": [{ "bearer": [] }],

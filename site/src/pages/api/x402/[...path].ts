@@ -35,8 +35,7 @@ export const ALL: APIRoute = async ({ request, params }) => {
       return json({ mode, network: env.X402_NETWORK || 'base', pay_to: env.X402_PAY_TO ?? null, currency: 'USDC', prices: { ...X402_PRICES, shipments: 'the label price, quoted per call' },
         endpoints: ['GET /api/x402/store', 'POST /api/x402/rates', 'GET /api/x402/track/:id', 'POST /api/x402/shipments', 'POST /api/x402/shipments/:id/void'],
         how: 'Call an endpoint; a 402 answer carries the price and terms; retry with the signed payment in the X-PAYMENT header (PAYMENT-SIGNATURE also accepted). Receipts come back in PAYMENT-RESPONSE.',
-        refunds: 'A label can be voided within 24 hours if unused; the USDC goes back to the paying address. Store facts, rates and tracking are not refundable.',
-        docs: 'https://github.com/wbp318/goin-postal-forsythe/blob/main/monetization/x402/README.md' });
+        refunds: 'A label can be voided within 24 hours if unused; the USDC goes back to the paying address. Store facts, rates and tracking are not refundable.' });
     }
 
     if (request.method === 'GET' && path === 'store') {
