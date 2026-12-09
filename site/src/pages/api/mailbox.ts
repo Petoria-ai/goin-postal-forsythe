@@ -17,7 +17,7 @@ import {
   countItemsIn, listMailboxItems, getMailboxItem, deleteMailboxItem, clearMailboxItems, getMailboxSettings, saveMailboxSettings,
   listMailboxCharges, settleMailboxCharges, addMailboxForward, listMailboxForwards, setMailboxForward, activeBox, photosForBox, moveMailboxItem, exportTable,
   addMailboxName, listMailboxNames, deleteMailboxName, listDocDates, listAllMailboxDocs, latestPhotoIdExpiry, setKeyDeposit, listKeyDeposits, listVirtual, docOwner, virtualDocKey, addBoxPickup, listBoxPickups, deleteBoxPickup, pickupsByBox,
-  paidPrepayFor, createPrepay, applyPrepay, addMailboxCharge , listDepositTx, attachDepositToBox, type DepositTx, type MailboxCharge } from '../../shipping/store';
+  mailboxesFor, paidPrepayFor, createPrepay, applyPrepay, addMailboxCharge , listDepositTx, attachDepositToBox, type DepositTx, type MailboxCharge } from '../../shipping/store';
 import { SIZES, sizeById, sizeForBox, isTerm, priceFor, addMonths, day, isDay, boxStatus, dueReminder, mailAction, onExpiredList, HOLD_MONTHS, KEEP_MONTHS, vnoMatches } from '../../lib/mailbox';
 import { sendReminder, reminderFor, sendDueReminders, holdEndNotices, extendedDate, logMail, chargeOverages, billOverages, autoRenewals, balanceFor, packageJobs, ID_WARN_DAYS, sendIdNoticeNow, idExpiryNotices } from '../../lib/mailboxJobs';
 import { fullness, packageState, daysHeld, PKG, checkReason, pendingClaim, idState } from '../../lib/mailbox';
@@ -86,6 +86,13 @@ export const POST: APIRoute = async ({ request }) => {
         return json({ ok: true, url: await createCardSetup(env, { customer_id: me.id, stripe_customer_id: sc, added_by: 'customer', back: 'account' }) });
       }
       if (b.action === 'card_remove') {
+        // The card stays on file while they rent a box (Peter, Dec 9 2026: "if they remove their card, it's not fair if
+        // we gotta charge their overage and cant"). Replacing it with another card is fine (card_setup); turning off
+        // automatic renewal is fine. It can come off once every box has ended and nothing is owed.
+        if ((await mailboxesFor(env, me.id)).some((x) => x.status !== 'closed'))
+          return json({ error: 'Your card stays on file while you rent a mailbox, for its fees. You can replace it with another card, or turn off automatic renewal. It can be removed once your rental ends.', code: 'card_required' }, 400);
+        if ((await balanceFor(env, me.id)).due > 0)
+          return json({ error: 'Please pay your balance first, then you can remove your card.', code: 'balance_due' }, 400);
         await saveMailboxSettings(env, me.id, { payment_method_id: null, card_brand: null, card_last4: null, card_exp: null, autorenew: 0 });
         await logAudit(env, { id: null, name: 'Customer (online)' }, 'mailbox.card_removed', me.id, null);
         return json({ ok: true });

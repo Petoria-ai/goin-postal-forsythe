@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import { env } from 'cloudflare:workers';
 import { fullness, reminderText, day, addMonths, packageFeesDue, packageState } from '../src/lib/mailbox';
-import { upsertCustomer, assignMailbox, addStaff, getMailbox, getMailboxSettings, listMailboxCharges, listAudit, addMailboxItem } from '../src/shipping/store';
+import { upsertCustomer, assignMailbox, addStaff, getMailbox, getMailboxSettings, updateMailbox, mailboxesFor, settleMailboxCharges, listMailboxCharges, listAudit, addMailboxItem } from '../src/shipping/store';
 import { hashPin } from '../src/lib/auth';
 import { signSession } from '../src/lib/session';
 import { chargeOverages, autoRenewals, packageJobs } from '../src/lib/mailboxJobs';
@@ -130,7 +130,17 @@ describe('mail log, card and billing', () => {
     expect(open.map((x: any) => [x.box_no, x.address])).toEqual([[1199, '123 Main St, Ruston, LA 71270']]);
     await call({ pin: '6666', action: 'forward_set', id: f.body.forward.id, status: 'done' });
     expect((await call({ pin: '6666', action: 'list' })).body.forwards).toEqual([]);
-    await call({ action: 'card_remove' }, cookie);
+    // The card stays on file while the box is rented (Peter, Dec 9 2026); it can come off once the box has ended.
+    const before = (await getMailboxSettings(env as any, cust)).payment_method_id;
+    const kept = await call({ action: 'card_remove' }, cookie);
+    expect([kept.status, kept.body.code]).toEqual([400, 'card_required']);
+    expect((await getMailboxSettings(env as any, cust)).payment_method_id).toBe(before);
+    for (const x of await mailboxesFor(env as any, cust)) await updateMailbox(env as any, x.id, { status: 'closed' });
+    const off = await call({ action: 'card_remove' }, cookie);
+    if (off.body.code === 'balance_due') { // fees still owed: they're paid first
+      for (const c of await listMailboxCharges(env as any, { customer_id: cust })) if (c.status === 'unbilled' || c.status === 'failed') await settleMailboxCharges(env as any, [c.id], 'paid_counter', 'test');
+      expect((await call({ action: 'card_remove' }, cookie)).status).toBe(200);
+    } else expect(off.status).toBe(200);
     expect(await getMailboxSettings(env as any, cust)).toMatchObject({ payment_method_id: null, autorenew: 0 });
     expect((await call({ action: 'set_prefs', autorenew: true }, cookie)).status).toBe(400); // needs a card
   });
