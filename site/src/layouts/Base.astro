@@ -166,8 +166,7 @@ import PrintArt from '../components/PrintArt.astro';
               <a href="/account#orders" data-i18n="nav.allships">View all shipments</a>
             </div>
           </div>
-          <!-- Printing is the catalog bar below (Nov 25 2026); Hours and Contact are one link; Account is the "Hi" button;
-               About PeterShip is in the footer. -->
+          <!-- Printing is the catalog bar below (Nov 25 2026); Hours and Contact are one link; Account is the "Hi" button. -->
           <!-- Mailboxes menu (Peter, Nov 28 2026): physical and virtual side by side, same behavior as Tracking. -->
           <div class="nav-drop" id="mbDrop">
             <a href="/mailboxes" aria-current={cur('/mailboxes') ?? cur('/mailbox')} data-i18n="nav.mailboxes">Mailboxes</a>
@@ -237,14 +236,12 @@ import PrintArt from '../components/PrintArt.astro';
           <div class="foot-carriers"><span data-i18n="carr.footer">Authorized shipping location for</span><CarrierBadges /></div>
           {store.name} · {store.address}.
           <span data-i18n="footer">Goin' Postal's name and logo belong to GP Brands. Independently owned and operated.</span>
-          · <a href="/petership" data-i18n="nav.about">About PeterShip</a>
           · <a href="/counter" data-i18n="st.in.link">Staff sign-in</a>
         </div>
       </footer>
     ) : (
       <SiteFooter>
         <div class="foot-carriers"><span data-i18n="carr.footer">Authorized shipping location for</span><CarrierBadges /></div>
-        <p class="small"><a href="/petership" data-i18n="nav.about">About PeterShip</a></p>
       </SiteFooter>
     )}
     {!priv && <ConsentBanner />}

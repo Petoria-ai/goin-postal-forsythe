@@ -6,6 +6,10 @@ import { store } from '../data/store';
 import pkg from '../../package.json';
 // The badge shows the release the site is running; bump site/package.json with every tag (CLAUDE.md release flow).
 const version = 'v' + pkg.version;
+// Off while online shipping is off (Peter, Dec 9 2026: "we could eliminate about petership honestly... we already
+// have a about page in the footer"). The page describes online labels, business accounts, connectors and the API,
+// none of which customers can use yet, so its address goes to /about until store.onlineShipping is switched on.
+if (!store.onlineShipping) return Astro.redirect('/about');
 ---
 <Base title={`PeterShip · ${store.name}`} description="PeterShip is Goin' Postal Monroe's own shipping software: compare USPS, UPS, FedEx and DHL, buy labels online, business accounts, batch shipping, returns, pickups and a public API.">
   <section class="ps-hero" aria-labelledby="ps-h1">
