@@ -16,7 +16,8 @@ import { mailboxesFor, waitingReservation, getRenewal, countItemsIn, listMailbox
 import MailboxDashboard from '../../components/MailboxDashboard.astro';
 import { listFaxes, paidPrepayFor, listDepositTx } from '../../shipping/store';
 import { depositState } from '../../lib/keyDeposits';
-import { onlineFaxOn } from '../../lib/siteSettings';
+import { onlineFaxOn, onlineLabelsOn } from '../../lib/siteSettings';
+import { printView } from '../../lib/printGate';
 import { formatFaxNumber } from '../../lib/fax';
 import { SIZES, sizeById, addressFor, boxStatus, day, priceFor, idState } from '../../lib/mailbox';
 import { extendedDate, balanceFor } from '../../lib/mailboxJobs';
@@ -70,6 +71,12 @@ const keys = biz ? (await listApiKeys(env, biz.id)).filter((k) => k.active) : []
 const fmt = (iso: string) => iso.slice(0, 10);
 // Online faxes (Peter, Dec 3 2026): the last few under My orders, shown while faxing is on or once the account has any.
 const faxOn = await onlineFaxOn(env);
+// My orders and My designs follow the owners' switches (Peter, Dec 9 2026: "since i have printing and shipping turned
+// off. my orders and my designs need to not be there until i turn the switch back on"). Printing on (or previewed by
+// staff) brings back My designs and the business-card orders; online labels on brings back the shipping orders.
+const printOn = (await printView(env, Astro.request)) !== 'off';
+const shipOn = await onlineLabelsOn(env);
+const ordersOn = printOn || shipOn;
 const myFaxes = me ? await listFaxes(env, { customer_id: me.id, limit: 25 }) : [];
 const consent = me ? await marketingConsent(env, me.id) : null;
 // Saved designs (Peter, Nov 15 2026): business cards today; t-shirts, banners, yard signs and promo items join
@@ -110,10 +117,10 @@ import { phoneLoginReady } from '../../lib/phoneLogin';
 const phoneOk = phoneLoginReady(env);
 import SmsTermsLinks from '../../components/SmsTermsLinks.astro';
 ---
-<Base title={`Your account · ${store.name}`} description="Sign in with your email, keep your addresses, see your orders, ship again in two clicks.">
+<Base title={`Your account · ${store.name}`} description={ordersOn ? "Sign in with your email, keep your addresses, see your orders, ship again in two clicks." : "Sign in with your email to see your mailbox, your faxes and your receipts."}>
   <section class="hero">
     <h1 data-i18n={me ? 'acct.h1' : 'acct.signin'}>{me ? 'Your account' : 'Sign in'}</h1>
-    <p class="lead" data-i18n={me ? 'acct.lead.in' : 'acct.lead'}>{me ? 'Your profile, orders, designs and addresses.' : 'Sign in with your email and password, or create a free account.'}</p>
+    <p class="lead" data-i18n={me ? (ordersOn ? 'acct.lead.in' : 'acct.lead.in2') : 'acct.lead'}>{me ? (ordersOn ? 'Your profile, orders, designs and addresses.' : 'Your profile, mailbox, faxes and addresses.') : 'Sign in with your email and password, or create a free account.'}</p>
     {expired && <p class="card" data-i18n="acct.expired">That link has expired or was already used. Ask for a new one.</p>}
   </section>
   {!me ? (
@@ -165,8 +172,8 @@ import SmsTermsLinks from '../../components/SmsTermsLinks.astro';
          land in the right place. Without JavaScript every section shows, one under another. -->
     <nav class="acct-tabs" role="tablist" aria-label="Account">
       <a href="#profile" role="tab" data-tab="profile" data-i18n="acct.tab.profile">Profile</a>
-      <a href="#orders" role="tab" data-tab="orders" data-i18n="acct.tab.orders">My orders</a>
-      <a href="#designs" role="tab" data-tab="designs" data-i18n="acct.tab.designs">My designs</a>
+      {ordersOn && <a href="#orders" role="tab" data-tab="orders" data-i18n="acct.tab.orders">My orders</a>}
+      {printOn && <a href="#designs" role="tab" data-tab="designs" data-i18n="acct.tab.designs">My designs</a>}
       <a href="#addresses" role="tab" data-tab="addresses" data-i18n="acct.tab.addresses">Addresses</a>
       <!-- Always there (Dec 7 2026, Peter: "a "My Mailbox" and "My Faxes" button regardless if they have a mailbox or done
            a fax"): empty, each one says what it is and how to start. -->
@@ -212,18 +219,21 @@ import SmsTermsLinks from '../../components/SmsTermsLinks.astro';
       </div>
       </div>
     </section>
+    {ordersOn && (
     <section class="acct-panel" id="orders" data-panel="orders" role="tabpanel">
-      <div class="card">
+      {printOn && <div class="card">
         <h3 data-i18n="acct.myorders.cards">Business cards</h3>
         {!cardOrders.length && <p class="muted" data-i18n="acct.nocards">No card orders yet.</p>}
         {cardOrders.length > 0 && <table class="list">{cardOrders.map((o) => <tr><td>{fmt(o.created_at)}</td><td><a href={`/cards/done?order=${o.id}`}>{o.id}</a></td><td>{o.quantity} <span data-i18n="shop.cards">cards</span></td><td>${cardTotal(o).toFixed(2)}</td><td><span class={`acct-status s-${o.status}`} data-i18n={`acct.cs.${o.status}`}>{o.status}</span></td></tr>)}</table>}
-      </div>
-      <div class="card">
+      </div>}
+      {shipOn && <div class="card">
         <h3 data-i18n="acct.myorders.h">Shipping</h3>
         {!quotes.length && <p class="muted" data-i18n="acct.noorders">No orders yet under this email.</p>}
         <table class="list">{quotes.map((q) => <tr><td>{fmt(q.created_at)}</td><td><a href={q.shipment_status ? `/track?q=${q.id}` : `/ship/done?order=${q.id}`}>{q.id}</a></td><td>{q.carrier} {q.service}</td><td>{q.destination}</td><td>${Number(q.price).toFixed(2)}</td><td>{q.shipment_status ?? q.status}</td><td>{q.shipment_status && q.shipment_status !== 'voided' ? <button type="button" class="btn small kraft" data-resend={q.id} data-i18n="acct.resend">Email me the label again</button> : null}</td></tr>)}</table>
-      </div>
+      </div>}
     </section>
+    )}
+    {printOn && (
     <section class="acct-panel" id="designs" data-panel="designs" role="tabpanel">
       <div class="card">
         <h3 data-i18n="saved.h">Your saved designs</h3>
@@ -257,6 +267,7 @@ import SmsTermsLinks from '../../components/SmsTermsLinks.astro';
         <p id="savedMsg" role="alert"></p>
       </div>
     </section>
+    )}
     <section class="acct-panel" id="faxes" data-panel="faxes" role="tabpanel">
       {myFaxes.length ? <div class="card">
         <h3 data-i18n="fax.yours">Your faxes</h3>

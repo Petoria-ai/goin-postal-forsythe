@@ -49,17 +49,14 @@ describe('mailbox sizes, prices and dates', () => {
     expect(boxStatus({ status: 'closed', paid_through: '2026-11-14' }, '2026-11-15')).toBe('closed');
   });
 
-  it('sends each reminder once: 2 months, 1 month, 1 week, and after it lapses', () => {
+  it('sends each reminder once: 1 month before, and after it lapses (Peter, Dec 9 2026)', () => {
     const b = { status: 'active', paid_through: '2026-12-31', reminders: [] as string[] };
     expect(dueReminder(b, '2026-10-15')).toBeNull(); // 77 days out
-    expect(dueReminder(b, '2026-11-15')).toBe('2026-12-31:60'); // 46 days out: the last two months
-    b.reminders.push('2026-12-31:60');
-    expect(dueReminder(b, '2026-11-20')).toBeNull();
+    expect(dueReminder(b, '2026-11-15')).toBeNull(); // 46 days out: no 2-month reminder any more
     expect(dueReminder(b, '2026-12-01')).toBe('2026-12-31:30');
     b.reminders.push('2026-12-31:30');
     expect(dueReminder(b, '2026-12-10')).toBeNull();
-    expect(dueReminder(b, '2026-12-24')).toBe('2026-12-31:7');
-    b.reminders.push('2026-12-31:7');
+    expect(dueReminder(b, '2026-12-24')).toBeNull(); // no 1-week reminder any more
     expect(dueReminder(b, '2026-12-31')).toBeNull();
     expect(dueReminder(b, '2027-01-01')).toBe('2026-12-31:over');
     b.reminders.push('2026-12-31:over');
@@ -68,8 +65,10 @@ describe('mailbox sizes, prices and dates', () => {
     expect(dueReminder({ ...b, status: 'closed', reminders: [] }, '2026-12-24')).toBeNull();
   });
 
-  it('a missed 30-day reminder doesn\'t pile up with the 7-day one', () => {
-    expect(dueReminder({ status: 'active', paid_through: '2026-12-31', reminders: [] }, '2026-12-26')).toBe('2026-12-31:7');
+  it('a box that missed its 1-month reminder still gets it in the last month, once', () => {
+    const b = { status: 'active', paid_through: '2026-12-31', reminders: ['2026-12-31:60'] };
+    expect(dueReminder(b, '2026-12-26')).toBe('2026-12-31:30');
+    expect(dueReminder({ ...b, reminders: [...b.reminders, '2026-12-31:30'] }, '2026-12-26')).toBeNull();
   });
 
   it('writes plain reminder words', () => {
@@ -175,7 +174,7 @@ describe('mailbox API', () => {
     const box = await assignMailbox(env as any, { box_no: 1105, customer_id: customerId, size: 'small', term: 6, start_date: today, paid_through: in5 });
     const first = await call({ action: 'send_due', pin: '1234' });
     expect(first.status).toBe(200);
-    expect(first.body.sent).toEqual([{ box_no: 1105, name: 'Mailbox Tester', key: `${in5}:7`, sms: true, email: true }]);
+    expect(first.body.sent).toEqual([{ box_no: 1105, name: 'Mailbox Tester', key: `${in5}:30`, sms: true, email: true }]);
     const second = await call({ action: 'send_due', pin: '1234' });
     expect(second.body.sent).toEqual([]);
     expect((await listAudit(env as any)).some((a) => a.action === 'mailbox.send_due')).toBe(true);

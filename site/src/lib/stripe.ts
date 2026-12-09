@@ -219,7 +219,7 @@ export async function cardFromPayment(env: Env, session: any): Promise<{ payment
 // only Stripe's ids and the brand, last 4 and expiry. Renewals and overage fees are then charged off-session.
 // Peter, Nov 16 2026: saving a card turns automatic renewal on, so the words say so plainly (price and timing are on
 // the dashboard next to the button). Turning it off is one switch on the dashboard or at the counter.
-export const CARD_CONSENT = 'Saving this card turns on automatic renewal: Goin\u2019 Postal will charge it your mailbox price each time your term (6 months or 1 year) ends, until you turn it off, plus 45 cents for each piece of mail over your box\u2019s limit. We remind you 2 months, 1 month and 1 week before each renewal. Turn it off any time on your mailbox dashboard or at the counter.';
+export const CARD_CONSENT = 'Saving this card turns on automatic renewal: Goin\u2019 Postal will charge it your mailbox price each time your term (6 months or 1 year) ends, until you turn it off, plus 45 cents for each piece of mail over your box\u2019s limit. We remind you 1 month before each renewal. Turn it off any time on your mailbox dashboard or at the counter.';
 
 /** The Stripe customer for a holder, created the first time. Null in mock mode. */
 export async function ensureStripeCustomer(env: Env, c: { id: string; name: string; email: string | null; phone: string | null }, existing: string | null): Promise<string | null> {

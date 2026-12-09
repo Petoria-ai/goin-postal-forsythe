@@ -1,6 +1,6 @@
 // The site's Cloudflare Worker entry (Peter, Nov 17 2026). Pages and APIs are Astro's own handler, unchanged;
 // this adds a `scheduled` handler for the daily jobs in wrangler.jsonc "triggers.crons":
-//   15:00 UTC (9 am Central in winter, 10 am in summer): mailbox renewal reminders (60, 30 and 7 days before,
+//   15:00 UTC (9 am Central in winter, 10 am in summer): mailbox renewal reminders (30 days before,
 //   and the day after a box lapses), each sent once. Staff can still press Send due reminders on
 //   /counter/mailboxes; a reminder already sent is never sent twice. Automatic renewals (card on file, renewal on)
 //   on the paid-through date, and overage fees (45 cents a piece over the box's limit) charged to the card on file. Then an email to STAFF_EMAIL listing the boxes
