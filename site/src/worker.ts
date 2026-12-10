@@ -7,7 +7,7 @@
 //   whose 6-month mail hold ended (once each), so their mail goes back to the sender.
 import astro from '@astrojs/cloudflare/entrypoints/server';
 import { gatePrint } from './lib/printGate';
-import { sendDueReminders, holdEndNotices, autoRenewals, billOverages, packageJobs, idExpiryNotices } from './lib/mailboxJobs';
+import { sendDueReminders, holdEndNotices, autoRenewals, billOverages, packageJobs, idExpiryNotices, unpaidFeeJobs } from './lib/mailboxJobs';
 
 export default {
   // Every request goes through here (assets.run_worker_first), so the pages built ahead get the print shop switch too.
@@ -21,8 +21,9 @@ export default {
       (e) => console.error('mailbox reminders failed:', e),
     ));
     // Automatic renewals due today, then package fees and notices, then the day's fees charged to the cards on file.
-    ctx.waitUntil(autoRenewals(env).then(() => packageJobs(env)).then(() => billOverages(env)).then(
-      (r) => console.log(`mailbox billing: ${r.paid} overage charges, $${r.total}`),
+    // Then fees unpaid for 14 days: taken from the key deposit, and what's left puts the mail on hold (Dec 10 2026).
+    ctx.waitUntil(autoRenewals(env).then(() => packageJobs(env)).then(() => billOverages(env)).then(async (r) => { const u = await unpaidFeeJobs(env); return { ...r, ...u }; }).then(
+      (r) => console.log(`mailbox billing: ${r.paid} overage charges, $${r.total}; on hold ${r.held}, from deposits $${r.from_deposit}`),
       (e) => console.error('mailbox billing failed:', e),
     ));
     // IDs on file that expire within 30 days, or have expired.

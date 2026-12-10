@@ -7,7 +7,7 @@
 // line (the deposit goes down) and the fee is recorded as paid_deposit (revenue at that moment). What's left of a fee
 // is paid at the register or charged to the card on file. When a box ends the deposit is refunded, all or part.
 import rules from '../data/mailboxes.json';
-import { addDepositTx, listDepositTx, setKeyDeposit, addMailboxCharge, logAudit, listKeyDeposits, getPrepay, type DepositTx, type MailboxRow, type MailboxCharge } from '../shipping/store';
+import { addDepositTx, listDepositTx, setKeyDeposit, addMailboxCharge, settleMailboxCharges, logAudit, listKeyDeposits, getPrepay, type DepositTx, type MailboxRow, type MailboxCharge } from '../shipping/store';
 import { refundPayment } from './stripe';
 
 const r = rules as unknown as { key_deposit: number; extra_key: number; lost_key: number; rekey: number };
@@ -67,6 +67,29 @@ export async function keyFee(env: Env, who: Who, box: MailboxRow, kind: KeyFeeKi
   await logAudit(env, who, 'mailbox.key_fee', `#${box.box_no}`, `${KEY_FEE_NAMES[kind]} $${fee.toFixed(2)}${used ? ` · $${used.toFixed(2)} from the deposit` : ''}${rest ? ` · $${rest.toFixed(2)} ${o.rest === 'register' ? 'paid at the register' : 'to the card on file'}` : ''}`);
   const state = await syncFlag(env, box, who.name);
   return { fee, from_deposit: used, rest, rest_to: rest > 0 ? o.rest : null, deposit: state };
+}
+
+/**
+ * Unpaid mailbox fees taken from the deposit (Peter, Dec 10 2026: "we can possibly work something out that it takes
+ * out of their deposit"). Oldest first, whole fees only, as far as the deposit goes: each one gets an "apply" line in
+ * the ledger (the deposit goes down) and is marked paid_deposit (revenue at that moment). A fee bigger than what is
+ * left stays unpaid. Returns what was taken.
+ */
+export async function feesFromDeposit(env: Env, who: Who, box: MailboxRow, unpaid: MailboxCharge[]) {
+  let held = depositState(await listDepositTx(env, { mailbox_id: box.id })).held;
+  const taken: MailboxCharge[] = [];
+  for (const c of [...unpaid].sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id - b.id)) {
+    if (c.amount > held + 0.001) continue;
+    await addDepositTx(env, { customer_id: box.customer_id, mailbox_id: box.id, box_no: box.box_no, kind: 'apply', amount: c.amount, method: 'deposit', ref: c.kind, note: c.description.slice(0, 200), by_name: who.name });
+    await settleMailboxCharges(env, [c.id], 'paid_deposit', 'key deposit');
+    held = round(held - c.amount); taken.push(c);
+  }
+  const total = round(taken.reduce((a, c) => a + c.amount, 0));
+  if (taken.length) {
+    await logAudit(env, who, 'mailbox.fees_from_deposit', `#${box.box_no}`, `$${total.toFixed(2)} for ${taken.length} unpaid fee${taken.length === 1 ? '' : 's'}`);
+    await syncFlag(env, box, who.name);
+  }
+  return { taken, total, held };
 }
 
 /**

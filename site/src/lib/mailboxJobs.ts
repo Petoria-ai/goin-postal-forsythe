@@ -2,6 +2,8 @@
 // recording an online renewal once Stripe says it's paid. Shared by /api/mailbox (staff buttons and the
 // customer's Renew online), /api/mock-paid and the Stripe webhook, and the daily scheduled run in src/worker.ts.
 // Everything takes env as an argument (no cloudflare:workers import) so the scheduled run can call it too.
+import mailboxRules from '../data/mailboxes.json';
+import { feesFromDeposit, KEY_DEPOSIT } from './keyDeposits';
 import { store } from '../data/store';
 import { sendEmail, sendSms } from '../shipping/notify';
 import { getCustomer, listActiveMailboxes, listAllMailboxes, updateMailbox, getMailbox, logAudit, claimRenewal, getRenewal, setRenewalPaidThrough, type MailboxRow,
@@ -120,7 +122,7 @@ export async function holdEndNotices(env: Env, today = day(new Date())) {
 const AUTO = { id: null, name: 'Daily billing (automatic)' };
 /** Charges billed together to the card on file each morning (renewals are charged on their own). */
 // Key and lock fees (Dec 7 2026) left to the card on file are billed with the other fees.
-const FEE_KINDS: string[] = ['overage', 'package', 'storage', 'extra_key', 'lost_key', 'rekey'];
+export const FEE_KINDS: string[] = ['overage', 'package', 'storage', 'extra_key', 'lost_key', 'rekey'];
 const when = (ymd: string) => new Date(ymd + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
 
 /**
@@ -273,7 +275,7 @@ export async function confirmCardSetup(env: Env, sessionId: string, onlyFor?: st
   if (!stripe) return null;
   const s: any = await stripe.checkout.sessions.retrieve(sessionId);
   const ref = String(s.client_reference_id ?? '');
-  if (s.mode !== 'setup' || s.status !== 'complete' || !ref.startsWith('MCARD-')) return null;
+  if (s.status !== 'complete' || !ref.startsWith('MCARD-')) return null; // setup mode before Dec 10 2026, payment mode (card check) since
   const customerId = ref.slice(6);
   if (onlyFor && onlyFor !== customerId) return null;
   const card = await cardFromSetup(env, s);
@@ -443,4 +445,63 @@ export async function confirmReservationPayment(env: Env, sessionId: string, onl
   const p = await getPrepay(env, ref);
   if (!p || p.customer_id !== onlyFor) return null;
   return payReservation(env, ref, s);
+}
+
+// ---- Unpaid fees: from the deposit, then the mail is held (Peter, Dec 10 2026) -------------------------------
+// "i think holding the mail when fees go unpaid is a smart idea". A fee still unpaid (declined, or no card) for
+// unpaid_fee_hold_days days (mailboxes.json, 14) is first taken from the key deposit. Whatever the deposit can't
+// cover puts the holder's mail on hold: staff see it in red on Counter -> Mailboxes, the holder sees it on their
+// mailbox page and gets one email, and mail and packages are handed over only once the balance is paid.
+export const UNPAID_HOLD_DAYS: number = Number((mailboxRules as any).unpaid_fee_hold_days ?? 14);
+
+/** Whether a holder's mail is on hold for unpaid fees: any fee unpaid for UNPAID_HOLD_DAYS days or more. */
+export function feeHold(charges: MailboxCharge[], today: string) {
+  const unpaid = charges.filter((c) => FEE_KINDS.includes(c.kind) && (c.status === 'unbilled' || c.status === 'failed'));
+  const cutoff = addDays(today, -UNPAID_HOLD_DAYS);
+  const late = unpaid.filter((c) => c.created_at.slice(0, 10) <= cutoff);
+  const due = Math.round(unpaid.reduce((a, c) => a + c.amount, 0) * 100) / 100;
+  const since = late.length ? late.map((c) => c.created_at.slice(0, 10)).sort()[0] : null;
+  return { on: late.length > 0, due, since, late };
+}
+const addDays = (ymd: string, n: number) => new Date(Date.parse(ymd + 'T00:00:00Z') + n * 86_400_000).toISOString().slice(0, 10);
+
+/** Once a day (src/worker.ts): late fees from the deposit, then the hold and its one email per holder. */
+export async function unpaidFeeJobs(env: Env, today = day(new Date())) {
+  const who = { id: null, name: 'Daily billing (automatic)' };
+  const all = await listMailboxCharges(env, {});
+  const byCustomer = new Map<string, MailboxCharge[]>();
+  for (const c of all) (byCustomer.get(c.customer_id) ?? byCustomer.set(c.customer_id, []).get(c.customer_id)!).push(c);
+  const held: string[] = [];
+  let fromDeposit = 0;
+  for (const [customerId, charges] of byCustomer) {
+    let h = feeHold(charges, today);
+    if (!h.on) continue;
+    const boxes = await mailboxesFor(env, customerId);
+    const c = await getCustomer(env, customerId);
+    // 1. The key deposit pays what it can, box by box (a fee is paid from its own box's deposit, then any other box's).
+    const took: MailboxCharge[] = [];
+    for (const b of [...boxes].sort((x, y) => (x.status === 'closed' ? 1 : 0) - (y.status === 'closed' ? 1 : 0))) {
+      const left = h.late.filter((x) => !took.includes(x)).sort((x, y) => (x.mailbox_id === b.id ? 0 : 1) - (y.mailbox_id === b.id ? 0 : 1));
+      const r = await feesFromDeposit(env, who, b, left);
+      took.push(...r.taken);
+    }
+    if (took.length) {
+      const total = Math.round(took.reduce((a, x) => a + x.amount, 0) * 100) / 100;
+      fromDeposit += total;
+      if (c?.email) await sendEmail(env, c.email, `We used ${money(total)} of your key deposit`, `Some mailbox fees were unpaid for ${UNPAID_HOLD_DAYS} days, so we took ${money(total)} from your key deposit to pay them:\n\n${took.map((x) => `- ${x.description}: ${money(x.amount)}`).join('\n')}\n\nPlease top your deposit back up to ${money(KEY_DEPOSIT)} at the counter. Questions? Call us at ${store.phone}.`).catch(() => {});
+      h = feeHold((await listMailboxCharges(env, { customer_id: customerId })), today);
+    }
+    if (!h.on) continue;
+    // 2. Still unpaid: the mail is on hold. One email per hold (keyed by its first late fee).
+    const key = `feehold:${h.late.map((x) => x.id).sort((a, b) => a - b)[0]}`;
+    const open = boxes.filter((b) => b.status !== 'closed');
+    held.push(`${c?.name ?? customerId} (${open.map((b) => `#${b.box_no}`).join(', ') || 'no open box'}): ${money(h.due)}`);
+    const first = open[0];
+    if (!first || (JSON.parse(first.reminders) as string[]).includes(key)) continue;
+    if (c?.email) await sendEmail(env, c.email, `Your mail is on hold: ${money(h.due)} unpaid`, `Your mailbox fees of ${money(h.due)} have been unpaid since ${when(h.since!)}, so we are holding your mail and packages at the counter until they're paid.\n\nTo pay: replace your card on your mailbox page (${env.SITE_URL}/account#mailbox), and we'll charge it right away, or pay at the counter.\n\nQuestions? Call us at ${store.phone}.`).catch(() => {});
+    await updateMailbox(env, first.id, { reminders: JSON.stringify([...(JSON.parse(first.reminders) as string[]), key].slice(-60)) });
+    await logAudit(env, who, 'mailbox.fee_hold', customerId, `${money(h.due)} unpaid since ${h.since}`);
+  }
+  if (held.length && env.STAFF_EMAIL) await sendEmail(env, env.STAFF_EMAIL, `Mail on hold for unpaid fees: ${held.length}`, `Hand over mail and packages only after the balance is paid:\n\n${held.join('\n')}\n\n${env.SITE_URL}/counter/mailboxes`).catch(() => {});
+  return { held: held.length, from_deposit: Math.round(fromDeposit * 100) / 100 };
 }

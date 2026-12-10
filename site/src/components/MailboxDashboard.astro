@@ -4,6 +4,7 @@
 // then rows that open: Request mail forwarding, Manage subscription, Billing history, Notification preferences,
 // Recent mail. Every button calls /api/mailbox with the session cookie; the page reloads to show the result.
 import type { MailboxRow, MailboxItem, MailboxSettings, MailboxCharge, MailboxRenewal, MailboxForward } from '../shipping/store';
+import { feeHold } from '../lib/mailboxJobs';
 import { addressFor, fullness, OVERAGE_FEE, priceFor, money, boxStatus, day, PKG, packageState, pendingClaim } from '../lib/mailbox';
 import { store } from '../data/store';
 
@@ -23,6 +24,7 @@ interface Props {
   deposit?: { held: number; paid_at: string | null } | null;
 }
 const { box: b, firstName, counts, items, settings: st, balance, renewals, forwards, renewOptions, longDate, photos, idState: ids, deposit } = Astro.props;
+const hold = b.status === 'closed' ? null : feeHold(balance.charges, day(new Date())); // Dec 10 2026: mail on hold for unpaid fees
 const photoUrl = (itemId: number) => (photos[itemId] ? `/api/mailbox-photo?id=${photos[itemId]}` : null);
 const state = boxStatus(b, day(new Date()));
 // Letters fill the box; packages have their own rules (2 free at a time, 5 free days, then $1 a day up to $10).
@@ -109,6 +111,7 @@ import SmsTermsLinks from './SmsTermsLinks.astro';
     <div><dt data-i18n="mbd.card">Card on file</dt><dd>{hasCard ? <>{(st.card_brand ?? '').toUpperCase()} •••• {st.card_last4} <span class="muted">({st.card_exp})</span></> : <span class="muted" data-i18n="mbd.nocard">No card</span>}</dd></div>
     {balance.due > 0 && <div class="mbd-due"><dt data-i18n="mbd.balance">Balance due</dt><dd>{money(balance.due)}</dd></div>}
   </dl>
+  {hold?.on && <p class="mbd-warn over"><strong data-i18n="mbd.feehold.h">Your mail is on hold.</strong> <span data-i18n="mbd.feehold.p">Some fees have been unpaid for 14 days, so we're holding your mail and packages at the counter until your balance is paid. Replace your card below and we'll charge it right away, or pay at the counter.</span> <strong>{money(hold.due)}</strong></p>}
   {balance.declined && <p class="mbd-warn over" data-i18n="mbd.declined">Your card was declined. Please add a new card or pay at the counter.</p>}
   {balance.due > 0 && !balance.declined && <p class="muted mbd-small" data-i18n={hasCard ? 'mbd.balance.card' : 'mbd.balance.counter'}>{hasCard ? 'Charged to your card soon.' : 'Pay at the counter, or add a card.'}</p>}
 

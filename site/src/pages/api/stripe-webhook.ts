@@ -22,7 +22,7 @@ export const POST: APIRoute = async ({ request }) => {
   if (event.type === 'checkout.session.completed') {
     const session: any = event.data.object;
     const ref: string = session.client_reference_id ?? '';
-    if (ref.startsWith('MCARD-') && session.mode === 'setup') { // a mailbox holder saved a card (Peter, Nov 16 2026)
+    if (ref.startsWith('MCARD-')) { // a mailbox holder saved a card (Peter, Nov 16 2026); since Dec 10 2026 with a card-check hold, released in cardFromSetup
       const card = await cardFromSetup(env, session);
       if (card) await saveCard(env, ref.slice(6), card, session.metadata?.added_by || 'customer', session.customer ? String(session.customer) : null);
       return new Response('ok');

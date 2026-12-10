@@ -461,6 +461,8 @@ import MailboxDocs from '../../components/MailboxDocs.astro';
           const needs = [
             ...(x.missing_docs?.length ? [tf('st.need.docs', { list: x.missing_docs.map((k: string) => t(`st.doc.kind.${k}`)).join(', ') })] : []),
             ...(!(x.deposit?.held > 0) ? [t('st.need.key')] : []),
+            // Fees unpaid 14 days (Dec 10 2026): hand over mail and packages only after the balance is paid.
+            ...(x.fee_hold ? [tf('st.need.feehold', { amt: `$${Number(x.fee_hold.due).toFixed(2)}`, since: x.fee_hold.since })] : []),
           ];
           if (needs.length) {
             tr.classList.add('mb-needs');

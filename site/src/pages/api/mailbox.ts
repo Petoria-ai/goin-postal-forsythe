@@ -19,7 +19,7 @@ import {
   addMailboxName, listMailboxNames, deleteMailboxName, listDocDates, listAllMailboxDocs, latestPhotoIdExpiry, setKeyDeposit, listKeyDeposits, listVirtual, docOwner, virtualDocKey, addBoxPickup, listBoxPickups, deleteBoxPickup, pickupsByBox,
   mailboxesFor, paidPrepayFor, createPrepay, applyPrepay, addMailboxCharge , listDepositTx, attachDepositToBox, type DepositTx, type MailboxCharge } from '../../shipping/store';
 import { SIZES, sizeById, sizeForBox, isTerm, priceFor, addMonths, day, isDay, boxStatus, dueReminder, mailAction, onExpiredList, HOLD_MONTHS, KEEP_MONTHS, vnoMatches } from '../../lib/mailbox';
-import { sendReminder, reminderFor, sendDueReminders, holdEndNotices, extendedDate, logMail, chargeOverages, billOverages, autoRenewals, balanceFor, packageJobs, ID_WARN_DAYS, sendIdNoticeNow, idExpiryNotices } from '../../lib/mailboxJobs';
+import { sendReminder, reminderFor, sendDueReminders, holdEndNotices, extendedDate, logMail, chargeOverages, billOverages, autoRenewals, balanceFor, feeHold, packageJobs, ID_WARN_DAYS, sendIdNoticeNow, idExpiryNotices } from '../../lib/mailboxJobs';
 import { fullness, packageState, daysHeld, PKG, checkReason, pendingClaim, idState } from '../../lib/mailbox';
 import { checkPhoto, savePiecePhoto, readPiecePhoto, deletePiecePhotos } from '../../lib/mailboxPhotos';
 import { buildMailboxReport, mailboxReportCsv, type MailboxReportData } from '../../lib/mailboxReport';
@@ -172,18 +172,20 @@ export const POST: APIRoute = async ({ request }) => {
     let pickupsWall: Map<number, { id: number; name: string; relation: string | null }[]> | null = null;
     let photoIds: Map<string, string> | null = null;
     let keyDeps: Awaited<ReturnType<typeof listKeyDeposits>> | null = null;
+    let chargesBy: Map<string, MailboxCharge[]> | null = null;
     const view = async (x: MailboxRow) => {
       docCounts ??= await countMailboxDocs(env);
       if (!kindsOnFile) { kindsOnFile = new Map(); for (const d of await listAllMailboxDocs(env)) (kindsOnFile.get(d.customer_id) ?? kindsOnFile.set(d.customer_id, new Set()).get(d.customer_id)!).add(d.kind); }
       inBox ??= await countItemsIn(env);
       photoIds ??= await latestPhotoIdExpiry(env);
       keyDeps ??= await listKeyDeposits(env);
+      if (!chargesBy) { chargesBy = new Map(); for (const c of await listMailboxCharges(env, {})) (chargesBy.get(c.customer_id) ?? chargesBy.set(c.customer_id, []).get(c.customer_id)!).push(c); }
       if (!pickupsWall) pickupsWall = await pickupsByBox(env, 'wall');
       if (!namesByBox) { namesByBox = new Map(); for (const n of await listMailboxNames(env)) (namesByBox.get(n.mailbox_id) ?? namesByBox.set(n.mailbox_id, []).get(n.mailbox_id)!).push({ id: n.id, name: n.name, kind: n.kind }); }
       const n = inBox.get(x.id) ?? { letters: 0, packages: 0, last: null, first_pkg: null, first_letter: null };
       // Letters fill the box; packages are flagged when the oldest is past its free days or due back to the sender.
       const oldest = n.first_pkg ? daysHeld(n.first_pkg, today) : 0;
-      return { ...x, customer: await person(x.customer_id), state: boxStatus(x, today), mail: mailAction(x, today), docs: docCounts.get(x.customer_id) ?? 0, missing_docs: missingDocs(kindsOnFile.get(x.customer_id)), names: namesByBox.get(x.id) ?? [], pickups: pickupsWall!.get(x.id) ?? [], id_state: x.status === 'active' ? idState(photoIds.get(x.customer_id), today) : null, key_deposit: keyDeps.get(x.id) ?? { deposit: 'unpaid', changed_at: null, changed_by: null }, deposit: depositState((depositTx ??= await listDepositTx(env)).filter((t) => t.mailbox_id === x.id)),
+      return { ...x, customer: await person(x.customer_id), state: boxStatus(x, today), mail: mailAction(x, today), docs: docCounts.get(x.customer_id) ?? 0, missing_docs: missingDocs(kindsOnFile.get(x.customer_id)), fee_hold: x.status === 'closed' ? null : (({ on, due, since }) => (on ? { due, since } : null))(feeHold(chargesBy.get(x.customer_id) ?? [], today)), names: namesByBox.get(x.id) ?? [], pickups: pickupsWall!.get(x.id) ?? [], id_state: x.status === 'active' ? idState(photoIds.get(x.customer_id), today) : null, key_deposit: keyDeps.get(x.id) ?? { deposit: 'unpaid', changed_at: null, changed_by: null }, deposit: depositState((depositTx ??= await listDepositTx(env)).filter((t) => t.mailbox_id === x.id)),
         inbox: { ...n, ...fullness(n.letters, x.size), pkg_late: n.packages > 0 && oldest > PKG.freeDays, pkg_rts: n.packages > 0 && oldest >= PKG.returnNoticeDay + PKG.returnAfter } };
     };
 
