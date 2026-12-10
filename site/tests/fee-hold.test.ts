@@ -4,10 +4,20 @@ import { upsertCustomer, assignMailbox, addMailboxCharge, addDepositTx, listMail
 import { feeHold, unpaidFeeJobs, UNPAID_HOLD_DAYS } from '../src/lib/mailboxJobs';
 import { depositState } from '../src/lib/keyDeposits';
 import { mailboxFinePrint } from '../src/lib/mailboxFinePrint';
-import { CARD_CHECK_HOLD, CARD_CONSENT } from '../src/lib/stripe';
+import { CARD_CHECK_HOLD, CARD_CONSENT, cardCheckReleaseDay } from '../src/lib/stripe';
 
 // Peter, Dec 10 2026: a $50 card check, unpaid fees from the deposit, and the mail held when fees go unpaid.
 const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+
+describe('the $50 card check is held for one full business day', () => {
+  it('lets go the morning after the next business day', () => {
+    expect(cardCheckReleaseDay('2026-12-07')).toBe('2026-12-09'); // Monday: held Tuesday, released Wednesday
+    expect(cardCheckReleaseDay('2026-12-10')).toBe('2026-12-14'); // Thursday: held Friday, released Monday
+    expect(cardCheckReleaseDay('2026-12-11')).toBe('2026-12-15'); // Friday: held Monday, released Tuesday
+    expect(cardCheckReleaseDay('2026-12-12')).toBe('2026-12-15'); // Saturday: held Monday, released Tuesday
+    expect(cardCheckReleaseDay('2026-12-13')).toBe('2026-12-15'); // Sunday: the same
+  });
+});
 
 describe('unpaid mailbox fees: deposit first, then the mail is held', () => {
   let cust = ''; let box: any;
@@ -21,7 +31,7 @@ describe('unpaid mailbox fees: deposit first, then the mail is held', () => {
   it('has Peter\'s numbers', () => {
     expect(UNPAID_HOLD_DAYS).toBe(14);
     expect(CARD_CHECK_HOLD).toBe(50);
-    expect(CARD_CONSENT).toMatch(/temporary hold and release it right away; nothing is charged/);
+    expect(CARD_CONSENT).toMatch(/temporary hold and release it after one full business day; nothing is charged/);
     expect(mailboxFinePrint().join(' ')).toMatch(/still unpaid 14 days after it is added is taken from your key deposit/);
   });
 

@@ -7,6 +7,7 @@
 //   whose 6-month mail hold ended (once each), so their mail goes back to the sender.
 import astro from '@astrojs/cloudflare/entrypoints/server';
 import { gatePrint } from './lib/printGate';
+import { releaseCardChecks } from './lib/stripe';
 import { sendDueReminders, holdEndNotices, autoRenewals, billOverages, packageJobs, idExpiryNotices, unpaidFeeJobs } from './lib/mailboxJobs';
 
 export default {
@@ -26,6 +27,8 @@ export default {
       (r) => console.log(`mailbox billing: ${r.paid} overage charges, $${r.total}; on hold ${r.held}, from deposits $${r.from_deposit}`),
       (e) => console.error('mailbox billing failed:', e),
     ));
+    // Card checks ($50 holds on newly saved mailbox cards) let go after one full business day (Dec 10 2026).
+    ctx.waitUntil(releaseCardChecks(env).then((n) => console.log(`card checks released: ${n}`), (e) => console.error('card check release failed:', e)));
     // IDs on file that expire within 30 days, or have expired.
     ctx.waitUntil(idExpiryNotices(env).then((n) => console.log(`id expiry notices: ${n}`), (e) => console.error('id expiry notices failed:', e)));
     // Tell staff (STAFF_EMAIL) which boxes' 6-month mail hold ended, so their mail goes back to the sender.

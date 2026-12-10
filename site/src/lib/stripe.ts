@@ -222,7 +222,7 @@ export async function cardFromPayment(env: Env, session: any): Promise<{ payment
 // the dashboard next to the button). Turning it off is one switch on the dashboard or at the counter.
 /** The card check's hold in dollars (mailboxes.json card_check_hold, Dec 10 2026). */
 export const CARD_CHECK_HOLD: number = Number((mailboxesCfg as any).card_check_hold ?? 50);
-export const CARD_CONSENT = 'Saving this card turns on automatic renewal: Goin\u2019 Postal will charge it your mailbox price each time your term (6 months or 1 year) ends, until you turn it off, plus 45 cents for each piece of mail over your box\u2019s limit. We remind you 1 month before each renewal. Turn it off any time on your mailbox dashboard or at the counter. A card stays on file while you rent a box, for its fees; you can replace it any time. To check the card, we place a temporary hold and release it right away; nothing is charged.';
+export const CARD_CONSENT = 'Saving this card turns on automatic renewal: Goin\u2019 Postal will charge it your mailbox price each time your term (6 months or 1 year) ends, until you turn it off, plus 45 cents for each piece of mail over your box\u2019s limit. We remind you 1 month before each renewal. Turn it off any time on your mailbox dashboard or at the counter. A card stays on file while you rent a box, for its fees; you can replace it any time. To check the card, we place a temporary hold and release it after one full business day; nothing is charged.';
 
 /** The Stripe customer for a holder, created the first time. Null in mock mode. */
 export async function ensureStripeCustomer(env: Env, c: { id: string; name: string; email: string | null; phone: string | null }, existing: string | null): Promise<string | null> {
@@ -236,8 +236,9 @@ export async function ensureStripeCustomer(env: Env, c: { id: string; name: stri
 /** Stripe's page to save a card. ref is "MCARD-<customer id>"; back is where to return ("account" or "counter").
  *  Card check (Peter, Dec 10 2026: "a holding amount to make sure it does have funds ... it will still go back to the
  *  customer"): the page holds mailboxes.json's card_check_hold ($50) on the card with capture_method "manual", so the
- *  bank must approve that much, and saves the card for later fees. Nothing is ever captured: cardFromSetup releases the
- *  hold as soon as the card is saved. A card that can't cover it is declined on Stripe's page, and the old card stays. */
+ *  bank must approve that much, and saves the card for later fees. Nothing is ever captured. Peter, Dec 10 2026: "lets hold
+ *  their 50 dollar temp hold, for a whole business day": releaseCardChecks (the daily run) cancels it once a full
+ *  business day has passed (cardCheckReleaseDay). A card that can't cover it is declined on Stripe's page, and the old card stays. */
 export async function createCardSetup(env: Env, r: { customer_id: string; stripe_customer_id: string | null; added_by: string; back: 'account' | 'counter' | 'popup' }): Promise<string> {
   const stripe = await stripeClient(env);
   const site = env.SITE_URL;
@@ -251,13 +252,13 @@ export async function createCardSetup(env: Env, r: { customer_id: string; stripe
     customer: r.stripe_customer_id,
     client_reference_id: `MCARD-${r.customer_id}`,
     metadata: { customer_id: r.customer_id, added_by: r.added_by, card_check: String(hold) },
-    payment_intent_data: { capture_method: 'manual', setup_future_usage: 'off_session', description: `Card check for mailbox fees (released right away), ${store.name}`, metadata: { customer_id: r.customer_id, card_check: '1' } },
+    payment_intent_data: { capture_method: 'manual', setup_future_usage: 'off_session', description: `Card check for mailbox fees (released after one full business day), ${store.name}`, metadata: { customer_id: r.customer_id, card_check: '1' } },
     line_items: [{
       quantity: 1,
       price_data: {
         currency: 'usd',
         unit_amount: Math.round(hold * 100),
-        product_data: { name: `Card check: $${hold} temporary hold`, description: `Not a charge. We hold $${hold} to make sure the card works, then release it right away. Your bank may show it as pending for a few days before it drops off.` },
+        product_data: { name: `Card check: $${hold} temporary hold`, description: `Not a charge. We hold $${hold} to make sure the card works, and release it after one full business day. Your bank may show it as pending for a few days before it drops off.` },
       },
     }],
     custom_text: { submit: { message: CARD_CONSENT } },
@@ -278,8 +279,7 @@ export async function cardFromSetup(env: Env, session: any): Promise<{ payment_m
   } else if (session.payment_intent) {
     const pi: any = await stripe.paymentIntents.retrieve(String(session.payment_intent?.id ?? session.payment_intent), { expand: ['payment_method'] });
     pm = pi.payment_method;
-    // Release the hold: the card check never charges anything. Already released (the webhook and the page both run) is fine.
-    if (pi.status === 'requires_capture') await stripe.paymentIntents.cancel(pi.id).catch((e: any) => console.error(`card check ${pi.id}: release failed`, e?.message));
+    // The hold stays for one full business day; releaseCardChecks lets it go (Dec 10 2026).
   }
   // A card saved through Link (or another saved method) has no card details here, and was once dropped without a
   // word, so Assign never opened (Dec 7 2026). Stripe can still charge it off-session: keep it, named by its type.
@@ -373,4 +373,29 @@ export async function releaseHold(env: Env, paymentIntentId: string): Promise<vo
   const stripe = await stripeClient(env);
   if (!stripe || paymentIntentId.startsWith('mock_')) return;
   await stripe.paymentIntents.cancel(paymentIntentId);
+}
+
+// ---- Card check holds: released after one full business day (Peter, Dec 10 2026) ----------------------------------
+const weekday = (ymd: string) => new Date(ymd + 'T12:00:00Z').getUTCDay(); // 0 Sunday ... 6 Saturday
+const nextDay = (ymd: string) => new Date(Date.parse(ymd + 'T12:00:00Z') + 86_400_000).toISOString().slice(0, 10);
+const nextBusinessDay = (ymd: string) => { let d = nextDay(ymd); while (weekday(d) === 0 || weekday(d) === 6) d = nextDay(d); return d; };
+/** The day a card check placed on `placed` (store time, YYYY-MM-DD) is let go: the morning after the next business day
+ *  has gone by in full. Placed Monday: held all Tuesday, released Wednesday morning. Placed Friday or the weekend: held
+ *  all Monday, released Tuesday morning. Monday to Friday; holidays count as business days. */
+export const cardCheckReleaseDay = (placed: string) => nextBusinessDay(nextBusinessDay(placed));
+const storeDay = (unix: number) => new Date(unix * 1000).toLocaleDateString('en-CA', { timeZone: 'America/Chicago' });
+
+/** Once a day (src/worker.ts): release every card check whose business day is over. Card holds last about 7 days. */
+export async function releaseCardChecks(env: Env, today = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Chicago' })) {
+  const stripe = await stripeClient(env);
+  if (!stripe) return 0;
+  const since = Math.floor(Date.now() / 1000) - 10 * 86_400;
+  const pis = await stripe.paymentIntents.list({ created: { gte: since }, limit: 100 }).autoPagingToArray({ limit: 2000 });
+  let n = 0;
+  for (const pi of pis) {
+    if (pi.metadata?.card_check !== '1' || pi.status !== 'requires_capture') continue;
+    if (today < cardCheckReleaseDay(storeDay(pi.created))) continue;
+    try { await stripe.paymentIntents.cancel(pi.id); n++; } catch (e: any) { console.error(`card check ${pi.id}: release failed`, e?.message); }
+  }
+  return n;
 }

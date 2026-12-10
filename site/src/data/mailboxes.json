@@ -7,7 +7,7 @@
   ],
   "address": "1800 Forsythe Ave, Suite 2 #{box}, Monroe, LA 71201",
   "reminder_days": [30],
-  "_card_check_note": "Card check (Peter, Dec 10 2026): when a holder saves or replaces a card, Stripe holds card_check_hold dollars on it to prove the money is there, and the site releases the hold right away; nothing is charged. A card that can't cover it is turned down on Stripe's page and the old card stays. Unpaid fees (Dec 10 2026): a fee still unpaid unpaid_fee_hold_days days after it was added puts the box's mail on hold at the counter until the balance is paid, and staff can take unpaid fees from the key deposit.",
+  "_card_check_note": "Card check (Peter, Dec 10 2026): when a holder saves or replaces a card, Stripe holds card_check_hold dollars on it to prove the money is there, and the site releases the hold after one full business day (placed Monday: released Wednesday morning; placed Friday or the weekend: released Tuesday morning); nothing is charged. A card that can't cover it is turned down on Stripe's page and the old card stays. Unpaid fees (Dec 10 2026): a fee still unpaid unpaid_fee_hold_days days after it was added puts the box's mail on hold at the counter until the balance is paid, and staff can take unpaid fees from the key deposit.",
   "card_check_hold": 50,
   "unpaid_fee_hold_days": 14,
   "_hold_note": "After a box ends (it expired, or staff closed it), keep the holder's mail for hold_months, then return it to sender. Ended boxes stay on the staff Expired list for keep_months; search finds them after that too (Peter, Nov 16 2026).",
