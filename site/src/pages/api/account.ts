@@ -2,7 +2,8 @@ export const prerender = false;
 import type { APIRoute } from 'astro';
 import { env } from '../../lib/env';
 import { json, parseAddress } from '../../lib/validate';
-import { createLoginToken, readSession, clearCookie } from '../../lib/session';
+import { createLoginToken, readSession, clearCookie, revokeSession } from '../../lib/session';
+import { isDev, hit, clientIp } from '../../lib/security';
 import { sendEmail } from '../../shipping/notify';
 import { store } from '../../data/store';
 import { upsertCustomer, getCustomer, findCustomer, saveCustomerAddress, deleteCustomerAddress, setCustomerName, normalizePhone, logAudit } from '../../shipping/store';
@@ -15,16 +16,20 @@ export const POST: APIRoute = async ({ request }) => {
   try {
     if (b.action === 'login') {
       const email = String(b.email ?? '').trim().toLowerCase();
-      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return json({ error: 'A valid email is needed' }, 400);
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || email.length > 254) return json({ error: 'A valid email is needed' }, 400);
+      // Security audit: a few links a minute per address and per inbox, so nobody can flood someone's email or the customer table.
+      if (!(await hit(env, 'LOGIN_LIMITER', `login-ip:${clientIp(request)}`)) || !(await hit(env, 'LOGIN_LIMITER', `login-email:${email}`))) return json({ error: 'Too many sign-in emails. Wait a minute and try again.' }, 429);
       // The record is made on first login so the link has somewhere to land; the name comes from the first order or the account page.
       const existing = await findCustomer(env, email, null);
       if (!existing) await upsertCustomer(env, { name: String(b.name ?? '').trim().slice(0, 60) || 'Customer', email });
       const token = await createLoginToken(env, email);
       const link = `${env.SITE_URL}/account?token=${token}`;
       const mock = await sendEmail(env, email, `Sign in to ${store.name}`, `Click to sign in to your ${store.name} account (the link works once, for fifteen minutes):\n\n${link}\n\nIf you did not ask for this, ignore it.`);
-      return json({ ok: true, sent: true, ...(mock ? { mock_link: link } : {}) });
+      // The link is shown on the page only on the dev server. In production it goes by email or not at all:
+      // returning it here would let anyone sign in as any email address whenever email is not configured.
+      return json({ ok: true, sent: true, ...(mock && isDev() ? { mock_link: link } : {}) });
     }
-    if (b.action === 'logout') return new Response(JSON.stringify({ ok: true }), { headers: { 'Content-Type': 'application/json', 'Set-Cookie': clearCookie() } });
+    if (b.action === 'logout') { await revokeSession(env, request.headers.get('cookie')); return new Response(JSON.stringify({ ok: true }), { headers: { 'Content-Type': 'application/json', 'Set-Cookie': clearCookie() } }); }
     const id = await readSession(env, request.headers.get('cookie'));
     const c = id ? await getCustomer(env, id) : null;
     if (!c) return json({ error: 'Sign in first' }, 401);

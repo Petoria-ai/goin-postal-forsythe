@@ -34,7 +34,7 @@ import Base from '../../layouts/Base.astro';
       <div class="row">
         <label><span data-i18n="st.c.th.name">Name</span> <input name="name" maxlength="40" required /></label>
         <label><span data-i18n="st.s.th.role">Role</span> <select name="role"><option value="counter" data-i18n="st.s.role.counter">counter</option><option value="manager" data-i18n="st.s.role.manager">manager</option><option value="owner" data-i18n="st.s.role.owner">owner</option></select></label>
-        <label><span data-i18n="st.s.pin">Their PIN (4 to 8 digits)</span> <input name="pin_new" inputmode="numeric" pattern="\d{4,8}" required autocomplete="new-password" /></label>
+        <label><span data-i18n="st.s.pin">Their PIN (6 to 8 digits)</span> <input name="pin_new" inputmode="numeric" pattern="\d{6,8}" required autocomplete="new-password" /></label>
       </div>
       <p class="btnrow"><button class="btn" type="submit" data-i18n="st.s.add">Add a person</button></p>
       <p id="aerr" class="err" hidden></p>

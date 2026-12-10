@@ -5,11 +5,11 @@ import { quote } from '../../lib/quote';
 import { newOrderId, saveOrder, type Order } from '../../lib/orders';
 import { createCheckout } from '../../lib/stripe';
 import { readSession } from '../../lib/session';
-import { saveCustomerAddress, listCustomerAddresses } from '../../shipping/store';
+import { saveCustomerAddress, listCustomerAddresses, getCustomer } from '../../shipping/store';
 import { parseAddress, parseParcel, json } from '../../lib/validate';
 import { store } from '../../data/store';
 import { effectiveAddons, priceExtras, onlineFee, salesTax, taxableExtras, textUpdatesPrice, TEXT_UPDATES } from '../../lib/addons';
-import { accountForContact } from '../../shipping/store';
+import { accountForCustomer } from '../../shipping/store';
 import { checkAddress } from '../../lib/address';
 
 // Customer picked a rate: start Stripe Checkout. Domestic only since Nov 7, 2026 (parseAddress refuses the rest).
@@ -31,8 +31,11 @@ export const POST: APIRoute = async ({ request }) => {
     const { rates } = await quote(env, origin, destination, parcel);
     const found = rates.find((r) => r.id === b.rate_id);
     if (!found) throw new Error('That rate is no longer available. Please quote again.');
-    // A business account's email gets its discount online too; the card is still charged now.
-    const account = await accountForContact(env, email, phone);
+    // A business account gets its discount online too; the card is still charged now. Security audit (Dec 2026):
+    // only when the customer is signed in as that email. Typing an account's email address is not enough any more.
+    const cid = await readSession(env, request.headers.get('cookie'));
+    const me = cid ? await getCustomer(env, cid) : null;
+    const account = me?.email && me.email.toLowerCase() === email.toLowerCase() ? await accountForCustomer(env, me.id) : null;
     const rate = account && account.discount_percent ? { ...found, total_charge: Math.round(found.total_charge * (1 - account.discount_percent / 100) * 100) / 100 } : found;
 
     const cfg = await effectiveAddons(env);
@@ -54,7 +57,6 @@ export const POST: APIRoute = async ({ request }) => {
     await saveOrder(env, order);
     // A signed-in customer (T20) can keep the address for next time; duplicates are skipped.
     if (b.save_address === true) {
-      const cid = await readSession(env, request.headers.get('cookie'));
       if (cid) {
         const key = (d: any) => `${d.contact_name}|${d.line_1}|${d.line_2 ?? ''}|${d.postal_code}`.toLowerCase().replace(/\s+/g, ' ');
         const have = (await listCustomerAddresses(env, cid)).some((a) => key(JSON.parse(a.address_json)) === key(destination));

@@ -52,6 +52,25 @@ jobs:
           print('schema ok, re-runnable')
           EOF
 
+  security:
+    name: Dependency audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+      # What ships to Cloudflare must have no known high or critical advisories (site/security/README.md).
+      - name: Audit the packages the website runs on
+        working-directory: site
+        run: npm audit --omit=dev --audit-level=high
+      # Build and test tools are reported for the owners but do not stop a release on their own.
+      - name: Report advisories in the build and test tools
+        working-directory: site
+        run: npm audit --audit-level=critical || echo "::warning::npm audit found critical advisories in dev dependencies; see the log"
+
   designs:
     name: Check designs
     runs-on: ubuntu-latest

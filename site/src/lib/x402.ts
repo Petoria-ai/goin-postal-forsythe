@@ -11,9 +11,11 @@
 //         accepted, nothing moves. For the dev server, tests and demos.
 //   off   neither. Gated routes answer 503 "not switched on". Nothing is ever free by accident.
 import { addX402Payment, type X402PaymentRow } from '../shipping/store';
+import { isDev } from './mode';
 
 export type X402Mode = 'live' | 'mock' | 'off';
-export const x402Mode = (env: Env): X402Mode => (env.X402_PAY_TO ? 'live' : env.X402_MOCK === '1' ? 'mock' : 'off');
+// Mock is honoured on the dev server only (security audit): X402_MOCK=1 left set in production would hand out labels for "mock" payments.
+export const x402Mode = (env: Env): X402Mode => (env.X402_PAY_TO ? 'live' : env.X402_MOCK === '1' && isDev() ? 'mock' : 'off');
 
 /** Prices in dollars. Labels are priced per call from the rate; these are the fixed ones. */
 export const X402_PRICES = { rates: 0.01, track: 0.005, store: 0.001 } as const;

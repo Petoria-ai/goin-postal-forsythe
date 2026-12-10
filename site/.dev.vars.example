@@ -4,6 +4,17 @@
 # Run as another store: paste that store's facts (site/stores/<slug>.json) on one line. Blank = Forsythe.
 STORE_JSON=
 
+# Security (site/security/README.md). Both secrets are REQUIRED in production: without SESSION_SECRET nobody can
+# sign in (customer accounts or the counter pages); without PIN_PEPPER staff PIN hashes are only plain SHA-256.
+# Make each with: openssl rand -hex 32. Locally they may stay blank.
+SESSION_SECRET=
+PIN_PEPPER=
+# Where lockout and suspicious-activity alerts go. Blank uses STAFF_EMAIL.
+SECURITY_EMAIL=
+# Cloudflare Access in front of /counter and the staff APIs. Both blank = off (the dev server never has it).
+CF_ACCESS_TEAM_DOMAIN=
+CF_ACCESS_AUD=
+
 # Staff PIN for the counter pages and the parity endpoint.
 COUNTER_PIN=1234
 # Optional owner PIN. When set, only it can save price rules at /counter/rules; staff can still view them.

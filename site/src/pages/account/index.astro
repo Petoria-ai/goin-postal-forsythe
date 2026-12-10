@@ -4,7 +4,7 @@ import Base from '../../layouts/Base.astro';
 import { store } from '../../data/store';
 import { env } from '../../lib/env';
 import { consumeLoginToken, readSession, signSession, sessionCookie } from '../../lib/session';
-import { findCustomer, getCustomer, customerQuotes, listCustomerAddresses, accountForContact, accountOpenShipments, accountOpenFees, listStatements, pickupsForAccount, listReturnLinks, listProducts, listFulfillmentOrders, listApiKeys } from '../../shipping/store';
+import { findCustomer, getCustomer, customerQuotes, listCustomerAddresses, accountForCustomer, accountOpenShipments, accountOpenFees, listStatements, pickupsForAccount, listReturnLinks, listProducts, listFulfillmentOrders, listApiKeys } from '../../shipping/store';
 
 // Customer account (T20): sign in by magic link, see saved addresses and past orders, ship again.
 const token = Astro.url.searchParams.get('token');
@@ -20,10 +20,11 @@ if (token) {
 const id = await readSession(env, Astro.request.headers.get('cookie'));
 const me = id ? await getCustomer(env, id) : null;
 const expired = Astro.url.searchParams.get('expired');
-const quotes = me ? (await customerQuotes(env, me)).slice(0, 30) : [];
+const quotes = me ? (await customerQuotes(env, me, { emailOnly: true })).slice(0, 30) : [];
 const saved = me ? await listCustomerAddresses(env, me.id) : [];
 // The seller dashboard (business accounts online): everything the counter keeps for the account, read-only here.
-const biz = me ? await accountForContact(env, me.email, me.phone) : null;
+// Only the account opened for this customer record: the phone on the record is unverified and must never pick an account.
+const biz = me ? await accountForCustomer(env, me.id) : null;
 const unbilled = biz ? [...(await accountOpenShipments(env, biz)), ...(await accountOpenFees(env, biz.id))] : [];
 const unbilledTotal = Math.round(unbilled.reduce((a, l) => a + l.total, 0) * 100) / 100;
 const statements = biz ? await listStatements(env, biz.id) : [];

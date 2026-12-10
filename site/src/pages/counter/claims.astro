@@ -36,6 +36,7 @@ const shipment = Astro.url.searchParams.get('shipment') ?? '';
   <style>.late td { background: #fde68a; }</style>
   <script>
     import { t, tf } from '../../i18n';
+    const esc = (v: unknown) => String(v ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]!); // typed text never becomes markup (security audit)
     const $ = (id: string) => document.getElementById(id)!;
     const form = $('open') as HTMLFormElement, msg = $('msg'), body = $('table').querySelector('tbody')!;
     const pin = () => ($('pin') as HTMLInputElement).value;
@@ -53,7 +54,7 @@ const shipment = Astro.url.searchParams.get('shipment') ?? '';
           const tr = document.createElement('tr');
           const late = c.status === 'filed' && c.filed_at && Date.now() - Date.parse(c.filed_at) > remind_days * 86_400_000;
           if (late) tr.className = 'late';
-          tr.innerHTML = `<td><a href="/counter/claim/${c.code}">${c.code}</a></td><td>${fmt(c.created_at)}</td><td><a href="/counter/${c.shipment_id}">${c.shipment_id}</a> ${c.carrier}</td><td>${t('st.c.kind.' + c.kind)}</td><td>${t('st.c.status.' + c.status)}${late ? ' · ' + tf('st.c.late', { days: remind_days }) : ''}</td><td>$${Number(c.claimed_usd).toFixed(2)}</td><td>${c.customer_name ?? ''}</td>`;
+          tr.innerHTML = `<td><a href="/counter/claim/${esc(c.code)}">${esc(c.code)}</a></td><td>${fmt(c.created_at)}</td><td><a href="/counter/${esc(c.shipment_id)}">${esc(c.shipment_id)}</a> ${esc(c.carrier)}</td><td>${t('st.c.kind.' + c.kind)}</td><td>${t('st.c.status.' + c.status)}${late ? ' · ' + tf('st.c.late', { days: remind_days }) : ''}</td><td>$${Number(c.claimed_usd).toFixed(2)}</td><td>${esc(c.customer_name)}</td>`;
           body.appendChild(tr);
         }
         $('table').classList.toggle('hidden', !claims.length); $('empty').classList.toggle('hidden', !!claims.length);

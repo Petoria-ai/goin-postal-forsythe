@@ -1,0 +1,15 @@
+# Security headers for the static pages (security audit, Dec 2026). Cloudflare serves these files without
+# running the Worker, so src/middleware.ts never sees them; this file is their equivalent. Server-rendered
+# pages and the API get the same headers from the middleware. Details: site/security/README.md.
+/*
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(self), microphone=(), geolocation=(), payment=(self), usb=(), interest-cohort=()
+  Cross-Origin-Opener-Policy: same-origin
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self'; frame-src https://www.google.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'
+
+# The counter sign-in gate and the staff service worker: never cached by a shared computer or proxy.
+/counter/*
+  Cache-Control: no-store

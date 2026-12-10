@@ -3,7 +3,7 @@ import type { APIRoute } from 'astro';
 import { env } from '../../lib/env';
 import { json } from '../../lib/validate';
 import { authenticate } from '../../lib/auth';
-import { x402Summary, markX402Refunded, report, acquirerFigures } from '../../shipping/store';
+import { x402Summary, markX402Refunded, report, acquirerFigures, logAudit } from '../../shipping/store';
 
 // Staff reports. POST { pin, from, to } (ISO days, inclusive, at most 366 days) returns the report;
 // add format: "csv" for the shipment rows as a spreadsheet, for reconciling against the carrier invoice.
@@ -18,7 +18,7 @@ export const POST: APIRoute = async ({ request }) => {
   const from = DAY.test(b.from) ? b.from : to;
   if (from > to || (new Date(to).getTime() - new Date(from).getTime()) / 86_400_000 > 366) return json({ error: 'Pick a range of up to a year, oldest day first' }, 400);
   try {
-    if (b.action === 'x402_refunded') { await markX402Refunded(env, Number(b.id)); return json({ ok: true }); }
+    if (b.action === 'x402_refunded') { await markX402Refunded(env, Number(b.id)); await logAudit(env, user, 'x402.refunded', String(b.id)); return json({ ok: true }); }
     const r = await report(env, from, to);
     if (b.format === 'csv') {
       const esc = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;

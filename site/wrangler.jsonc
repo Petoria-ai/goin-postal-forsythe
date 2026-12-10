@@ -1,5 +1,6 @@
 {
-  // Cloudflare config. Secrets (EASYSHIP_TOKEN, STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, COUNTER_PIN)
+  // Cloudflare config. Secrets (EASYSHIP_TOKEN, STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, COUNTER_PIN,
+  // SESSION_SECRET and PIN_PEPPER, both required in production: site/security/README.md)
   // are NOT here. Locally they go in .dev.vars (gitignored); in production set them with
   // `npx wrangler secret put NAME` or in the Cloudflare dashboard.
   "name": "goin-postal-forsythe",
@@ -16,6 +17,14 @@
     // `npx wrangler d1 execute goin-postal --file db/schema.sql`.
     { "binding": "DB", "database_name": "goin-postal", "database_id": "REPLACE_WITH_D1_ID" }
   ],
+  // Rate limits (security audit, Dec 2026): Cloudflare's Workers Rate Limiting, counted per Cloudflare
+  // location. The limit and period here must match LIMITS in src/lib/security.ts (the dev fallback).
+  // namespace_id is any number unique within the Cloudflare account; give the second store its own.
+  "ratelimits": [
+    { "name": "AUTH_LIMITER", "namespace_id": "4101", "simple": { "limit": 10, "period": 60 } },
+    { "name": "LOGIN_LIMITER", "namespace_id": "4102", "simple": { "limit": 5, "period": 60 } },
+    { "name": "PUBLIC_LIMITER", "namespace_id": "4103", "simple": { "limit": 60, "period": 60 } }
+  ],
   "vars": {
     "STORE_ID": "forsythe",
     "SITE_URL": "http://localhost:4321"
@@ -29,6 +38,11 @@
       "name": "goin-postal-west-carroll",
       "kv_namespaces": [{ "binding": "ORDERS", "id": "REPLACE_WITH_THAT_STORES_KV_ID" }],
       "d1_databases": [{ "binding": "DB", "database_name": "goin-postal-west-carroll", "database_id": "REPLACE_WITH_THAT_STORES_D1_ID" }],
+      "ratelimits": [
+        { "name": "AUTH_LIMITER", "namespace_id": "4201", "simple": { "limit": 10, "period": 60 } },
+        { "name": "LOGIN_LIMITER", "namespace_id": "4202", "simple": { "limit": 5, "period": 60 } },
+        { "name": "PUBLIC_LIMITER", "namespace_id": "4203", "simple": { "limit": 60, "period": 60 } }
+      ],
       "vars": { "STORE_ID": "west-carroll", "SITE_URL": "https://REPLACE.goinpostal.site" }
     }
   }

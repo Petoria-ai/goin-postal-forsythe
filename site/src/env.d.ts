@@ -15,7 +15,15 @@ interface Env {
   STORE_ID?: string;          // short slug of this deployment's store: forsythe, west-carroll
   STORE_JSON?: string;        // this store's facts (site/stores/<slug>.json) for a second store; blank keeps the Forsythe defaults
   COUNTER_PIN?: string;
-  SESSION_SECRET?: string;    // signs customer login cookies (T20); any long random string. Without it the dev server uses a fixed one
+  SESSION_SECRET?: string;    // signs customer and staff-page cookies; 32+ random characters. Production refuses to sign anyone in without it
+  // Security audit (Dec 2026), site/security/README.md.
+  PIN_PEPPER?: string;        // secret key for staff PIN hashes, so the staff table alone cannot be reversed; 32+ random characters, never change it casually
+  SECURITY_EMAIL?: string;    // where lockout and suspicious-activity alerts go; blank uses STAFF_EMAIL
+  CF_ACCESS_TEAM_DOMAIN?: string; // e.g. goinpostal.cloudflareaccess.com; with CF_ACCESS_AUD turns on the Cloudflare Access check for staff routes
+  CF_ACCESS_AUD?: string;     // the Access application's audience (AUD) tag
+  AUTH_LIMITER?: { limit(o: { key: string }): Promise<{ success: boolean }> };   // Workers Rate Limiting bindings (wrangler.jsonc "ratelimits")
+  LOGIN_LIMITER?: { limit(o: { key: string }): Promise<{ success: boolean }> };
+  PUBLIC_LIMITER?: { limit(o: { key: string }): Promise<{ success: boolean }> };
   OWNER_PIN?: string;         // optional second PIN that alone may save price rules; blank means COUNTER_PIN may
   PRINTER_KEY?: string;       // shared secret the counter printer agent sends to /api/print
   RECEIPT_FORMAT?: string;    // "escpos" when the shop has a till-roll receipt printer; blank prints receipts as 4x6 ZPL on the Zebra

@@ -2,6 +2,7 @@
 // trouble. Email goes through Resend (free to 3,000 a month), text through Twilio (about a cent each).
 // With no keys both are logged instead, so the flow can be tested with nothing configured.
 // Each shipment gets at most one message per status, recorded in the notifications table.
+import { isDev } from '../lib/mode';
 import type { TrackingEvent } from './types';
 import { getContacts, notificationSent, recordNotification, type ShipmentRow } from './store';
 import { store } from '../data/store';
@@ -66,7 +67,9 @@ export async function notifyEvents(env: Env, s: ShipmentRow, fresh: TrackingEven
 
 /** Resend. Returns true when it only logged (mock). */
 export async function sendEmail(env: Env, to: string, subject: string, text: string): Promise<boolean> {
-  if (!env.RESEND_API_KEY) { console.log(`[mock email] to ${to}: ${subject}\n${text}`); return true; }
+  // Without a key the email is only logged. Outside the dev server the body is left out of the log: it can hold
+  // a sign-in link or a label, and anyone with access to the Worker logs would otherwise be able to use it.
+  if (!env.RESEND_API_KEY) { console.log(`[mock email] to ${to}: ${subject}${isDev() ? `\n${text}` : ' (body withheld outside dev)'}`); return true; }
   const from = env.MAIL_FROM || `${store.name} <updates@${new URL(env.SITE_URL).hostname}>`;
   const res = await fetch('https://api.resend.com/emails', {
     method: 'POST', headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
@@ -78,7 +81,7 @@ export async function sendEmail(env: Env, to: string, subject: string, text: str
 
 /** Twilio. Returns true when it only logged (mock). */
 export async function sendSms(env: Env, to: string, body: string): Promise<boolean> {
-  if (!env.TWILIO_ACCOUNT_SID || !env.TWILIO_AUTH_TOKEN || !env.TWILIO_FROM) { console.log(`[mock sms] to ${to}: ${body}`); return true; }
+  if (!env.TWILIO_ACCOUNT_SID || !env.TWILIO_AUTH_TOKEN || !env.TWILIO_FROM) { console.log(`[mock sms] to ${to}: ${isDev() ? body : '(body withheld outside dev)'}`); return true; }
   const res = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${env.TWILIO_ACCOUNT_SID}/Messages.json`, {
     method: 'POST',
     headers: { Authorization: 'Basic ' + btoa(`${env.TWILIO_ACCOUNT_SID}:${env.TWILIO_AUTH_TOKEN}`), 'Content-Type': 'application/x-www-form-urlencoded' },

@@ -5,6 +5,7 @@ import { json } from '../../lib/validate';
 import { getOrder } from '../../lib/orders';
 import { queuePrint, nextPrintJob, markPrinted, pendingPrintJobs, logAudit, markPrintFailed, clearPrintFailure, listPrintFailures, setHeartbeat, getHeartbeat } from '../../shipping/store';
 import { authenticate } from '../../lib/auth';
+import { safeEqual } from '../../lib/security';
 
 // The print queue. Two callers:
 //  - staff on the counter page: POST { pin, action: "queue", order } puts the order's label in the queue.
@@ -12,7 +13,7 @@ import { authenticate } from '../../lib/auth';
 //    takes the oldest unprinted job; POST { action: "done", id } with the same header marks it printed;
 //    { action: "heartbeat", ... } says the agent is alive; { action: "failed", id, error, tries } sets a job aside.
 //  - staff: { pin, action: "status" } for the heartbeat and the failed jobs; { pin, action: "retry", id } puts one back.
-const agentOk = (request: Request) => !!env.PRINTER_KEY && request.headers.get('x-printer-key') === env.PRINTER_KEY;
+const agentOk = (request: Request) => !!env.PRINTER_KEY && safeEqual(request.headers.get('x-printer-key') ?? '', env.PRINTER_KEY);
 
 export const GET: APIRoute = async ({ request, url }) => {
   if (!agentOk(request)) return json({ error: 'Bad printer key' }, 403);

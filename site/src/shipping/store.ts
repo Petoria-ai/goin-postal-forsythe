@@ -364,6 +364,12 @@ export async function accountForContact(env: Env, email: string | null | undefin
   return mem.accounts.find((a) => a.customer_id === c.id && a.active) ?? null;
 }
 
+/** The open business account that belongs to this exact customer record (never matched by phone or email). */
+export async function accountForCustomer(env: Env, customerId: string): Promise<AccountRow | null> {
+  if (env.DB) return (await env.DB.prepare('SELECT * FROM accounts WHERE customer_id = ?1 AND active = 1').bind(customerId).first<AccountRow>()) ?? null;
+  return mem.accounts.find((a) => a.customer_id === customerId && a.active) ?? null;
+}
+
 export async function addAccount(env: Env, a: { customer_id: string; business_name: string; discount_percent: number; notes: string }): Promise<AccountRow> {
   const row: Omit<AccountRow, 'id'> = { ...a, notes: a.notes || null, active: 1, created_at: now() };
   if (env.DB) {
@@ -866,7 +872,11 @@ export async function searchCustomers(env: Env, q: string, limit = 50): Promise<
 }
 
 /** Every quote that belongs to this customer, newest first, with the shipment's tracking status when a label was bought. */
-export async function customerQuotes(env: Env, c: CustomerRow): Promise<(QuoteRow & { shipment_status: string | null; tracking_number: string | null })[]> {
+/** Every quote for a customer. Staff see matches by email or phone. The customer's own account page passes
+ *  { emailOnly: true }: the email is proven by the magic link, the phone is typed in by the customer and never
+ *  checked, so matching on it would show one customer another's orders (security audit, Dec 2026). */
+export async function customerQuotes(env: Env, c: CustomerRow, o: { emailOnly?: boolean } = {}): Promise<(QuoteRow & { shipment_status: string | null; tracking_number: string | null })[]> {
+  if (o.emailOnly) c = { ...c, phone: null };
   if (env.DB) {
     return (await env.DB.prepare(
       `SELECT q.*, s.status AS shipment_status, s.tracking_number FROM quotes q LEFT JOIN shipments s ON s.id = q.id

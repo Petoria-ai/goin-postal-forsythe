@@ -83,7 +83,7 @@ const wantTo = Number(Astro.url.searchParams.get('to')) || 0;
     </form>
   </section>
 
-  <script type="application/json" id="savedJson" set:html={JSON.stringify(saved)} />
+  <script type="application/json" id="savedJson" set:html={JSON.stringify(saved).replace(/</g, '\\u003c')} />
   <script>
     import { t } from '../../i18n';
     const f = document.getElementById('quote') as HTMLFormElement;

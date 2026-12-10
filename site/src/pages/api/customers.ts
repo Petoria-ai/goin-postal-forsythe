@@ -2,8 +2,9 @@ export const prerender = false;
 import type { APIRoute } from 'astro';
 import { env } from '../../lib/env';
 import { json } from '../../lib/validate';
-import { authenticate } from '../../lib/auth';
+import { authenticate, CAN } from '../../lib/auth';
 import { getOrder } from '../../lib/orders';
+import { alertOnce } from '../../lib/security';
 import { searchCustomers, getCustomer, customerQuotes, allCustomers, logAudit } from '../../shipping/store';
 
 // Customer lookup from /counter/customers. Staff PIN required.
@@ -11,7 +12,7 @@ import { searchCustomers, getCustomer, customerQuotes, allCustomers, logAudit } 
 //          by name but have no contact details, since those never get a customer row.
 //  get:    { id } the customer, every quote newest first, and their address book (distinct destinations
 //          from the orders still in KV, most recent first).
-//  export: CSV of every customer, phone first, for the owners to set beside the Coupon Counter.
+//  export: CSV of every customer, phone first, for the owners to set beside the Coupon Counter. Manager or owner.
 export const POST: APIRoute = async ({ request }) => {
   const b: any = await request.json().catch(() => ({}));
   const user = await authenticate(env, b.pin);
@@ -36,7 +37,10 @@ export const POST: APIRoute = async ({ request }) => {
       return json({ customer, quotes, addresses });
     }
     if (b.action === 'export') {
+      // The whole customer list in one file is for managers and owners (security audit, Dec 2026), and the owners hear about it.
+      if (!CAN.bulk(user)) return json({ error: 'Exporting every customer needs a manager or owner' }, 403);
       await logAudit(env, user, 'customers.export');
+      await alertOnce(env, 'export', `customers:${user.name}`, 'Customer list downloaded', `${user.name} downloaded the full customer list (names, phones, emails) from /counter/customers.`).catch(() => {});
       const rows = await allCustomers(env);
       const esc = (v: unknown) => { const s = v == null ? '' : String(v); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
       const lines = [['phone', 'name', 'email', 'shipments', 'returning', 'first_shipment', 'last_seen', 'text_ok', 'email_ok', 'id'].join(',')];

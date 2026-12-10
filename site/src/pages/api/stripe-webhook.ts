@@ -13,10 +13,13 @@ export const POST: APIRoute = async ({ request }) => {
   try {
     event = await verifyWebhook(env, request);
   } catch (e: any) {
-    return new Response(`Webhook error: ${e.message}`, { status: 400 });
+    console.warn('stripe webhook refused', e?.message);
+    return new Response('Webhook signature check failed', { status: 400 });
   }
-  if (event.type === 'checkout.session.completed') {
+  // Async methods (bank debits) complete the session before the money arrives; only a paid session buys a label.
+  if (event.type === 'checkout.session.completed' || event.type === 'checkout.session.async_payment_succeeded') {
     const session: any = event.data.object;
+    if (session.payment_status !== 'paid') return new Response('ok (not paid yet)');
     const ref: string = session.client_reference_id ?? '';
     if (ref.startsWith('CD-')) {
       const c = await getCardOrder(env, ref);

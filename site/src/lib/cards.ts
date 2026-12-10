@@ -264,7 +264,8 @@ const num = (v: any, min: number, max: number, fb: number) => (Number.isFinite(N
 function sanitizeSide(v: any, fallbackBg: string): Side {
   const els: El[] = [];
   for (const e of Array.isArray(v?.elements) ? v.elements.slice(0, 40) : []) {
-    const base = { id: String(e?.id ?? uid()).slice(0, 24), x: num(e?.x, -CARD_W, 2 * CARD_W, 0), y: num(e?.y, -CARD_H, 2 * CARD_H, 0), w: num(e?.w, 1, 2 * CARD_W, 100) };
+    const base = { id: String(e?.id ?? '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 24) || uid(), // id lands in an attribute: letters, digits, - and _ only (security audit)
+       x: num(e?.x, -CARD_W, 2 * CARD_W, 0), y: num(e?.y, -CARD_H, 2 * CARD_H, 0), w: num(e?.w, 1, 2 * CARD_W, 100) };
     if (e?.type === 'image') {
       const href = String(e?.href ?? '');
       if (!DATA_IMG.test(href) || href.length > 400_000) continue;

@@ -4,6 +4,7 @@ import { env } from '../../lib/env';
 import { json } from '../../lib/validate';
 import { authenticate, atLeast } from '../../lib/auth';
 import { logAudit } from '../../shipping/store';
+import { alertOnce } from '../../lib/security';
 import { EXPORT_TABLES, csvResponse, jsonResponse, exportCounts, type ExportTable } from '../../lib/export';
 
 // Full data export. Owner only, every download audited.
@@ -25,6 +26,7 @@ export const POST: APIRoute = async ({ request }) => {
     }
     if (b.action === 'json') {
       await logAudit(env, user, 'export.everything');
+      await alertOnce(env, 'export', `everything:${user.name}`, 'Full data export downloaded', `${user.name} downloaded every PeterShip table and the online orders as one JSON file from /counter/export.`).catch(() => {});
       return jsonResponse(env);
     }
     return json({ error: 'Unknown action' }, 400);

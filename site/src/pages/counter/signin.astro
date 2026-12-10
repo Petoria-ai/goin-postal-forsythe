@@ -1,0 +1,41 @@
+---
+import Base from '../../layouts/Base.astro';
+
+// Sign-in gate for the staff pages (security audit, Dec 2026). The middleware sends anyone without the
+// gp_staff cookie here, with ?next= the page they asked for. A valid PIN sets the cookie for twelve hours
+// (HttpOnly, so page scripts never see it) and goes back to that page. The PIN boxes on each page are
+// still what every staff action uses; the cookie only lets the server show customer details.
+// Static: it holds nothing about anyone.
+---
+<Base title="Counter · Staff sign-in">
+  <section class="hero">
+    <h1 data-i18n="st.gate.h1">Staff sign-in</h1>
+    <p class="lead" data-i18n="st.gate.lead">Counter pages show customer details, so they open for staff only. Type your PIN; this device stays signed in for 12 hours.</p>
+  </section>
+  <div class="card">
+    <form id="gate" class="btnrow">
+      <label><span data-i18n="st.pin">Staff PIN</span> <input id="pin" type="password" inputmode="numeric" autocomplete="off" autofocus required /></label>
+      <button class="btn" type="submit" data-i18n="st.open">Open</button>
+      <button class="btn kraft" type="button" id="out" data-i18n="st.gate.signout">Sign this device out</button>
+    </form>
+    <p id="msg" role="alert"></p>
+  </div>
+  <script>
+    import { t } from '../../i18n';
+    const msg = document.getElementById('msg')!;
+    // Only ever go back to a page on this site's staff side.
+    const want = new URLSearchParams(location.search).get('next') ?? '/counter/queue';
+    const next = /^\/(counter(\/|$)|api\/photos\?)/.test(want) && !want.startsWith('//') ? want : '/counter/queue';
+    const post = (body: Record<string, unknown>) => fetch('/api/staff', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    document.getElementById('gate')!.addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const res = await post({ action: 'signin', pin: (document.getElementById('pin') as HTMLInputElement).value });
+      if (res.ok) { location.replace(next); return; }
+      msg.className = 'err'; msg.textContent = t('st.gate.wrong');
+    });
+    document.getElementById('out')!.addEventListener('click', async () => {
+      await post({ action: 'signout' });
+      msg.className = 'ok'; msg.textContent = t('st.gate.out');
+    });
+  </script>
+</Base>

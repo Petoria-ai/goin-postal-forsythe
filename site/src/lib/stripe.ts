@@ -3,6 +3,13 @@ import Stripe from 'stripe';
 import { store } from '../data/store';
 import type { Order } from './orders';
 import type { CardOrder } from './cardOrders';
+import { isDev } from './mode';
+
+/** Without a Stripe key the dev server skips payment; production refuses to take the order at all (security audit). */
+function mockCheckout(env: Env, id: string): string {
+  if (!isDev()) throw new Error('Online payment is not set up yet. Please ship at the counter, or call the store.');
+  return `${env.SITE_URL}/api/mock-paid?order=${id}`;
+}
 
 export function stripeClient(env: Env) {
   if (!env.STRIPE_SECRET_KEY) return null; // mock mode
@@ -12,10 +19,7 @@ export function stripeClient(env: Env) {
 export async function createCheckout(env: Env, order: Order): Promise<string> {
   const stripe = stripeClient(env);
   const site = env.SITE_URL;
-  if (!stripe) {
-    // Mock: skip Stripe and go straight to the "paid" handler.
-    return `${site}/api/mock-paid?order=${order.id}`;
-  }
+  if (!stripe) return mockCheckout(env, order.id); // dev only: skip Stripe and go straight to the "paid" handler
   const session = await stripe.checkout.sessions.create({
     mode: 'payment',
     customer_email: order.email,
@@ -46,7 +50,7 @@ export async function createCheckout(env: Env, order: Order): Promise<string> {
 export async function createCardCheckout(env: Env, order: CardOrder): Promise<string> {
   const stripe = stripeClient(env);
   const site = env.SITE_URL;
-  if (!stripe) return `${site}/api/mock-paid?order=${order.id}`;
+  if (!stripe) return mockCheckout(env, order.id);
   const session = await stripe.checkout.sessions.create({
     mode: 'payment',
     customer_email: order.customer.email,

@@ -1,0 +1,20 @@
+# Dependabot (security audit, Dec 2026): weekly pull requests for outdated or vulnerable packages.
+# Security fixes open as soon as GitHub publishes an advisory, whatever the schedule, once
+# "Dependabot security updates" is on in the repository settings (site/security/README.md).
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /site
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    groups:
+      astro-and-cloudflare:
+        patterns: ["astro", "@astrojs/*", "@cloudflare/*", "wrangler"]
+      test-tools:
+        patterns: ["vitest", "@vitest/*", "typescript"]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
