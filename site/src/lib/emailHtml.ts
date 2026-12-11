@@ -19,10 +19,12 @@ export function buttonLabel(url: string, before = ''): string {
   if (/confirm your email/.test(b)) return 'Confirm my email';
   if (/set your password/.test(b)) return 'Set my password';
   if (/sign in/.test(b)) return 'Sign in';
+  if (/try again/.test(b)) return 'Try again';
   let u: URL; try { u = new URL(url); } catch { return 'Open the link'; }
   const p = u.pathname, q = u.search;
   if (/token=|\/verify|\/login|\/signin/.test(p + q) || (p.startsWith('/account') && /token|key|code/.test(q))) return p.includes('confirm') || /confirm|verify/.test(q) ? 'Confirm my email' : 'Sign in';
   if (u.hash === '#mailbox' || p.startsWith('/mailbox')) return 'Open my mailbox';
+  if (u.hash === '#faxes') return 'See my faxes';
   if (p.startsWith('/track')) return 'Track my package';
   if (p.startsWith('/fax')) return 'See my fax';
   if (p.startsWith('/account')) return 'Open my account';
@@ -36,7 +38,19 @@ const button = (url: string, label: string) =>
   `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 18px"><tr><td style="border-radius:999px;background:${RED}">` +
   `<a href="${esc(url)}" style="display:inline-block;padding:13px 28px;font:700 16px/1.2 ${FONT};color:#ffffff;text-decoration:none;border-radius:999px">${esc(label)}</a></td></tr></table>`;
 
-/** The plain-text body as HTML blocks: paragraphs, "- " lists, and a link alone on its line as a button. */
+/** A block of "Label<TAB>Value" lines as a receipt table (Dec 11 2026, the fax receipts); a "Total" line is bold. */
+function receiptTable(lines: string[]): string {
+  const rows = lines.map((l) => {
+    const [k, ...v] = l.split('\t');
+    const total = /^total\b/i.test(k.trim());
+    const cell = (s: string, right: boolean) => `<td style="padding:${total ? '10px' : '7px'} 0 7px;${right ? 'text-align:right;white-space:nowrap;padding-left:16px;' : ''}${total ? `border-top:2px solid ${NAVY};font:800 16px/1.4 ${FONT};color:${NAVY}` : `border-bottom:1px solid ${HAIR};font:15px/1.4 ${FONT};color:${right ? INK : MUTED}`}">${linkify(s.trim())}</td>`;
+    return `<tr>${cell(k, false)}${cell(v.join(' '), true)}</tr>`;
+  });
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 18px;border-collapse:collapse">${rows.join('')}</table>`;
+}
+
+/** The plain-text body as HTML blocks: paragraphs, "- " lists, "Label<TAB>Value" receipt tables, and a link alone on
+ *  its line as a button. */
 export function bodyHtml(text: string): string {
   const out: string[] = [];
   let prev = '';
@@ -45,6 +59,7 @@ export function bodyHtml(text: string): string {
     if (!lines.length) continue;
     const lone = lines.length === 1 && lines[0].trim().match(URL_RE)?.[0] === lines[0].trim() ? lines[0].trim() : null;
     if (lone) { out.push(button(lone, buttonLabel(lone, prev)) + `<p style="margin:0 0 16px;font:13px/1.5 ${FONT};color:${MUTED}">Or copy this link: <a href="${esc(lone)}" style="color:${MUTED};word-break:break-all">${esc(lone)}</a></p>`); continue; }
+    if (lines.every((l) => l.includes('\t'))) { out.push(receiptTable(lines)); continue; }
     prev = lines.join(' ');
     const items = lines.filter((l) => /^\s*[-•]\s+/.test(l));
     const lead = lines.filter((l) => !/^\s*[-•]\s+/.test(l));

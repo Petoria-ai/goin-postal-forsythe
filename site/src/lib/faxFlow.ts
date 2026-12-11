@@ -16,6 +16,7 @@ import { coverPdf, coverDate } from './faxCover';
 import { effectiveAddons } from './addons';
 import { sendEmail, sendSms } from '../shipping/notify';
 import { store } from '../data/store';
+import { faxEmail, type FaxStage } from './faxEmails';
 
 const DOC_TTL = 8 * 86_400;                 // longer than a card hold; deleted as soon as the fax is final
 export const GIVE_UP_MS = 5 * 86_400_000;   // a hold lasts about seven days; release well before
@@ -43,7 +44,12 @@ export { createFax };
 export async function authorizeFax(env: Env, id: string, pay: { session_id: string | null; payment_intent_id: string }): Promise<FaxRow | null> {
   const moved = await moveFax(env, id, 'awaiting_payment', 'sending', { stripe_session_id: pay.session_id, payment_intent_id: pay.payment_intent_id, authorized_at: new Date().toISOString() });
   const fax = await getFax(env, id);
-  if (moved && fax) await dispatch(env, fax);
+  if (moved && fax) {
+    await dispatch(env, fax);
+    // Paid and held (Dec 11 2026): tell them, unless Faxage turned it down at once (then they get "didn't go through").
+    const now = await getFax(env, id);
+    if (now?.status === 'sending') await tellStage(env, now, 'held', {});
+  }
   return getFax(env, id);
 }
 
@@ -98,9 +104,16 @@ export async function refreshFax(env: Env, id: string, now = Date.now()): Promis
 /** Tell the customer how it went: email when there is one, and a text when they have a mobile number and said
  *  yes to fax updates (walk-ins at the counter, Dec 4 2026: "sending them a text ... would be the easiest way"). */
 async function tellCustomer(env: Env, fax: FaxRow, subject: string, email: string, sms: string) {
-  if (fax.email) await sendEmail(env, fax.email, subject, email);
+  if (fax.email) await sendEmail(env, fax.email, subject, email).catch((e) => console.error('fax email', fax.id, e?.message));
   const c = await getCustomer(env, fax.customer_id).catch(() => null);
   if (c?.phone && c.consent_sms) await sendSms(env, c.phone, `${store.name}: ${sms} Reply STOP to opt out.`);
+}
+
+/** The email and text for one step (lib/faxEmails.ts): held, sent (the receipt) or failed. */
+async function tellStage(env: Env, fax: FaxRow, stage: FaxStage, o: { pagesSent?: number | null; charged?: number; detail?: string | null; at?: string }) {
+  const cfg = await effectiveAddons(env);
+  const m = faxEmail(stage, fax, { store, site: env.SITE_URL, taxPercent: cfg.sales_tax.percent, fee: cfg.online_fee, ...o });
+  await tellCustomer(env, fax, m.subject, m.text, m.sms);
 }
 
 /** Finish a fax: capture on success, release on failure. Only the call that moves the status touches the money. */
@@ -119,8 +132,7 @@ async function settle(env: Env, fax: FaxRow, r: Exclude<FaxResult, { state: 'pen
     catch (e: any) { await updateFax(env, fax.id, { payment_error: `Capture failed: ${e?.message ?? e}` }); }
     await dropFaxDoc(env, fax.id);
     await logAudit(env, { id: null, name: 'Faxage' }, 'fax.sent', fax.id, `${to} $${charge.toFixed(2)}`);
-    await tellCustomer(env, fax, `Your fax ${fax.id} went through`, `Your fax to ${fax.to_name} at ${to} went through${r.pages ? ` (${r.pages} page${r.pages === 1 ? '' : 's'})` : ''}.\n\nWe charged $${charge.toFixed(2)} to the card we held${charge < fax.held_usd ? ` (the hold was $${fax.held_usd.toFixed(2)}; the rest is released)` : ''}.\n\nYour faxes: ${env.SITE_URL}/fax\n\n${store.name}\n${store.address}`,
-      `your fax to ${fax.to_name} ${to} went through${r.pages ? ` (${r.pages} page${r.pages === 1 ? '' : 's'})` : ''}. Charged $${charge.toFixed(2)}.`);
+    await tellStage(env, fax, 'sent', { pagesSent: pages, charged: charge, at });
     return;
   }
   if (!(await moveFax(env, fax.id, 'sending', 'failed', { result: r.detail, finished_at: at }))) return;
@@ -128,8 +140,7 @@ async function settle(env: Env, fax: FaxRow, r: Exclude<FaxResult, { state: 'pen
   catch (e: any) { await updateFax(env, fax.id, { payment_error: `Release failed: ${e?.message ?? e}` }); }
   await dropFaxDoc(env, fax.id);
   await logAudit(env, { id: null, name: 'Faxage' }, 'fax.failed', fax.id, `${to}: ${r.detail}`);
-  await tellCustomer(env, fax, `Your fax ${fax.id} did not go through`, `Your fax to ${fax.to_name} at ${to} did not go through: ${r.detail}\n\nYou have not been charged. The hold on your card is released (your bank may take a few days to show it).\n\nCheck the number and try again: ${env.SITE_URL}/fax\n\n${store.name}\n${store.address}`,
-    `your fax to ${fax.to_name} ${to} did not go through. You were not charged. Questions? Call ${store.phone}.`);
+  await tellStage(env, fax, 'failed', { detail: r.detail });
 }
 
 /** Staff: try a capture or release again after a payment_error. */
