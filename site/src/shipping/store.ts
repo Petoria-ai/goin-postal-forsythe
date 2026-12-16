@@ -151,6 +151,7 @@ const mem = {
   messages: [] as MessageRow[],
   mbPrepays: [] as MailboxPrepay[],
   depositTx: [] as DepositTx[],
+  phoneCodes: new Map<string, { data: string; expires_at: number }>(),
   savedDesigns: [] as SavedDesignRow[],
   mbReservations: [] as MailboxReservation[],
   mailboxes: [] as MailboxRow[],
@@ -177,7 +178,7 @@ const mem = {
 
 // ---- Export (T10) --------------------------------------------------------------------------------
 /** Every table in the schema, in schema order. The allow-list for the export; nothing else can be named. */
-export const EXPORT_TABLES = ['customers', 'shipments', 'tracking_events', 'dropoffs', 'qr_scans', 'retail_rules', 'staff', 'print_queue', 'shipment_contacts', 'notifications', 'quotes', 'addons', 'order_addons', 'audit_log', 'invoices', 'invoice_lines', 'day_closes', 'accounts', 'account_statements', 'shipment_billing', 'notes', 'print_failures', 'api_keys', 'x402_payments', 'return_requests', 'claims', 'pickups', 'shipment_photos', 'customer_addresses', 'customer_tracked', 'marketing_consents', 'customer_logins', 'return_links', 'benchmark_log', 'products', 'stock_moves', 'fulfillment_orders', 'fulfillment_fees', 'site_settings', 'saved_designs', 'mailbox_reservations', 'mailboxes', 'mailbox_renewals', 'mailbox_documents', 'mailbox_items', 'mailbox_settings', 'mailbox_charges', 'mailbox_forwards', 'mailbox_photos', 'mailbox_doc_dates', 'mailbox_names', 'mailbox_keys', 'virtual_mailboxes', 'virtual_mailbox_providers', 'mailbox_pickups', 'seo_redirects', 'special_hours', 'ai_visibility_log', 'indexnow_log', 'print_markups', 'faxes', 'messages', 'mailbox_reservation_payments', 'mailbox_deposit_tx'] as const;
+export const EXPORT_TABLES = ['customers', 'shipments', 'tracking_events', 'dropoffs', 'qr_scans', 'retail_rules', 'staff', 'print_queue', 'shipment_contacts', 'notifications', 'quotes', 'addons', 'order_addons', 'audit_log', 'invoices', 'invoice_lines', 'day_closes', 'accounts', 'account_statements', 'shipment_billing', 'notes', 'print_failures', 'api_keys', 'x402_payments', 'return_requests', 'claims', 'pickups', 'shipment_photos', 'customer_addresses', 'customer_tracked', 'marketing_consents', 'customer_logins', 'return_links', 'benchmark_log', 'products', 'stock_moves', 'fulfillment_orders', 'fulfillment_fees', 'site_settings', 'saved_designs', 'mailbox_reservations', 'mailboxes', 'mailbox_renewals', 'mailbox_documents', 'mailbox_items', 'mailbox_settings', 'mailbox_charges', 'mailbox_forwards', 'mailbox_photos', 'mailbox_doc_dates', 'mailbox_names', 'mailbox_keys', 'virtual_mailboxes', 'virtual_mailbox_providers', 'mailbox_pickups', 'seo_redirects', 'special_hours', 'ai_visibility_log', 'indexnow_log', 'print_markups', 'faxes', 'messages', 'mailbox_reservation_payments', 'mailbox_deposit_tx', 'phone_codes'] as const;
 export type ExportTable = typeof EXPORT_TABLES[number];
 const memTable = (name: ExportTable): unknown[] => {
   switch (name) {
@@ -242,6 +243,7 @@ const memTable = (name: ExportTable): unknown[] => {
     case 'messages': return mem.messages;
     case 'mailbox_reservation_payments': return mem.mbPrepays;
     case 'mailbox_deposit_tx': return mem.depositTx;
+    case 'phone_codes': return [...mem.phoneCodes].map(([phone, r]) => ({ phone, ...r }));
     case 'ai_visibility_log': return mem.aiLog;
     case 'indexnow_log': return [...mem.indexnow.values()];
     default: return [];
@@ -2581,4 +2583,44 @@ export async function listDepositTx(env: Env, f: { mailbox_id?: number; customer
 export async function attachDepositToBox(env: Env, ref: string, mailboxId: number, boxNo: number) {
   if (!env.DB) { for (const t of mem.depositTx) if (t.ref === ref && t.mailbox_id == null) Object.assign(t, { mailbox_id: mailboxId, box_no: boxNo }); return; }
   await depositDb(env, (db) => db.prepare('UPDATE mailbox_deposit_tx SET mailbox_id = ?1, box_no = ?2 WHERE ref = ?3 AND mailbox_id IS NULL').bind(mailboxId, boxNo, ref).run());
+}
+
+// ---- Phone sign-in codes (Dec 16 2026): in D1, which shows a new row at once (KV could lag up to a minute) ----------
+const PHONE_CODES_DDL = ['CREATE TABLE IF NOT EXISTS phone_codes (phone TEXT PRIMARY KEY, data TEXT NOT NULL, expires_at INTEGER NOT NULL)'];
+async function phoneCodesDb<T>(env: Env, run: (db: D1Database) => Promise<T>): Promise<T> {
+  try { return await run(env.DB!); }
+  catch (e: any) {
+    if (!/no such table/i.test(String(e?.message))) throw e;
+    for (const q of PHONE_CODES_DDL) await env.DB!.prepare(q).run();
+    return run(env.DB!);
+  }
+}
+const unixNow = () => Math.floor(Date.now() / 1000);
+/** The saved code record for a phone, or null when there is none or it has expired. */
+export async function getPhoneCode(env: Env, phone: string): Promise<string | null> {
+  if (env.DB) {
+    const r = await phoneCodesDb(env, (db) => db.prepare('SELECT data, expires_at FROM phone_codes WHERE phone = ?1').bind(phone).first<{ data: string; expires_at: number }>());
+    return r && r.expires_at > unixNow() ? r.data : null;
+  }
+  const r = mem.phoneCodes.get(phone);
+  return r && r.expires_at > unixNow() ? r.data : null;
+}
+/** Save (or replace) a phone's code record for ttl seconds; expired rows of other phones are cleared on the way. */
+export async function putPhoneCode(env: Env, phone: string, data: string, ttl: number): Promise<void> {
+  const exp = unixNow() + ttl;
+  if (env.DB) {
+    await phoneCodesDb(env, (db) => db.prepare('INSERT INTO phone_codes (phone, data, expires_at) VALUES (?1, ?2, ?3) ON CONFLICT(phone) DO UPDATE SET data = excluded.data, expires_at = excluded.expires_at').bind(phone, data, exp).run());
+    await env.DB.prepare('DELETE FROM phone_codes WHERE expires_at < ?1').bind(unixNow()).run().catch(() => {});
+    return;
+  }
+  mem.phoneCodes.set(phone, { data, expires_at: exp });
+}
+/** Keep the record but change it (a wrong try), without making it last longer. */
+export async function updatePhoneCode(env: Env, phone: string, data: string): Promise<void> {
+  if (env.DB) { await phoneCodesDb(env, (db) => db.prepare('UPDATE phone_codes SET data = ?1 WHERE phone = ?2').bind(data, phone).run()); return; }
+  const r = mem.phoneCodes.get(phone); if (r) r.data = data;
+}
+export async function deletePhoneCode(env: Env, phone: string): Promise<void> {
+  if (env.DB) { await phoneCodesDb(env, (db) => db.prepare('DELETE FROM phone_codes WHERE phone = ?1').bind(phone).run()); return; }
+  mem.phoneCodes.delete(phone);
 }

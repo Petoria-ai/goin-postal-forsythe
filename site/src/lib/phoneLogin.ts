@@ -3,12 +3,12 @@
 // number, gets a six-digit code by text, and types it back; that signs them in to the customer record with that
 // phone (the one the counter made when it faxed for them, or a new one). No email, no password.
 //
-// Codes: stored hashed in KV for ten minutes; five wrong tries burn the code. Sending is limited to five codes per
+// Codes: stored hashed in D1 (the phone_codes table; KV lagged, Dec 16 2026) for ten minutes; five wrong tries burn the code. Sending is limited to five codes per
 // number and twenty per internet address an hour, since every text costs money.
 // Texts need a texting account (TWILIO_* secrets). Without one, codes are only written to the log; that is fine
 // on this computer (the code is shown on screen to test with) and refused on the live site, which would otherwise
 // hand anybody's account to whoever typed their number.
-import { normalizePhone } from '../shipping/store';
+import { normalizePhone, getPhoneCode, putPhoneCode, updatePhoneCode, deletePhoneCode } from '../shipping/store';
 import { sendSms, normalizePhone as e164 } from '../shipping/notify';
 import { store } from '../data/store';
 
@@ -62,11 +62,11 @@ export async function sendPhoneCode(env: Env, phoneIn: unknown, ip: string): Pro
   if (verifyLive(env)) {
     try { await verifyCall(env, 'Verifications', { To: e164(phone), Channel: 'sms' }); }
     catch (e) { console.error(e); return { ok: false, status: 502, error: 'We could not text that number. Check it, or sign in with your email.' }; }
-    await kv(env).put(`pcode:${phone}`, JSON.stringify({ v: 1, tries: 0 }), { expirationTtl: TTL });
+    await putPhoneCode(env, phone, JSON.stringify({ v: 1, tries: 0 }), TTL);
     return { ok: true };
   }
   const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1_000_000).padStart(6, '0');
-  await kv(env).put(`pcode:${phone}`, JSON.stringify({ h: await sha(`${phone}:${code}`), tries: 0 }), { expirationTtl: TTL });
+  await putPhoneCode(env, phone, JSON.stringify({ h: await sha(`${phone}:${code}`), tries: 0 }), TTL);
   const mock = await sendSms(env, phone, `${store.name}: your sign-in code is ${code}. It expires in 10 minutes. Don't share it with anyone.`);
   return { ok: true, ...(mock && isLocal(env) ? { mock_code: code } : {}) };
 }
@@ -76,7 +76,7 @@ export async function checkPhoneCode(env: Env, phoneIn: unknown, codeIn: unknown
   const phone = normalizePhone(String(phoneIn ?? ''));
   const code = String(codeIn ?? '').replace(/\D/g, '');
   if (!phone) return { ok: false, error: 'Type your 10-digit mobile number.' };
-  const raw = await kv(env).get(`pcode:${phone}`);
+  const raw = await getPhoneCode(env, phone);
   if (!raw) return { ok: false, error: 'That code has expired. Send a new one.' };
   const rec = JSON.parse(raw) as { h?: string; v?: 1; tries: number };
   let right = false;
@@ -86,8 +86,8 @@ export async function checkPhoneCode(env: Env, phoneIn: unknown, codeIn: unknown
       catch (e) { console.error(e); return { ok: false, error: 'We could not check the code. Try again in a minute.' }; }
     }
   } else right = code.length === 6 && (await sha(`${phone}:${code}`)) === rec.h;
-  if (right) { await kv(env).delete(`pcode:${phone}`); return { ok: true, phone }; }
-  if (rec.tries + 1 >= MAX_TRIES) { await kv(env).delete(`pcode:${phone}`); return { ok: false, error: 'Too many wrong codes. Send a new one.' }; }
-  await kv(env).put(`pcode:${phone}`, JSON.stringify({ ...rec, tries: rec.tries + 1 }), { expirationTtl: TTL });
+  if (right) { await deletePhoneCode(env, phone); return { ok: true, phone }; }
+  if (rec.tries + 1 >= MAX_TRIES) { await deletePhoneCode(env, phone); return { ok: false, error: 'Too many wrong codes. Send a new one.' }; }
+  await updatePhoneCode(env, phone, JSON.stringify({ ...rec, tries: rec.tries + 1 }));
   return { ok: false, error: 'That code is not right. Check the text and try again.' };
 }

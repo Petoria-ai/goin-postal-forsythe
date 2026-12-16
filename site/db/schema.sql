@@ -904,3 +904,8 @@ CREATE TABLE IF NOT EXISTS messages (
 );
 CREATE INDEX IF NOT EXISTS messages_to ON messages(to_addr, at);
 CREATE INDEX IF NOT EXISTS messages_customer ON messages(customer_id, at);
+
+-- Phone sign-in codes (Dec 16 2026). Kept here, not in KV: KV can take up to a minute to show a new key, so a code
+-- typed straight away read as "expired". One row per phone: the hashed code (or the Twilio Verify marker) and the
+-- wrong tries, as JSON; expires_at is a Unix time. Rows go when used, burned or past expiry. Also made on first use.
+CREATE TABLE IF NOT EXISTS phone_codes (phone TEXT PRIMARY KEY, data TEXT NOT NULL, expires_at INTEGER NOT NULL);
