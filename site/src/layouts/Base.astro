@@ -5,12 +5,15 @@ import { LANGS } from '../i18n/strings';
 const LANG_MENU_TOP = ['en', 'vi', 'af', 'es', 'fr', 'pt', 'nl'];
 const LANG_MENU_ORDER: string[] = [...LANG_MENU_TOP, ...LANGS.map((l) => l.code).filter((c) => !LANG_MENU_TOP.includes(c))];
 import { store } from '../data/store';
+import { pixelAllowed } from '../lib/pixel';
 interface Props { title: string; description?: string }
 const { title, description = `Shipping, packing, mailboxes and printing at ${store.address}.` } = Astro.props;
 // The brand reads "Goin' Postal" plus the store's own word: Forsythe, Oak Grove.
 const brandRest = store.name.replace(/^Goin' Postal\s*/i, '') || store.name;
 // The nav tab for the page being viewed is drawn pressed (aria-current).
 const here = Astro.url.pathname.replace(/\/$/, '') || '/';
+// Meta Pixel only on the public pages src/lib/pixel.ts lists; the loader below also respects Global Privacy Control and the /privacy opt-out.
+const pixelId = store.metaPixelId && pixelAllowed(here) ? store.metaPixelId : undefined;
 const cur = (p: string) => (here === p || (p !== '/' && here.startsWith(p + '/')) ? 'page' : undefined);
 ---
 <!doctype html>
@@ -21,8 +24,10 @@ const cur = (p: string) => (here === p || (p !== '/' && here.startsWith(p + '/')
     <title>{title}</title>
     <meta name="description" content={description} />
     <link rel="icon" href="/favicon.svg" />
+    <!-- Other sites, the Meta Pixel included, see only this site's address, never the page (order pages carry the order code). -->
+    <meta name="referrer" content="strict-origin" />
   </head>
-  <body>
+  <body data-pixel={pixelId}>
     <a class="skip" href="#main" data-i18n="a11y.skip">Skip to content</a>
     <header class="top">
       <div class="wrap">
@@ -65,6 +70,7 @@ const cur = (p: string) => (here === p || (p !== '/' && here.startsWith(p + '/')
       <div class="wrap">
         {store.name} · {store.address}.
         <span data-i18n="footer">Goin' Postal's name and logo belong to GP Brands. Independently owned and operated.</span>
+        · <a href="/privacy" data-i18n="footer.privacy">Privacy</a>
         · <a href="/counter" data-i18n="st.in.link">Staff sign-in</a>
       </div>
     </footer>
@@ -88,7 +94,28 @@ const cur = (p: string) => (here === p || (p !== '/' && here.startsWith(p + '/')
       document.getElementById('contrast')!.addEventListener('click', () => contrast(root.dataset.contrast !== 'high'));
       document.getElementById('lang')!.addEventListener('change', (e) => { const el = e.target as HTMLSelectElement; setLang(el.value as Lang); el.blur(); });
     </script>
-      <script>
+    <script>
+      // Meta Pixel (src/lib/pixel.ts). Meta's standard loader, started only when the page allows it and the visitor has not opted out.
+      import { PIXEL_OPTOUT_KEY } from '../lib/pixel';
+      const pid = document.body.dataset.pixel;
+      let optedOut = false;
+      try { optedOut = localStorage.getItem(PIXEL_OPTOUT_KEY) === '1'; } catch {}
+      if (pid && !optedOut && !(navigator as any).globalPrivacyControl) {
+        const w = window as any;
+        if (!w.fbq) {
+          const n: any = (w.fbq = function (...args: unknown[]) { n.callMethod ? n.callMethod.apply(n, args) : n.queue.push(args); });
+          if (!w._fbq) w._fbq = n;
+          n.push = n; n.loaded = true; n.version = '2.0'; n.queue = [];
+          const t = document.createElement('script'); t.async = true; t.src = 'https://connect.facebook.net/en_US/fbevents.js';
+          document.head.appendChild(t);
+        }
+        w.fbq('init', pid);
+        w.fbq('track', 'PageView');
+        for (const args of w.__gpPx ?? []) w.fbq(...args); // events the page sent before this ran (src/lib/pixel.ts track)
+        w.__gpPx = [];
+      }
+    </script>
+    <script>
       // Store switcher (T23): the same counter page on the other store's deployment.
       const sw = document.getElementById('storeSwitch') as HTMLSelectElement | null;
       sw?.addEventListener('change', () => { if (sw.value) location.href = sw.value.replace(/\/$/, '') + location.pathname; });

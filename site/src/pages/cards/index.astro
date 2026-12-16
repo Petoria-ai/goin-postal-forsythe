@@ -108,9 +108,15 @@ const cancelled = Astro.url.searchParams.get('cancelled');
   <script>
     import { renderCard, makeTemplate, PALETTES, TEMPLATES, SAMPLE, uid, CARD_W, CARD_H, type Design, type TextEl, type ImageEl, type TemplateId } from '../../lib/cards';
     import { t } from '../../i18n';
+    import { track } from '../../lib/pixel';
 
     const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
     const step1 = $('step1'), step2 = $('step2'), canvas = $('canvas');
+    // Meta Pixel (src/lib/pixel.ts): someone looked at cards, started a design, then went to pay. The paid order is reported on /cards/done.
+    const PX = { content_name: 'Business cards', content_category: 'Printing', currency: 'USD' };
+    track('ViewContent', PX);
+    let customized = false;
+    const customize = () => { if (!customized) { customized = true; track('CustomizeProduct', PX); } };
 
     // Placeholder copy the customer replaces. Same layout as the sample, generic words.
     const BLANK = { name: 'Your Name', title: 'Your Title', company: 'Company Name', phone: '(000) 000-0000', email: 'you@example.com', website: 'yourwebsite.com', address: 'Street, City, State', tagline: 'Your tagline here' };
@@ -160,7 +166,7 @@ const cancelled = Astro.url.searchParams.get('cancelled');
     function start(t: TemplateId, pi: number) {
       design = makeTemplate(t, PALETTES[pi], BLANK, true);
       undoStack.length = 0; redoStack.length = 0; selected = null; side = 'front';
-      step1.hidden = true; step2.hidden = false; render();
+      step1.hidden = true; step2.hidden = false; render(); customize();
       step2.scrollIntoView({ behavior: 'smooth' });
     }
 
@@ -321,6 +327,7 @@ const cancelled = Astro.url.searchParams.get('cancelled');
       const j = await res.json();
       if (!res.ok) { err.textContent = j.error; err.hidden = false; btn.removeAttribute('disabled'); return; }
       try { localStorage.removeItem('gp-card-design'); } catch {}
+      track('InitiateCheckout', { ...PX, value: Number($('subtotal').textContent!.replace(/[^0-9.]/g, '')) || 0, num_items: Number(o.quantity) || 0 });
       location.href = j.next;
     });
   </script>

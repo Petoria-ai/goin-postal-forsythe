@@ -76,6 +76,7 @@ flowchart LR
 | `/ship` | customers | Quote form: the return address first (v1.79.0: name, street, city, state, ZIP, printed on the label as the sender and used as the ship-from for the rates; a signed-in customer's name is filled in), then where it is going, the rate list, pay or reserve. Optional text updates: tick the box and give a mobile number |
 | `/ship/done?order=CODE` | customers | Label download, QR code, pickup code, link to tracking |
 | `/track?q=CODE` | customers | Tracking page: pickup code or carrier tracking number, status and history, no login |
+| `/privacy` | customers | What the site keeps, the Meta Pixel and an off switch for this device (v1.94.0) |
 | any page | customers | Language picker, text size (5 steps) and high contrast switches in the header, all remembered per device |
 | `/cards` | customers | Vistaprint-style card designer: 12 layouts, 12 color schemes, 6 typefaces, click-to-edit text on the card, drag, resize, add text and images, front and back, undo and redo, PNG download, pay by card on Stripe and pick up in the shop. Upsells on the order form: paper stock, finish, rounded corners, rush pickup, priced server side |
 | `/cards/done?order=CODE` | customers | Order confirmation with a QR code and pickup code |
@@ -259,6 +260,8 @@ flowchart LR
   K --> SH["/sheet: 10 up letter,<br/>fronts then mirrored backs"]
   K --> PU["Picked up"]
 ```
+
+**Meta Pixel (v1.94.0).** For Facebook and Instagram ads. The ID is `metaPixelId` in `src/data/store.ts` (blank = off; a second store sets its own in its JSON or it inherits Forsythe's). `src/lib/pixel.ts` lists the only pages that load it (home, ship, cards, contact, PeterShip, developers, privacy): staff, account, tracking and order pages carry codes or personal details and never load it. On `/cards` the page sends ViewContent, CustomizeProduct (first design picked) and InitiateCheckout (with the subtotal); `/cards/done` sends Purchase for a paid order as an image request with a clean address, once per order per device. Visitors with Global Privacy Control, or who switched it off on `/privacy`, get no pixel. Server-side reporting (Meta's Conversions API, from the Stripe webhook) is not built yet.
 
 Prices per quantity are in `PRICES` in `src/lib/cards.ts` and are placeholders until the owners confirm them.
 

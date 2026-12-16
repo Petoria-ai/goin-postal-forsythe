@@ -18,6 +18,8 @@ export interface StoreFacts {
   services: { key: string; name: string; blurb: string; link?: string }[];
   // Other stores the same owner runs, each on its own deployment (T8). The counter pages show a switcher when this is set (T23).
   siblings?: { id: string; name: string; url: string }[];
+  // Meta Pixel ID for Facebook and Instagram ads (src/lib/pixel.ts). Blank or missing = no pixel.
+  metaPixelId?: string;
 }
 
 export const defaults: StoreFacts = {
@@ -39,6 +41,7 @@ export const defaults: StoreFacts = {
     country_alpha2: "US",
   },
   formEndpoint: "https://formspree.io/f/REPLACE_ME", // TODO: create a Formspree form and paste its ID
+  metaPixelId: "1460457259108997", // the store's Meta Pixel (Facebook/Instagram ads); a second store sets its own or "" in its JSON
   reviewUrl: "", // TODO: the Google review link from the Business Profile (issue 7); blank sends no review ask
   hours: [
     { days: "Monday to Friday", key: "days.monfri", open: "9:00 am to 6:00 pm" }, // TODO: confirm

@@ -1,0 +1,48 @@
+---
+import Base from '../layouts/Base.astro';
+import { store } from '../data/store';
+---
+<Base title={`Privacy · ${store.name}`} description={`What ${store.name}'s website keeps about you, and the Meta Pixel on its public pages.`}>
+  <section class="hero">
+    <h1 data-i18n="priv.h1">Privacy</h1>
+    <p class="lead" data-i18n="priv.lead">What this site keeps about you, and who else sees it.</p>
+  </section>
+  <section class="card">
+    <h2 data-i18n="priv.keep.h">What we keep</h2>
+    <p data-i18n="priv.keep.b">The details you give us for an order: name, email, phone, addresses and what you ship or print. We use them to fill the order and to contact you about it. We do not sell them. Card payments go through Stripe; we never see your card number.</p>
+  </section>
+  {store.metaPixelId && (
+    <section class="card">
+      <h2 data-i18n="priv.meta.h">Facebook and Instagram ads</h2>
+      <p data-i18n="priv.meta.b">Our public pages (home, ship, business cards, contact) use the Meta Pixel. It tells Meta, the company behind Facebook and Instagram, which of those pages you opened, and when you pay for business cards, the amount. Meta may link that to your Facebook or Instagram account and use it to show you our ads and to tell us how our ads did. Meta never gets your name, email, address, design or order code from us. Staff, account, tracking and order pages do not use it.</p>
+      <h3 data-i18n="priv.off.h">Turn it off</h3>
+      <p data-i18n="priv.off.b">If your browser sends Global Privacy Control, the pixel never loads. You can also turn it off for this device with the button below.</p>
+      <p id="pxState" aria-live="polite"></p>
+      <button type="button" class="btn" id="pxToggle" hidden></button>
+    </section>
+  )}
+  <section class="card">
+    <h2 data-i18n="priv.ask.h">Questions or deletion</h2>
+    <p><span data-i18n="priv.ask.b">To see or delete what we keep about you, email us or ask at the counter:</span> <a href={`mailto:${store.email}`}>{store.email}</a>, {store.address}.</p>
+  </section>
+  <script>
+    import { t } from '../i18n';
+    import { PIXEL_OPTOUT_KEY } from '../lib/pixel';
+    const state = document.getElementById('pxState'), btn = document.getElementById('pxToggle');
+    const off = () => { try { return localStorage.getItem(PIXEL_OPTOUT_KEY) === '1'; } catch { return false; } };
+    function show() {
+      if (!state || !btn) return;
+      if ((navigator as any).globalPrivacyControl) { state.textContent = t('priv.st.gpc'); btn.hidden = true; return; }
+      state.textContent = t(off() ? 'priv.st.off' : 'priv.st.on');
+      btn.textContent = t(off() ? 'priv.btn.on' : 'priv.btn.off');
+      btn.hidden = false;
+    }
+    btn?.addEventListener('click', () => {
+      try { off() ? localStorage.removeItem(PIXEL_OPTOUT_KEY) : localStorage.setItem(PIXEL_OPTOUT_KEY, '1'); } catch {}
+      // Reload so the pixel is loaded or left out from the start.
+      location.reload();
+    });
+    show();
+    document.getElementById('lang')?.addEventListener('change', () => setTimeout(show, 0)); // after the layout switches the language
+  </script>
+</Base>

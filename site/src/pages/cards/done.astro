@@ -11,6 +11,8 @@ const order = await getCardOrder(env, Astro.url.searchParams.get('order') ?? '')
 if (!order) return new Response('No such order', { status: 404 });
 // The lines under the card price, each with its translation key: the paid options, sales tax, then the online fee.
 const extras = [...(order.options ?? []).map((o) => ({ key: `cards.opt.${o.code}`, label: o.name, amount: o.price })), ...(order.tax ? [{ key: 'done.tax', label: 'Sales tax', amount: order.tax.amount }] : []), ...(order.fee ? [{ key: 'done.fee', label: 'Online fee', amount: order.fee.amount }] : [])];
+// Meta Pixel Purchase for a paid order, sent as a plain image request so the order code in this page's address never reaches Meta (src/lib/pixel.ts).
+const pixelPaid = store.metaPixelId && order && order.status !== 'awaiting_payment' ? { id: store.metaPixelId, value: cardTotal(order).toFixed(2), order: order.id } : null;
 const qr = await QRCode.toString(`${env.SITE_URL}/counter/card/${order.id}`, { type: 'svg', margin: 1, width: 200 });
 ---
 <Base title={`Cards ${order.id} · ${store.name}`}>
@@ -26,4 +28,17 @@ const qr = await QRCode.toString(`${env.SITE_URL}/counter/card/${order.id}`, { t
       <p><span data-i18n="cardsdone.tell">Or tell us the code</span> <strong>{order.id}</strong>.</p>
     </div>
   </div>
+  {pixelPaid && <div id="pxPaid" hidden data-id={pixelPaid.id} data-value={pixelPaid.value} data-order={pixelPaid.order} />}
+  <script>
+    import { purchaseBeaconUrl, PIXEL_OPTOUT_KEY } from '../../lib/pixel';
+    const el = document.getElementById('pxPaid');
+    const get = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
+    const cookie = (n: string) => document.cookie.split('; ').find((c) => c.startsWith(n + '='))?.slice(n.length + 1);
+    // Once per order on this device, so a reload does not count the sale twice.
+    const sent = el ? `gp-px-sent-${el.dataset.order}` : '';
+    if (el && !get(sent) && get(PIXEL_OPTOUT_KEY) !== '1' && !(navigator as any).globalPrivacyControl) {
+      new Image().src = purchaseBeaconUrl({ pixelId: el.dataset.id!, value: Number(el.dataset.value), page: location.origin + '/cards/done', contentName: 'Business cards', fbp: cookie('_fbp'), fbc: cookie('_fbc') });
+      try { localStorage.setItem(sent, '1'); } catch {}
+    }
+  </script>
 </Base>
