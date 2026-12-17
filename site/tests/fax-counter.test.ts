@@ -95,4 +95,27 @@ describe('a fax for a walk-in customer', () => {
     expect(texts.join('\n')).toMatch(/No charge/);
     expect(texts.join('\n')).not.toMatch(/held on your card/);
   });
+
+  // Dec 17 2026: a text both ways, and a Twilio error never stops the fax from finishing.
+  it('texts when it went through and when it failed; the text skips "receipt by email" when there is no email', async () => {
+    texts.length = 0;
+    const ok = await call(fax({ phone: '3185550303', name: 'No Email', to_number: '3183228888', sms_updates: true }));
+    await authorizeFax(env as any, ok.body.id, { session_id: 'cs_t1', payment_intent_id: 'pi_t1' });
+    await refreshFax(env as any, ok.body.id);
+    const bad = await call(fax({ phone: '3185550303', name: 'No Email', to_number: '3183220000', sms_updates: true }));
+    await authorizeFax(env as any, bad.body.id, { session_id: 'cs_t2', payment_intent_id: 'pi_t2' });
+    await refreshFax(env as any, bad.body.id);
+    const all = texts.join('\n');
+    expect(all).toMatch(/went through/);
+    expect(all).toMatch(/did not go through/);
+    expect(all).not.toMatch(/Receipt sent to your email/);
+  });
+
+  it('a text that Twilio refuses does not stop the fax from finishing', async () => {
+    const notify = await import('../src/shipping/notify');
+    (notify.sendSms as any).mockImplementationOnce(async () => { throw new Error('sms: Twilio 400'); });
+    const r = await call(fax({ to_number: '3183229999', sms_updates: true }));
+    await authorizeFax(env as any, r.body.id, { session_id: 'cs_t3', payment_intent_id: 'pi_t3' });
+    expect((await refreshFax(env as any, r.body.id))!.status).toBe('sent');
+  });
 });

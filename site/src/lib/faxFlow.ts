@@ -106,7 +106,7 @@ export async function refreshFax(env: Env, id: string, now = Date.now()): Promis
 async function tellCustomer(env: Env, fax: FaxRow, subject: string, email: string, sms: string) {
   if (fax.email) await sendEmail(env, fax.email, subject, email).catch((e) => console.error('fax email', fax.id, e?.message));
   const c = await getCustomer(env, fax.customer_id).catch(() => null);
-  if (c?.phone && c.consent_sms) await sendSms(env, c.phone, `${store.name}: ${sms} Reply STOP to opt out.`);
+  if (c?.phone && c.consent_sms) await sendSms(env, c.phone, `${store.name}: ${sms} Reply STOP to opt out.`, { customer_id: c.id }).catch((e) => console.error('fax text', fax.id, e?.message));
 }
 
 /** The email and text for one step (lib/faxEmails.ts): held, sent (the receipt) or failed. */

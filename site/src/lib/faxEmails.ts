@@ -11,7 +11,7 @@
 import { formatFaxNumber, faxPageRate, faxSubtotal, faxTax, faxFee, priceFax, FAX_PRICES, type FeeRule, type FaxPrices } from './fax';
 
 export type FaxStage = 'held' | 'sent' | 'failed';
-type Fax = { id: string; to_name: string; to_number: string; pages: number; held_usd: number; created_at: string };
+type Fax = { email?: string | null; id: string; to_name: string; to_number: string; pages: number; held_usd: number; created_at: string };
 type Store = { name: string; phone: string; address: string };
 
 const usd = (n: number) => `$${n.toFixed(2)}`;
@@ -112,7 +112,7 @@ export function faxEmail(stage: FaxStage, fax: Fax, o: { store: Store; site: str
           : `This amount was charged to the card you paid with.`, '',
         ...footer,
       ].join('\n'),
-      sms: `your fax to ${fax.to_name} ${to} went through (${plural(pages, 'page')}). Charged ${usd(charged)}. Receipt sent to your email.`,
+      sms: `your fax to ${fax.to_name} ${to} went through (${plural(pages, 'page')}). Charged ${usd(charged)}.${fax.email ? ' Receipt sent to your email.' : ''}`,
     };
   }
 

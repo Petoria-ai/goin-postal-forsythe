@@ -69,7 +69,11 @@ import { effectiveAddons } from '../../lib/addons';
         <label><span data-i18n="st.fx.w.name">Name</span> <input id="wName" autocomplete="off" /></label>
         <label><span data-i18n="st.fx.w.email">Email (optional)</span> <input id="wEmail" type="email" autocomplete="off" /></label>
       </div>
-      <label class="fx-check"><input type="checkbox" id="wSms" /> <span data-i18n="st.fx.w.sms">Ask: “Can we text you when the fax goes through?” Tick if yes.</span></label>
+      <!-- Dec 17 2026 (Peter: "make sure it sends a text for fax was successful or failed"): staff must pick Yes or No, so the question is never skipped. -->
+      <p class="fx-ask"><span data-i18n="st.fx.w.smsq">Ask: “Can we text you when the fax goes through, or if it doesn't?”</span>
+        <label class="fx-radio"><input type="radio" name="wSmsAns" id="wSms" /> <span data-i18n="st.fx.w.smsyes">Yes, text them</span></label>
+        <label class="fx-radio"><input type="radio" name="wSmsAns" id="wSmsNo" /> <span data-i18n="st.fx.w.smsno">No texts</span></label>
+      </p>
       <label class="fx-check"><input type="checkbox" id="wMkt" /> <span data-i18n="st.fx.w.mkt">Ask: “Would you like texts with our deals and news?” Read them this, and tick only if they say yes:</span></label>
       <p class="fx-consent">“{CONSENT_WORDING.sms}”</p>
       <SmsTermsLinks />
@@ -129,6 +133,8 @@ import { effectiveAddons } from '../../lib/addons';
     .fx-check input { margin-top: 4px; }
     .fx-consent { font-size: .88rem; color: #475467; background: #f8fafc; border-left: 3px solid #b8bfcc; padding: 6px 10px; margin: 0 0 6px 26px; }
     .fx-total { font-size: 1.15rem; }
+    .fx-ask { margin: 10px 0; }
+    .fx-radio { display: inline-flex !important; gap: 6px; align-items: center; margin: 6px 18px 0 0; font-weight: 600; }
     .fx-free-link { text-align: right; margin: 18px 0 0; }
     .linkish { background: none; border: 0; padding: 0; color: #667085; font-size: .78rem; text-decoration: underline; cursor: pointer; }
     .fx-free { border: 1px dashed #b8bfcc; border-radius: 10px; padding: 10px 14px; margin-top: 8px; background: #f8fafc; font-size: .92rem; }
@@ -210,7 +216,7 @@ import { effectiveAddons } from '../../lib/addons';
         if (c) {
           $('wFound').textContent = tf('st.fx.w.found', { name: c.name || '—' });
           inp('wName').value = c.name || ''; inp('wEmail').value = c.email || '';
-          inp('wSms').checked = c.sms_updates;
+          inp('wSms').checked = c.sms_updates; inp('wSmsNo').checked = false; // ask again when they said no before
           inp('wMkt').checked = false; inp('wMkt').disabled = c.marketing_sms; $('wMktOn').hidden = !c.marketing_sms;
         } else {
           $('wFound').textContent = t('st.fx.w.new');
@@ -257,6 +263,7 @@ import { effectiveAddons } from '../../lib/addons';
       if (!inp('pin').value) return say(t('st.fx.w.needpin'), true);
       if (val('wPhone').replace(/\D/g, '').length < 10) return say(t('st.fx.w.needphone'), true);
       if (!val('wName')) return say(t('st.fx.w.needname'), true);
+      if (!inp('wSms').checked && !inp('wSmsNo').checked) { inp('wSms').focus(); return say(t('st.fx.w.needsms'), true); }
       if (!val('wTo')) return say(t('fax.needname'), true);
       if (val('wNumber').replace(/\D/g, '').length < 10) return say(t('fax.neednumber'), true);
       if (!picked) return say(t('fax.pickfirst'), true);
