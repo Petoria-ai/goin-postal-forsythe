@@ -80,4 +80,19 @@ describe('a fax for a walk-in customer', () => {
     await refreshFax(env as any, r.body.id);
     expect(texts).toEqual([]);
   });
+
+  // Dec 17 2026: send for free, on purpose only (a typed reason), no card, nothing captured, logged.
+  it('free: needs a reason, takes no card, sends at once and charges $0', async () => {
+    expect((await call(fax({ to_number: '3183227777', free: true, free_reason: '' }))).status).toBe(400);
+    stripeCalls.length = 0; texts.length = 0;
+    const r = await call(fax({ to_number: '3183227777', sms_updates: true, free: true, free_reason: 'Church office, on us' }));
+    expect(r.status).toBe(200);
+    expect(r.body).toMatchObject({ held_usd: 0 });
+    expect(r.body.next).toBe(`/counter/faxes?sent=${r.body.id}`);
+    expect((await getFax(env as any, r.body.id))!.status).toBe('sending');
+    expect(await refreshFax(env as any, r.body.id)).toMatchObject({ status: 'sent', charged_usd: 0, payment_intent_id: null });
+    expect(stripeCalls).toEqual([]);
+    expect(texts.join('\n')).toMatch(/No charge/);
+    expect(texts.join('\n')).not.toMatch(/held on your card/);
+  });
 });

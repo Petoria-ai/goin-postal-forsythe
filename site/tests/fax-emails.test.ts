@@ -59,4 +59,14 @@ describe('fax emails', () => {
     expect(html).toContain('>See my faxes<');
     expect(bodyHtml(faxEmail('failed', web, { store, site, taxPercent: tax, fee }).text)).toContain('>Try again<');
   });
+
+  it('free (held_usd 0): no card or hold wording at any step', () => {
+    const free = { ...web, id: 'FX-FREE01', held_usd: 0 };
+    for (const st of ['held', 'sent', 'failed'] as const) {
+      const m = faxEmail(st, free, { store, site, taxPercent: tax, fee, pagesSent: 6, charged: 0 });
+      expect(m.text).not.toMatch(/hold|card/i);
+      expect(m.sms).not.toMatch(/hold|card/i);
+    }
+    expect(faxEmail('sent', free, { store, site, taxPercent: tax, fee, pagesSent: 6, charged: 0 }).text).toContain('Total charged\t$0.00 (no charge)');
+  });
 });

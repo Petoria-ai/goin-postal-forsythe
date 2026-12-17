@@ -8,7 +8,7 @@ import { getCustomer, getFax, listFaxes, logAudit, findCustomer, upsertCustomer,
 import { loggedWording } from '../../lib/consent';
 import { onlineFaxOn } from '../../lib/siteSettings';
 import { FAX_PRICES, newFaxId, normalizeFaxNumber, formatFaxNumber, priceFax, sniffFaxFile, faxPages, fromBase64, toBase64 } from '../../lib/fax';
-import { createFax, saveFaxDoc, refreshFax, retryPayment, cancelFax } from '../../lib/faxFlow';
+import { createFax, saveFaxDoc, refreshFax, retryPayment, cancelFax, authorizeFax } from '../../lib/faxFlow';
 import { COVER_LIMITS } from '../../lib/faxCover';
 import { createFaxCheckout } from '../../lib/stripe';
 import { effectiveAddons } from '../../lib/addons';
@@ -91,8 +91,20 @@ export const POST: APIRoute = async ({ request }) => {
         // Deals and news by text: only when the customer said yes, recorded with the exact wording they heard.
         if (b.marketing_sms === true && !(await marketingConsent(env, customer_id)).sms)
           await recordConsent(env, { customer_id, channel: 'sms', granted: true, contact: phone, wording: loggedWording('sms'), source: `counter fax (${user.name})` });
+        // No charge (Peter, Dec 17 2026: "send fax for customers without charging them", but not a button staff can
+        // press by accident): the page hides it behind a small link, and here it needs a typed reason. No card, no
+        // hold: held_usd 0 marks it free everywhere (receipt, emails, the list), and the audit log keeps who and why.
+        const free = b.free === true;
+        const reason = clip(b.free_reason, 200);
+        if (free && reason.length < 3) return json({ error: 'Type why this fax is free' }, 400);
         const f = await buildFax(env, b, name, false);
         const faxEmail = email || found?.email || '';
+        if (free) {
+          await createFax(env, { id: f.id, customer_id, email: faxEmail, to_number: f.to_number, to_name: f.to_name, file_name: f.file_name, pages: f.pages, held_usd: 0 });
+          await logAudit(env, user, 'fax.counter_free', f.id, `${formatFaxNumber(f.to_number)} ${f.pages}p, no charge (worth $${f.held_usd.toFixed(2)}): ${reason}`);
+          await authorizeFax(env, f.id, { session_id: null, payment_intent_id: null });
+          return json({ id: f.id, pages: f.pages, held_usd: 0, next: `/counter/faxes?sent=${f.id}` });
+        }
         await createFax(env, { id: f.id, customer_id, email: faxEmail, to_number: f.to_number, to_name: f.to_name, file_name: f.file_name, pages: f.pages, held_usd: f.held_usd });
         await logAudit(env, user, 'fax.counter_send', f.id, `${formatFaxNumber(f.to_number)} $${f.held_usd.toFixed(2)}`);
         const next = await createFaxCheckout(env, { id: f.id, email: faxEmail, to: formatFaxNumber(f.to_number), pages: f.pages, held_usd: f.held_usd }, 'counter');

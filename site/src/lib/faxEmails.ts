@@ -4,6 +4,7 @@
 //   held    the card is authorized and the fax is on its way: what is held, and that nothing is charged yet
 //   sent    the receipt: pages, price per page, online fee, sales tax, total charged, and what was let go
 //   failed  it didn't go through: not charged, the whole hold released, and why
+// A fax the store sends free (held_usd 0, Dec 17 2026) gets the same three emails with no card wording: "no charge".
 //
 // Written as plain text; lib/emailHtml.ts makes the branded HTML (logo, red bar, the store's address). A block of
 // "Label<TAB>Value" lines becomes a receipt table there, with a "Total" line in bold.
@@ -42,6 +43,44 @@ export function faxEmail(stage: FaxStage, fax: Fax, o: { store: Store; site: str
     account, '',
     `Questions? Call us at ${o.store.phone}.`,
   ];
+
+  const free = fax.held_usd === 0;
+  if (free && stage === 'held') {
+    return {
+      subject: `We're sending your fax to ${fax.to_name}`,
+      text: [
+        `Your fax to ${fax.to_name} at ${to} is on its way. This one is on us: there is no charge.`, '',
+        ...details, `Pages\t${plural(fax.pages, 'page')}`, `Price\tNo charge`, '',
+        "We'll email you again as soon as the fax is delivered.", '',
+        ...footer,
+      ].join('\n'),
+      sms: `your fax to ${fax.to_name} ${to} is sending. No charge.`,
+    };
+  }
+  if (free && stage === 'sent') {
+    const pages = o.pagesSent && o.pagesSent > 0 ? o.pagesSent : fax.pages;
+    return {
+      subject: `Your fax to ${fax.to_name} went through`,
+      text: [
+        `Good news: your fax to ${fax.to_name} at ${to} was delivered${o.at ? ` on ${longDate(o.at)}` : ''}.`, '',
+        ...details, `Delivered\t${plural(pages, 'page')}`, `Total charged\t$0.00 (no charge)`, '',
+        ...footer,
+      ].join('\n'),
+      sms: `your fax to ${fax.to_name} ${to} went through (${plural(pages, 'page')}). No charge.`,
+    };
+  }
+  if (free) {
+    return {
+      subject: `Your fax to ${fax.to_name} didn't go through`,
+      text: [
+        `We're sorry: your fax to ${fax.to_name} at ${to} did not go through.${o.detail ? ` The reason: ${o.detail}` : ''}`, '',
+        ...details, `Charged\t$0.00`, '',
+        'Please check the fax number, or bring it to our counter and we will send it for you again.', '',
+        ...footer,
+      ].join('\n'),
+      sms: `your fax to ${fax.to_name} ${to} did not go through. Please call or stop by and we'll try again.`,
+    };
+  }
 
   if (stage === 'held') {
     return {

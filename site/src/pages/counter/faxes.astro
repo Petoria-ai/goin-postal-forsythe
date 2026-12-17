@@ -34,7 +34,8 @@ import { effectiveAddons } from '../../lib/addons';
     <h1 data-i18n="st.fx.h1">Online faxes</h1>
     <StaffNav />
     <p class="lead" data-i18n="st.fx.lead">Faxes customers sent from the website. The card is held when they send and charged only when Faxage says the fax went through; a failed fax releases the hold. Red rows need a person.</p>
-    {back && back.status !== 'awaiting_payment' && <p class="fx-note ok" role="status"><span data-i18n="st.fx.w.held">Card held. The fax is on its way:</span> {back.to_name} {formatFaxNumber(back.to_number)}, ${back.held_usd.toFixed(2)}.</p>}
+    {back && back.status !== 'awaiting_payment' && back.held_usd === 0 && <p class="fx-note ok" role="status"><span data-i18n="st.fx.free.done">Sent with no charge. The fax is on its way:</span> {back.to_name} {formatFaxNumber(back.to_number)}.</p>}
+    {back && back.status !== 'awaiting_payment' && back.held_usd > 0 && <p class="fx-note ok" role="status"><span data-i18n="st.fx.w.held">Card held. The fax is on its way:</span> {back.to_name} {formatFaxNumber(back.to_number)}, ${back.held_usd.toFixed(2)}.</p>}
     {back && back.status === 'awaiting_payment' && <p class="fx-note" role="status" data-i18n="st.fx.w.notyet">Stripe has not confirmed the card yet. Press Show in a minute to see the fax.</p>}
     {cancelledId && <p class="fx-note" role="status" data-i18n="st.fx.w.cancelled">The card was not taken, so the fax was not sent.</p>}
   </section>
@@ -103,6 +104,14 @@ import { effectiveAddons } from '../../lib/addons';
       </p>
       <p class="muted" data-i18n="st.fx.w.cardp">Stripe's payment page opens here. Type their card: it is held, charged only when the fax goes through, and released if it doesn't. They can leave; they get a text either way.</p>
       <p id="wMsg" role="alert"></p>
+      <!-- No charge (Dec 17 2026): small and out of the way on purpose, then a reason, a tick and a "are you sure?". -->
+      <p class="fx-free-link"><button type="button" class="linkish" id="wFreeOpen" data-i18n="st.fx.free.open">Send without charging…</button></p>
+      <div id="wFree" class="fx-free" hidden>
+        <p data-i18n="st.fx.free.p">No card is taken and the customer pays nothing. Your name and the reason are saved in the activity log.</p>
+        <label><span data-i18n="st.fx.free.why">Why is it free?</span> <input id="wFreeWhy" maxlength="200" /></label>
+        <label class="fx-check"><input type="checkbox" id="wFreeOk" /> <span data-i18n="st.fx.free.ok">Yes, send this fax with no charge</span></label>
+        <p class="btnrow"><button class="btn small kraft" type="button" id="wFreeSend" disabled data-i18n="st.fx.free.send">Send free</button> <button type="button" class="linkish" id="wFreeClose" data-i18n="st.fx.free.close">Never mind</button></p>
+      </div>
     </fieldset>
   </form>
 
@@ -120,6 +129,9 @@ import { effectiveAddons } from '../../lib/addons';
     .fx-check input { margin-top: 4px; }
     .fx-consent { font-size: .88rem; color: #475467; background: #f8fafc; border-left: 3px solid #b8bfcc; padding: 6px 10px; margin: 0 0 6px 26px; }
     .fx-total { font-size: 1.15rem; }
+    .fx-free-link { text-align: right; margin: 18px 0 0; }
+    .linkish { background: none; border: 0; padding: 0; color: #667085; font-size: .78rem; text-decoration: underline; cursor: pointer; }
+    .fx-free { border: 1px dashed #b8bfcc; border-radius: 10px; padding: 10px 14px; margin-top: 8px; background: #f8fafc; font-size: .92rem; }
     .fx-note { background: #ecfdf3; border: 1px solid #abefc6; color: #05603a; border-radius: 10px; padding: 12px 16px; margin: 12px 0 0; max-width: 720px; }
     .fx-note:not(.ok) { background: #fff6ed; border-color: #fddcab; color: #9c4a12; }
   </style>
@@ -140,6 +152,7 @@ import { effectiveAddons } from '../../lib/addons';
     const money = (n: number | null | undefined) => (n === null || n === undefined ? '' : '$' + Number(n).toFixed(2));
     const button = (act: string, id: string, label: string, kraft = false) => `<button type="button" class="btn small${kraft ? ' kraft' : ''}" data-act="${act}" data-id="${esc(id)}">${esc(label)}</button>`;
     function paidCell(f: any): string {
+      if (Number(f.held_usd) === 0 && f.status !== 'failed' && f.status !== 'cancelled') return t('st.fx.free.cell');
       return f.status === 'sent' ? money(f.charged_usd) : f.status === 'sending' ? `${t('fax.held')} ${money(f.held_usd)}` : f.status === 'failed' ? t('fax.notcharged') : '';
     }
     async function load() {
@@ -182,7 +195,13 @@ import { effectiveAddons } from '../../lib/addons';
     let picked: { file: File; pages: number } | null = null;
     $('openWalk').addEventListener('click', () => { walk.hidden = false; inp('wPhone').focus(); walk.scrollIntoView({ behavior: 'smooth' }); });
 
-    const ready = (on: boolean) => { ($('wCard') as HTMLButtonElement).disabled = !on; };
+    const freeReady = () => { ($('wFreeSend') as HTMLButtonElement).disabled = !(picked && val('wFreeWhy').length >= 3 && inp('wFreeOk').checked); };
+    const ready = (on: boolean) => { ($('wCard') as HTMLButtonElement).disabled = !on; freeReady(); };
+    $('wFreeOpen').addEventListener('click', () => { $('wFree').hidden = false; $('wFreeOpen').hidden = true; inp('wFreeWhy').focus(); });
+    $('wFreeClose').addEventListener('click', () => { $('wFree').hidden = true; $('wFreeOpen').hidden = false; inp('wFreeWhy').value = ''; inp('wFreeOk').checked = false; freeReady(); });
+    inp('wFreeWhy').addEventListener('input', freeReady);
+    inp('wFreeWhy').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') ev.preventDefault(); }); // Enter must not start the card payment
+    inp('wFreeOk').addEventListener('change', freeReady);
     $('wFind').addEventListener('click', async () => {
       say('');
       try {
@@ -234,14 +253,16 @@ import { effectiveAddons } from '../../lib/addons';
       window.open(URL.createObjectURL(new Blob([pdf as BlobPart], { type: 'application/pdf' })), '_blank');
     });
 
-    async function send() {
+    async function send(free = false) {
       if (!inp('pin').value) return say(t('st.fx.w.needpin'), true);
       if (val('wPhone').replace(/\D/g, '').length < 10) return say(t('st.fx.w.needphone'), true);
       if (!val('wName')) return say(t('st.fx.w.needname'), true);
       if (!val('wTo')) return say(t('fax.needname'), true);
       if (val('wNumber').replace(/\D/g, '').length < 10) return say(t('fax.neednumber'), true);
       if (!picked) return say(t('fax.pickfirst'), true);
-      ready(false); say(t('fax.uploading'));
+      if (free && (val('wFreeWhy').length < 3 || !inp('wFreeOk').checked)) return say(t('st.fx.free.needwhy'), true);
+      if (free && !confirm(t('st.fx.free.q'))) return;
+      ready(false); ($('wFreeSend') as HTMLButtonElement).disabled = true; say(t('fax.uploading'));
       const file = picked.file;
       const b64: string = await new Promise((ok, bad) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = () => bad(r.error); r.readAsDataURL(file); });
       try {
@@ -249,11 +270,13 @@ import { effectiveAddons } from '../../lib/addons';
           action: 'staff_send', phone: val('wPhone'), name: val('wName'), email: val('wEmail'),
           sms_updates: inp('wSms').checked, marketing_sms: inp('wMkt').checked && !inp('wMkt').disabled,
           to_name: val('wTo'), to_number: val('wNumber'), file_name: file.name, file_b64: b64,
+          ...(free ? { free: true, free_reason: val('wFreeWhy') } : {}),
           cover: inp('wCover').checked ? { from: val('wcFrom') || val('wName'), phone: val('wcPhone'), subject: val('wcSubject'), message: val('wcMessage') } : null,
         });
         location.href = j.next;
       } catch (e: any) { say(e.message, true); ready(true); }
     }
     walk.addEventListener('submit', (ev) => { ev.preventDefault(); send(); });
+    $('wFreeSend').addEventListener('click', () => send(true));
   </script>
 </Base>

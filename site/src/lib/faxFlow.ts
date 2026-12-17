@@ -41,7 +41,7 @@ const dropFaxDoc = (env: Env, id: string) => kv(env).delete(docKey(id));
 export { createFax };
 
 /** The card is held: record it and send the fax. Safe to call twice (Stripe retries webhooks). */
-export async function authorizeFax(env: Env, id: string, pay: { session_id: string | null; payment_intent_id: string }): Promise<FaxRow | null> {
+export async function authorizeFax(env: Env, id: string, pay: { session_id: string | null; payment_intent_id: string | null }): Promise<FaxRow | null> {
   const moved = await moveFax(env, id, 'awaiting_payment', 'sending', { stripe_session_id: pay.session_id, payment_intent_id: pay.payment_intent_id, authorized_at: new Date().toISOString() });
   const fax = await getFax(env, id);
   if (moved && fax) {
