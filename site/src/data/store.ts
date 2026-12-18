@@ -14,7 +14,6 @@ export interface StoreFacts {
   origin: { contact_name: string; company_name: string; contact_phone: string; contact_email: string; line_1: string; line_2?: string; city: string; state: string; postal_code: string; country_alpha2: string };
   formEndpoint: string;
   reviewUrl?: string;         // the Google Business Profile review link (issue 7); the delivered email asks for a review when set
-  googleAdsTag?: string;      // the Google Ads tag ID (AW-...), loaded on every public page so ad clicks can be counted; blank loads none. Each store sets its own: another store's JSON should give its own ID or "".
   hours: { days: string; key: string; open: string; openKey?: string }[];
   services: { key: string; name: string; blurb: string; link?: string }[];
   // Other stores the same owner runs, each on its own deployment (T8). The counter pages show a switcher when this is set (T23).
@@ -41,7 +40,6 @@ export const defaults: StoreFacts = {
   },
   formEndpoint: "https://formspree.io/f/REPLACE_ME", // TODO: create a Formspree form and paste its ID
   reviewUrl: "", // TODO: the Google review link from the Business Profile (issue 7); blank sends no review ask
-  googleAdsTag: "AW-18500453081", // the Google Ads account HOLSOM POSTAL (256-206-6674)
   hours: [
     { days: "Monday to Friday", key: "days.monfri", open: "9:00 am to 6:00 pm" }, // TODO: confirm
     { days: "Saturday", key: "days.sat", open: "10:00 am to 2:00 pm" }, // TODO: confirm

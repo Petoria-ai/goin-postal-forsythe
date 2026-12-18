@@ -16,6 +16,5 @@
     "postal_code": "71201",
     "country_alpha2": "US"
   },
-  "formEndpoint": "https://formspree.io/f/REPLACE_ME",
-  "googleAdsTag": "AW-18500453081"
+  "formEndpoint": "https://formspree.io/f/REPLACE_ME"
 }
