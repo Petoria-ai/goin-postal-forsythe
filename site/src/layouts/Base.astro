@@ -12,6 +12,8 @@ const brandRest = store.name.replace(/^Goin' Postal\s*/i, '') || store.name;
 // The nav tab for the page being viewed is drawn pressed (aria-current).
 const here = Astro.url.pathname.replace(/\/$/, '') || '/';
 const cur = (p: string) => (here === p || (p !== '/' && here.startsWith(p + '/')) ? 'page' : undefined);
+// The Google Ads tag goes on customer pages only; the staff /counter pages never load it.
+const adsTag = here.startsWith('/counter') ? '' : (store.googleAdsTag || '');
 ---
 <!doctype html>
 <html lang="en">
@@ -21,6 +23,12 @@ const cur = (p: string) => (here === p || (p !== '/' && here.startsWith(p + '/')
     <title>{title}</title>
     <meta name="description" content={description} />
     <link rel="icon" href="/favicon.svg" />
+    {adsTag && (
+      <Fragment>
+        <script is:inline async src={`https://www.googletagmanager.com/gtag/js?id=${adsTag}`}></script>
+        <script is:inline set:html={`window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config',${JSON.stringify(adsTag)});`}></script>
+      </Fragment>
+    )}
   </head>
   <body>
     <a class="skip" href="#main" data-i18n="a11y.skip">Skip to content</a>
