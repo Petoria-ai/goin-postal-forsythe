@@ -15,7 +15,7 @@ import { store } from '../../data/store';
 //   list { date }, create { account_id, date, window, address, phone, packages, notes }, on_the_way { code },
 //   picked_up { code, packages }, missed { code }, cancel { code, reason }, last { account_id }
 export const WINDOWS = ['morning', 'afternoon'];
-export const onTheWayText = (p: PickupRow) => `${store.name}: our driver is on the way for your ${p.window} pickup (${p.code}). Have the ${p.packages} package${p.packages === 1 ? '' : 's'} ready at ${JSON.parse(p.address_json).line_1}. Questions: ${store.phone}.`;
+export const onTheWayText = (p: PickupRow) => `${store.name}: Our driver is on the way for your ${p.window} pickup (${p.code}). Have the ${p.packages} package${p.packages === 1 ? '' : 's'} ready at ${JSON.parse(p.address_json).line_1}. Questions: ${store.phone}.`;
 
 export const POST: APIRoute = async ({ request }) => {
   const b: any = await request.json().catch(() => ({}));

@@ -59,7 +59,7 @@ describe('a fax for a walk-in customer', () => {
     await authorizeFax(env as any, r.body.id, { session_id: 'cs_w', payment_intent_id: 'pi_w' });
     expect(await refreshFax(env as any, r.body.id)).toMatchObject({ status: 'sent', charged_usd: priceFax(2) });
     expect(stripeCalls).toEqual([`capture pi_w ${priceFax(2).toFixed(2)}`]);
-    expect(texts.join('\n')).toMatch(/went through.*Charged/);
+    expect(texts.join('\n')).toMatch(/went through.*Total charged: \$/);
     const c = await findCustomer(env as any, null, '3185550101');
     expect((await marketingConsent(env as any, c!.id)).sms).toBe(true);
   });
@@ -92,7 +92,7 @@ describe('a fax for a walk-in customer', () => {
     expect((await getFax(env as any, r.body.id))!.status).toBe('sending');
     expect(await refreshFax(env as any, r.body.id)).toMatchObject({ status: 'sent', charged_usd: 0, payment_intent_id: null });
     expect(stripeCalls).toEqual([]);
-    expect(texts.join('\n')).toMatch(/No charge/);
+    expect(texts.join('\n')).toMatch(/at no charge/);
     expect(texts.join('\n')).not.toMatch(/held on your card/);
   });
 
@@ -108,7 +108,8 @@ describe('a fax for a walk-in customer', () => {
     const all = texts.join('\n');
     expect(all).toMatch(/went through/);
     expect(all).toMatch(/did not go through/);
-    expect(all).not.toMatch(/Receipt sent to your email/);
+    expect(all).not.toMatch(/receipt/i);
+    expect(all).toMatch(/: Your fax to /); // capitalized after the store's name
   });
 
   it('a text that Twilio refuses does not stop the fax from finishing', async () => {

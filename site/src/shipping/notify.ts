@@ -53,7 +53,7 @@ export async function notifyEvents(env: Env, s: ShipmentRow, fresh: TrackingEven
       out.push({ channel: 'email', to: c.email, status: st, mock });
     }
     if (c.phone && c.sms_opt_in) {
-      const mock = await sendSms(env, c.phone, `${store.name}: ${SUBJECT[st].toLowerCase()}. ${ev.description}. ${trackUrl}`);
+      const mock = await sendSms(env, c.phone, `${store.name}: ${SUBJECT[st]}. ${ev.description}. ${trackUrl}`);
       out.push({ channel: 'sms', to: c.phone, status: st, mock });
     }
     await recordNotification(env, s.id, st, out.filter((x) => x.status === st).map((x) => x.channel).join(',') || 'none');

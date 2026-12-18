@@ -62,5 +62,5 @@ const wrap = (s: string, w: number) => s.split('\n').flatMap((line) => { const w
 
 /** The same receipt in one text message. */
 export function dropoffReceiptText(d: Dropoff): string {
-  return `${store.name}: we received your ${d.carrier ?? ''} package ${d.barcode} on ${when(d.accepted_at)} (receipt ${d.id}). It goes out on the carrier's next pickup; track it on their site with that number. Questions: ${store.phone}.`.replace(/\s+/g, ' ');
+  return `${store.name}: We received your ${d.carrier ?? ''} package ${d.barcode} on ${when(d.accepted_at)} (receipt ${d.id}). It goes out on the carrier's next pickup; track it on their site with that number. Questions: ${store.phone}.`.replace(/\s+/g, ' ');
 }

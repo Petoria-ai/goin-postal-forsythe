@@ -67,7 +67,7 @@ export async function sendPhoneCode(env: Env, phoneIn: unknown, ip: string): Pro
   }
   const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1_000_000).padStart(6, '0');
   await putPhoneCode(env, phone, JSON.stringify({ h: await sha(`${phone}:${code}`), tries: 0 }), TTL);
-  const mock = await sendSms(env, phone, `${store.name}: your sign-in code is ${code}. It expires in 10 minutes. Don't share it with anyone.`);
+  const mock = await sendSms(env, phone, `${store.name}: Your sign-in code is ${code}. It expires in 10 minutes. Don't share it with anyone.`);
   return { ok: true, ...(mock && isLocal(env) ? { mock_code: code } : {}) };
 }
 

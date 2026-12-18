@@ -54,7 +54,7 @@ export function faxEmail(stage: FaxStage, fax: Fax, o: { store: Store; site: str
         "We'll email you again as soon as the fax is delivered.", '',
         ...footer,
       ].join('\n'),
-      sms: `your fax to ${fax.to_name} ${to} is sending. No charge.`,
+      sms: `Your fax to ${fax.to_name} at ${to} is being sent, at no charge.`,
     };
   }
   if (free && stage === 'sent') {
@@ -66,7 +66,7 @@ export function faxEmail(stage: FaxStage, fax: Fax, o: { store: Store; site: str
         ...details, `Delivered\t${plural(pages, 'page')}`, `Total charged\t$0.00 (no charge)`, '',
         ...footer,
       ].join('\n'),
-      sms: `your fax to ${fax.to_name} ${to} went through (${plural(pages, 'page')}). No charge.`,
+      sms: `Your fax to ${fax.to_name} at ${to} went through (${plural(pages, 'page')}), at no charge.`,
     };
   }
   if (free) {
@@ -78,7 +78,7 @@ export function faxEmail(stage: FaxStage, fax: Fax, o: { store: Store; site: str
         'Please check the fax number, or bring it to our counter and we will send it for you again.', '',
         ...footer,
       ].join('\n'),
-      sms: `your fax to ${fax.to_name} ${to} did not go through. Please call or stop by and we'll try again.`,
+      sms: `Your fax to ${fax.to_name} at ${to} did not go through. Please call us or stop by, and we'll send it again.`,
     };
   }
 
@@ -92,7 +92,7 @@ export function faxEmail(stage: FaxStage, fax: Fax, o: { store: Store; site: str
         "We'll email you again as soon as the fax is delivered, with your receipt.", '',
         ...footer,
       ].join('\n'),
-      sms: `your fax to ${fax.to_name} ${to} is sending. ${usd(fax.held_usd)} is held on your card, not charged yet.`,
+      sms: `Your fax to ${fax.to_name} at ${to} is being sent. A hold of ${usd(fax.held_usd)} is on your card; you're only charged for the pages that go through.`,
     };
   }
 
@@ -112,7 +112,7 @@ export function faxEmail(stage: FaxStage, fax: Fax, o: { store: Store; site: str
           : `This amount was charged to the card you paid with.`, '',
         ...footer,
       ].join('\n'),
-      sms: `your fax to ${fax.to_name} ${to} went through (${plural(pages, 'page')}). Charged ${usd(charged)}.${fax.email ? ' Receipt sent to your email.' : ''}`,
+      sms: `Your fax to ${fax.to_name} at ${to} went through (${plural(pages, 'page')}). Total charged: ${usd(charged)}.${fax.email ? ' A receipt was sent to your email.' : ''}`,
     };
   }
 
@@ -126,6 +126,6 @@ export function faxEmail(stage: FaxStage, fax: Fax, o: { store: Store; site: str
       `${o.site.replace(/\/$/, '')}/fax`, '',
       ...footer,
     ].join('\n'),
-    sms: `your fax to ${fax.to_name} ${to} did not go through. You were not charged; the hold on your card is released.`,
+    sms: `Your fax to ${fax.to_name} at ${to} did not go through. You were not charged, and the hold on your card has been released.`,
   };
 }
