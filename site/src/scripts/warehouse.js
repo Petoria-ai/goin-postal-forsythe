@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { makeCalendar } from './warehouse-calendar.js';
 // The marketing warehouse at /counter/marketing (Dec 19 2026): first the angled 3D view, then the page itself.
 // Phones get the rooms as plain cards instead of the 3D view. Nothing here posts anywhere: the owner reads, likes, asks
 // for changes and leaves orders; Claude on the store computer does the work and schedules in Buffer after a yes in chat.
@@ -100,7 +101,7 @@ function crates(){
   els.forEach(o=>o.g.remove());things=things.filter(o=>!els.includes(o));els=[];
   Object.keys(AT).forEach(id=>state.posts.filter(p=>view[p.id]===id).sort((a,b)=>a.date.localeCompare(b.date)).forEach((p,i)=>{
     const[x,y,z]=slot(id,i),n=day(p.date).getDate(),[bx,by]=P(x+.95,y,z+.95),mark=p.question?'?':p.change?'!':p.wordsOk?'✓':'';
-    const o=node(x+y+.95+z*.6,box(x,y,z,.95,.95,.78,picked===p.id?'#ffd24a':'#d9a566')+top(x+.35,y,z+.781,.25,.95,'#f1dcb9')+wallText(x+.48,y+.95,z+.2,'middle',19,'#2b1a05',n)+(mark?`<circle cx="${bx}" cy="${by}" r="12" fill="${mark==='✓'?'#15803d':'#c0151d'}" stroke="#fff" stroke-width="2"/><text x="${bx}" y="${by+6}" text-anchor="middle" font-weight="700" font-size="17" fill="#fff">${mark}</text>`:''),'icrate');
+    const o=node(x+y+.95+z*.6,box(x,y,z,.95,.95,.78,picked===p.id?'#ffd24a':'#d9a566')+top(x+.35,y,z+.781,.25,.95,'#f1dcb9')+wallText(x+.48,y+.95,z+.46,'middle',11,'#2b1a05',fmt(day(p.date),{weekday:'short'}))+wallText(x+.48,y+.95,z+.08,'middle',17,'#2b1a05',n)+(mark?`<circle cx="${bx}" cy="${by}" r="12" fill="${mark==='✓'?'#15803d':'#c0151d'}" stroke="#fff" stroke-width="2"/><text x="${bx}" y="${by+6}" text-anchor="middle" font-weight="700" font-size="17" fill="#fff">${mark}</text>`:''),'icrate');
     const g=o.g;g.dataset.id=p.id;g.setAttribute('role','button');g.setAttribute('tabindex','0');g.setAttribute('aria-pressed',picked===p.id);
     g.setAttribute('aria-label',fmt(day(p.date),{weekday:'long',month:'long',day:'numeric'})+': '+p.title+(mark==='?'?', has a question for you':mark==='!'?', change waiting':mark?', approved':''));
     const t=document.createElementNS('http://www.w3.org/2000/svg','title');t.textContent=p.title;g.prepend(t);els.push(o)}));
@@ -164,7 +165,7 @@ function step(dt){
 }
 function frame(now){
   const dt=Math.min(.05,(now-last)/1000);last=now;
-  if(svg&&!calm()&&innerWidth>860){step(dt);if(++tick%4===0)sort()}
+  if(svg&&!calm()&&innerWidth>860&&$('work').dataset.view==='floor'){step(dt);if(++tick%4===0)sort()}
   if(bubble){const m=men[bubble],at=AT[bubble],[a,b]=m?P(m.x,m.y,2.15):at?P(at[0]+2.2,at[1]+2.2,2.2):P(5.2,15.2,2.6),f=$('ibub');f.setAttribute('x',Math.max(34,a-125));f.setAttribute('y',Math.max(10,b-150))}
   requestAnimationFrame(frame);
 }
@@ -206,7 +207,7 @@ const LIFT='<svg class="lift" viewBox="0 0 96 60" aria-hidden="true"><path d="M7
 function chat(id){
   const s=state.sections.find(x=>x.id===id),ps=state.posts.filter(p=>p.stage===id).sort((a,b)=>a.date.localeCompare(b.date)),n=ps.length;
   if(s.status==='planned')return "This section isn't built yet.";
-  if(id==='manager'){const w=state.orders.filter(o=>o.status==='waiting').length;return w?w+(w===1?' order':' orders')+' waiting. Tell Claude "check the orders".':'No orders waiting. What should we make?'}
+  if(id==='manager'){const w=state.orders.filter(o=>o.status==='waiting').length;return w?w+(w===1?' order':' orders')+' waiting. I check about once an hour.':'No orders waiting. What should we make?'}
   if(id==='rin')return EXCUSES[excuse++%EXCUSES.length];
   if(id==='planning'){const last=state.posts.map(p=>p.date).sort().pop();return last?'Posts are planned through '+fmt(day(last),{month:'long',day:'numeric'})+'.':'Nothing planned yet.'}
   if(id==='desk')return n?n+(n===1?' post needs':' posts need')+' your final yes!':'Nothing needs your final yes yet.';
@@ -285,6 +286,7 @@ function drawFloor(){
   d.append(el('h2','',p.title),el('p','meta',fmt(day(p.date),{weekday:'long',month:'long',day:'numeric'})+' at '+p.time+' on '+p.channels.join(', ')));
   if(p.image&&state.images[p.image]){const im=el('img');im.alt='Graphic for '+p.title;picture(p.image).then(u=>im.src=u,()=>im.replaceWith(el('p','meta','The graphic could not load. Click the box again.')));d.append(im)}
   else d.append(el('p','meta','No graphic yet.'));
+  if(p.check)d.append(el('p','meta','Quality check: '+p.check));
   if(p.question){const q=el('div','ask');q.append(el('strong','','Question for you: '),p.question);d.append(q)}
   if(p.change){const q=el('div','ask');q.append(el('strong','','Waiting for the manager: '),p.change);d.append(q)}
   d.append(el('h3','','Facebook and Google caption'),el('p','cap',p.caption),el('h3','','TikTok caption'),el('p','cap',p.tiktok));
@@ -304,7 +306,13 @@ function drawLists(){
   $('log').replaceChildren(...state.log.slice(-8).reverse().map(g=>{const l=el('li');l.append(el('strong','',g.who+': '),g.text+' ',el('time','',when(g.at)));return l}));
 }
 addEventListener('redraw',()=>draw());
-function draw(){ISO.draw();drawFloor();drawDetail();drawLists()}
+function draw(){ISO.draw();drawFloor();CAL.draw();drawDetail();drawLists()}
+const CAL=makeCalendar({host:$('cal'),data:()=>state,picked:()=>picked,picture:n=>picture(n),
+  pick:id=>{picked=picked===id?null:id;draw();if(picked&&innerWidth<861)$('detail').scrollIntoView({behavior:calm()?'auto':'smooth'})},
+  move:async(id,date)=>{try{take(await (await api({action:'move',id,date})).json())}catch(e){return e.status?e.message:'Could not save the move. Check your internet and try again.'}}});
+function show(v){$('work').dataset.view=v;for(const b of document.querySelectorAll('#views button'))b.setAttribute('aria-pressed',b.dataset.v===v);$('hint').textContent=v==='cal'?'Tap a post to read it.':"Click a box to read the post. Click a worker to ask what's going on."}
+for(const b of document.querySelectorAll('#views button'))b.onclick=()=>{show(b.dataset.v);localStorage.setItem('warehouse-view',b.dataset.v);if(state)draw()};
+show(localStorage.getItem('warehouse-view')==='floor'?'floor':'cal');
 // Everything goes through /api/marketing with the owner's PIN; the server checks it every time.
 async function api(body){
   const r=await fetch('/api/marketing',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin,...body})});
@@ -324,7 +332,7 @@ async function act(body){
   talk=body.type!=='order';
   try{
     take(await (await api({action:body.type,id:body.id,text:body.text})).json());
-    if(body.type==='words')party([...document.querySelectorAll('[data-id="'+body.id+'"]')].find(n=>n.getBoundingClientRect().width));if(body.type==='order')talkTo('manager');say('Saved. Tell Claude when you want it worked on.');return true
+    if(body.type==='words')party([...document.querySelectorAll('[data-id="'+body.id+'"]')].find(n=>n.getBoundingClientRect().width));if(body.type==='order')talkTo('manager');say(body.type==='words'?'Saved.':'Saved. Claude picks it up at the next hourly check.');return true
   }catch(e){say(e.status?e.message:'Could not save. Check your internet and try again.');return false}
 }
 $('send').onclick=async()=>{if(await act({type:'order',text:$('order').value}))$('order').value=''};

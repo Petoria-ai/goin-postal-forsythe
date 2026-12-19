@@ -10,7 +10,7 @@ import { cleanFloor, readFloor, ownerAction, saveImage, loadImage, sha } from '.
 // With an owner PIN ({ pin, action }):
 //  get:       the floor; { have: version } answers { same: true } when nothing changed.
 //  image:     { name } the PNG itself.
-//  order:     { text } leave an order.  words: { id } like a post.  change / answer: { id, text }.
+//  order:     { text } leave an order.  words: { id } like a post.  change / answer: { id, text }.  move: { id, date } to another day.
 //  new_key:   make the store computer's connection key (shown once, stored hashed; replaces the old one).  drop_key: forget it.
 // With that key instead (Authorization: Bearer ...), for the store computer:
 //  pull:      the floor as readable text and its version.
@@ -71,7 +71,7 @@ export const POST: APIRoute = async ({ request }) => {
       await logAudit(env, user, 'marketing.drop_key', 'key', 'Store computer disconnected');
       return json(await view(await getMarketing(env, 'main')));
     }
-    if (!['order', 'words', 'change', 'answer'].includes(b.action)) return json({ error: 'Unknown action' }, 400);
+    if (!['order', 'words', 'change', 'answer', 'move'].includes(b.action)) return json({ error: 'Unknown action' }, 400);
     const { row, line } = await ownerAction(env, b, user.name);
     await logAudit(env, user, `marketing.${b.action}`, b.action === 'order' ? 'order' : String(b.id), line);
     return json(await view(row));

@@ -13,7 +13,7 @@ const call = async (body: Record<string, unknown>, key?: string) => {
   return { status: res.status, type: res.headers.get('Content-Type'), body: res.headers.get('Content-Type') === 'image/png' ? await res.arrayBuffer() : await res.json() as any };
 };
 const own = (b: Record<string, unknown>) => call({ pin: '9999', ...b });
-const post = (o = {}) => ({ id: 'p1', date: '2026-12-22', time: '9:00 AM', title: 'Shake test', stage: 'desk', channels: ['Facebook'], image: 'p1.png', wordsOk: false, question: '', change: '', caption: 'Hi 📦', tiktok: 'Hi', ...o });
+const post = (o = {}) => ({ id: 'p1', date: '2026-12-22', time: '9:00 AM', title: 'Shake test', stage: 'desk', channels: ['Facebook'], image: 'p1.png', wordsOk: false, question: '', change: '', check: '', caption: 'Hi 📦', tiktok: 'Hi', ...o });
 const floor = (o = {}) => ({ bufferChecked: '2026-12-19T13:42:11', sections: [{ id: 'desk', name: 'Your desk', job: 'x', status: 'ready' }], posts: [post(), post({ id: 'p2', stage: 'dock' })], orders: [], log: [], ...o });
 const PNG = btoa(String.fromCharCode(0x89, 0x50, 0x4e, 0x47, 13, 10, 26, 10, 1, 2, 3));
 
@@ -61,6 +61,15 @@ describe('marketing warehouse', () => {
     const o = (await own({ action: 'order', text: 'Push gift packing' })).body.state;
     expect(o.orders).toEqual([expect.objectContaining({ text: 'Push gift packing', status: 'waiting' })]);
     expect((await listAudit(env as any)).filter((a) => a.action.startsWith('marketing.')).map((a) => a.action)).toContain('marketing.order');
+  });
+
+  it('moves a post to another day, but not to the past, a made-up day, or once it is scheduled', async () => {
+    const got = (await own({ action: 'move', id: 'p1', date: '2099-12-22' })).body.state;
+    expect(got.posts[0].date).toBe('2099-12-22');
+    expect(got.log.at(-1).text).toBe('Moved to Tuesday, December 22: Shake test');
+    for (const date of ['2020-01-01', '2099-02-30', 'soon', undefined]) expect((await own({ action: 'move', id: 'p1', date })).status).toBe(400);
+    expect((await own({ action: 'move', id: 'p2', date: '2099-12-23' })).body.error).toMatch(/already scheduled/);
+    expect((await call({ action: 'move', id: 'p1', date: '2099-12-23', pin: '1234' })).status).toBe(403);
   });
 
   it('an old copy cannot overwrite what the owner did since', async () => {
