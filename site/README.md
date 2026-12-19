@@ -85,6 +85,7 @@ flowchart LR
 | `/return/TOKEN` | a business account's customers | Merchant returns portal (T22): the customer types what they are sending back, a box size and their address, and gets a prepaid return label by email (PDF and the carrier's QR), bought at the account's rates and billed to the account; the package goes to the address the link was made with. 404 when the link is off |
 | `/contact` | customers | Formspree contact form |
 | `/counter` | staff | The counter's front door (v1.78.0): the Staff sign-in link in every page's footer lands here; the PIN is checked once and the page lists every staff page with your name and role |
+| `/counter/marketing` | owner | The marketing warehouse (Dec 19 2026): social posts as boxes moving through sections; read, like, ask for a change, answer, leave orders. English only. Data: `/api/marketing` (also used by the store computer with its connection key) |
 | `/counter/margins` | manager, owner | The margin table: every printed product's Gelato cost, a markup typed as a margin percent or a flat dollar amount, the customer's price (card fee built in) and what the store keeps; saves live to the `print_markups` table (`api/print-margins`) |
 | `/counter/card/CODE` | staff | Card order, already paid online: preview both sides, the stock, finish, corners and speed the customer picked (RUSH banner when due next business day), print sheet, mark printed, mark picked up. Unpaid orders are flagged do not print |
 | `/counter/card/CODE/sheet` | staff | Print-ready 10-up US letter sheet, fronts then mirrored backs |

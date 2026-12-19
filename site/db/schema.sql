@@ -909,3 +909,19 @@ CREATE INDEX IF NOT EXISTS messages_customer ON messages(customer_id, at);
 -- typed straight away read as "expired". One row per phone: the hashed code (or the Twilio Verify marker) and the
 -- wrong tries, as JSON; expires_at is a Unix time. Rows go when used, burned or past expiry. Also made on first use.
 CREATE TABLE IF NOT EXISTS phone_codes (phone TEXT PRIMARY KEY, data TEXT NOT NULL, expires_at INTEGER NOT NULL);
+
+-- The marketing warehouse (Dec 19 2026), /counter/marketing. Row 'main' is the whole floor (sections, posts, orders, log)
+-- as JSON with a version number, so two saves can't overwrite each other. Row 'key' holds the hash of the store
+-- computer's connection key. The graphics are in the ORDERS KV namespace (marketing:image:<name>). Also made on first use.
+CREATE TABLE IF NOT EXISTS marketing_floor (
+  id TEXT PRIMARY KEY,
+  data TEXT NOT NULL DEFAULT '',
+  version INTEGER NOT NULL DEFAULT 0,
+  key_hash TEXT NOT NULL DEFAULT '',
+  updated_at TEXT NOT NULL,
+  updated_by TEXT NOT NULL
+);
+
+-- Wrong staff PINs (Dec 19 2026): counts per hashed internet address, so a PIN can't be guessed by trying them all
+-- (src/lib/pinGuard.ts). expires_at is a Unix time; old rows go by themselves. Also made on first use.
+CREATE TABLE IF NOT EXISTS pin_fails (key TEXT PRIMARY KEY, n INTEGER NOT NULL, expires_at INTEGER NOT NULL);

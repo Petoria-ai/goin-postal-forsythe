@@ -37,6 +37,7 @@ export const STAFF_NAV: NavGroup[] = [
     { href: '/counter/reports', key: 'st.nav.reports', label: 'Reports', icon: 'chart', desc: 'What shipped, what it cost, what we kept' },
     { href: '/counter/rules', key: 'st.nav.prices', label: 'Prices', min: 'manager', icon: 'tag', desc: 'Shipping prices customers see' },
     { href: '/counter/margins', key: 'st.nav.margins', label: 'Margins', min: 'manager', icon: 'percent', desc: 'Print product markups' },
+    { href: '/counter/marketing', key: 'st.nav.marketing', label: 'Marketing', min: 'owner', icon: 'megaphone', desc: 'The marketing warehouse: read and OK social posts' }, // Dec 19 2026
     { href: '/counter/staff', key: 'st.nav.staff', label: 'Staff', min: 'manager', icon: 'badge', desc: 'PINs, roles and the audit log' },
     { href: '/counter/settings', key: 'st.nav.settings', label: 'Settings', min: 'manager', icon: 'gear', desc: 'Website switches: print shop, faxing and more' },
     { href: '/counter/export', key: 'st.nav.export', label: 'Export', min: 'manager', icon: 'download', desc: 'Download everything as CSV or JSON' },

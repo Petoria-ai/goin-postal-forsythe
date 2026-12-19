@@ -1,0 +1,218 @@
+---
+export const prerender = false;
+import StaffSession from '../../components/StaffSession.astro';
+
+// The marketing warehouse (Peter, Dec 19 2026: "do you think i can host this on the admin side of my website ... so i can
+// access this remotely"). Owner PIN only. The floor is one page of its own, without the site's header and styles, because
+// it fills the screen. Its words are in English only; the staff menu's link to it is translated.
+// Data: /api/marketing. Script: src/scripts/warehouse.js. StaffSession gives the same 10-minute sign-in as other pages.
+---
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="robots" content="noindex, nofollow" />
+<title>Counter · Marketing warehouse</title>
+<link rel="icon" href="/favicon.ico" />
+</head>
+<body>
+<section id="gate" class="panel">
+  <img src="/brand/goin-postal-logo.png" alt="Goin' Postal" width="170" height="35" />
+  <h1>Marketing warehouse</h1>
+  <p class="meta">This page needs an owner PIN.</p>
+  <label for="pin">Owner PIN</label>
+  <div class="row"><input id="pin" type="password" inputmode="numeric" autocomplete="off" /><button class="btn main" id="load" type="button">Open</button></div>
+  <p class="say" id="msg" role="alert"></p>
+  <p><a href="/counter">Back to the counter</a></p>
+</section>
+<header id="top" hidden>
+  <img src="/brand/goin-postal-logo.png" alt="Goin' Postal" />
+  <div><h1>Marketing warehouse</h1><p>Click a box to read the post. Click a worker to ask what's going on.</p></div>
+  <p id="todo" role="status"></p>
+  <button id="still" type="button"></button>
+  <a href="/counter">Counter</a>
+</header>
+<div id="lights" aria-hidden="true"></div>
+<p id="live" class="sr" aria-live="polite"></p>
+<div id="offline" role="alert"></div>
+<p id="empty" class="panel" hidden>The warehouse is empty. Connect the store computer below, then ask Claude to send the posts here.</p>
+<main id="work" hidden>
+  <div id="iso"></div>
+  <section id="floor" aria-label="Warehouse floor"></section>
+  <aside>
+    <section class="panel" id="detail" hidden aria-live="polite"></section>
+    <section class="panel">
+      <h2>Tell the manager</h2>
+      <p class="meta">Orders wait here until you tell Claude "check the orders".</p>
+      <textarea id="order" aria-label="Your order" maxlength="2000" placeholder="Make next week's posts and push gift packing"></textarea>
+      <div class="row"><button class="btn main" id="send" type="button">Leave order</button></div>
+      <p class="say" role="status"></p>
+      <ul id="orders"></ul>
+    </section>
+    <section class="panel"><h2>What happened</h2><ul id="log"></ul></section>
+  </aside>
+</main>
+<details id="connect" class="panel" hidden>
+  <summary>Store computer connection</summary>
+  <p id="keyNow" class="meta"></p>
+  <p>The key lets Claude on the store computer read and update this page. It can't open anything else on the website.</p>
+  <div class="row"><button class="btn" id="keyNew" type="button">Make a key</button><button class="btn" id="keyOff" type="button" hidden>Disconnect</button></div>
+  <div id="keyBox" hidden><label for="key">Copy this now. It is shown only once.</label><div class="row"><input id="key" readonly autocomplete="off" /><button class="btn main" id="keyCopy" type="button">Copy</button></div></div>
+  <p id="keySay" aria-live="polite"></p>
+</details>
+<StaffSession />
+<script>
+  import '../../scripts/warehouse.js';
+</script>
+<style is:global>
+:root{--blue:#1b12c4;--navy:#28246f;--red:#d81f27;--ink:#1d2030;--mute:#5b6072;--floor:#c9cdd4;--wall:#3a3f50;--card:#fff;--tan:#d9a566;--line:#f2c230}
+*{box-sizing:border-box;margin:0}
+body{font:16px/1.45 "Segoe UI",system-ui,sans-serif;color:var(--ink);background:#eceef2}
+button,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--line);outline-offset:2px}
+header{display:flex;align-items:center;gap:20px;flex-wrap:wrap;background:#fff;border-bottom:6px solid var(--blue);padding:10px 24px}
+header img{height:72px;display:block}
+header h1{font:900 24px/1.1 "Arial Black","Segoe UI Black",sans-serif;color:var(--blue)}
+header p{color:var(--mute);font-size:14px}
+#todo{margin-left:auto;font-weight:600}
+main{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:18px;padding:16px 18px;max-width:1900px;margin:auto;align-items:start}
+#floor{background:repeating-linear-gradient(90deg,#b9bec8 0 2px,transparent 2px 90px),var(--floor);border:10px solid var(--wall);border-radius:10px;padding:16px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.room{background:#fff;border:4px solid var(--wall);border-radius:10px;display:flex;flex-direction:column;position:relative}
+.sign{background:var(--blue);color:#fff;padding:7px 10px;display:flex;justify-content:space-between;gap:8px;align-items:baseline;border-radius:5px 5px 0 0}
+.sign h2{font-size:16px;line-height:1.2}
+.sign span{font-size:12.5px;white-space:nowrap}
+.working .sign span{background:var(--line);color:#1d2030;font-weight:700;border-radius:9px;padding:1px 8px;animation:pulse .8s infinite alternate}
+.planned .sign{background:#555b6c}
+#r-desk .sign{background:var(--red)}
+.scene{display:block;width:100%;aspect-ratio:240/150;border:0;padding:0;position:relative;background:#dfe9ff;text-align:left}
+.scene svg{display:block;width:100%;height:100%}
+.planned .set{opacity:.45;filter:grayscale(1)}
+#r-rin{grid-column:1/-1}
+#r-rin .sign{background:#8a5a30}
+#r-rin .scene{aspect-ratio:auto;height:190px}
+#r-rin .crates{display:none}#r-rin .job{padding-bottom:10px}
+#r-rin .bubble{left:auto;right:14px;max-width:min(260px,46%);transform-origin:0 100%}
+.hammock{transform-box:view-box;transform-origin:215px 30px;animation:rock 3.2s ease-in-out infinite alternate}
+.zzz{transform-box:fill-box;animation:zzz 3s linear infinite}
+@keyframes rock{from{transform:rotate(-3deg)}to{transform:rotate(3deg)}}
+@keyframes zzz{from{transform:translate(0,8px) scale(.5);opacity:0}30%{opacity:1}to{transform:translate(16px,-26px) scale(1.2);opacity:0}}
+.bubble{position:absolute;left:8px;top:8px;max-width:55%;background:#fff;border:2px solid var(--ink);border-radius:12px;padding:6px 10px;font-size:13px;line-height:1.3;font-weight:600;opacity:0;transform:scale(.6);transform-origin:100% 100%;transition:.22s cubic-bezier(.3,1.5,.5,1);pointer-events:none}
+.bubble.on{opacity:1;transform:none}
+.job{font-size:13.5px;color:var(--mute);padding:8px 10px 0}
+.crates{display:flex;flex-wrap:wrap;gap:10px;padding:12px 12px 14px;min-height:84px;flex:1;align-content:flex-start}
+.crate{position:relative;width:58px;height:54px;border:2px solid #8a5a24;background:linear-gradient(90deg,transparent 42%,#f1dcb9 42% 58%,transparent 58%),var(--tan);border-radius:4px;font-weight:700;font-size:12px;line-height:1.1;padding:0;color:#2b1a05;box-shadow:0 4px 0 #a8732f;transition:translate .18s}
+.crate b{display:block;font-size:19px}
+.crate i{position:absolute;right:-7px;top:-8px;min-width:20px;height:20px;border-radius:10px;background:var(--red);color:#fff;font-style:normal;font-size:13px;line-height:20px;animation:nudge 1.6s infinite}
+.crate i.ok{background:#15803d;animation:none}
+.crate:hover{translate:0 -6px;background-color:#e7b87e}
+.crate[aria-pressed=true]{outline:4px solid var(--blue);outline-offset:1px}
+.aisle{grid-column:1/-1;height:84px;position:relative;overflow:hidden;container-type:inline-size;border-radius:8px;background:repeating-linear-gradient(90deg,var(--line) 0 34px,transparent 34px 64px) 0 12px/100% 5px no-repeat,#8d93a3}
+.belt{position:absolute;inset:auto 0 0;height:20px;border-top:4px solid #4a5063;background:repeating-linear-gradient(90deg,#2f3341 0 26px,#565d73 26px 30px)}
+.busy .belt{animation:roll .6s linear infinite}
+.lift{position:absolute;left:0;bottom:20px;width:96px;height:60px;animation:drive 28s linear infinite}
+.lift .load{display:none}.busy .lift{animation-duration:12s}.busy .lift .load{display:inline}
+.p,.armL,.armR,.eyes,.head,.bell,.lamp,.steam,.truck,.puff,.sheet,.lens{transform-box:fill-box}
+.p{transform-origin:50% 100%;animation:breathe 1.5s ease-in-out infinite alternate}
+.armL,.armR{transform-origin:50% 8%;animation:sway 1.7s ease-in-out infinite alternate}
+.armR{animation-direction:alternate-reverse}
+.eyes{transform-origin:center;animation:blink 4.5s infinite}
+.head{transform-origin:50% 90%;animation:tilt 3.4s ease-in-out infinite alternate}
+.working .p{animation:hop .35s ease-in-out infinite alternate}
+.working .armL,.working .armR,.talking .armR{animation:busyarm .22s ease-in-out infinite alternate}
+.cheer .p{animation:hop .2s ease-out infinite alternate}
+.cheer .armL{rotate:150deg}.cheer .armR{rotate:-150deg}
+.steam{animation:steam 2.2s ease-out infinite}
+.screen{animation:pulse 1.2s steps(2) infinite alternate}
+.sheet{animation:sheet 3s ease-in-out infinite alternate}
+.lens{transform-origin:center;animation:sway 2s infinite alternate}
+.truck{animation:breathe .4s infinite alternate;transform-origin:50% 100%}
+.puff{animation:puff 1.8s ease-out infinite}
+.has .bell{transform-origin:50% 0;animation:ring .3s infinite alternate}
+.lamp{animation:flash 1s steps(1) infinite}
+#lights{display:none;justify-content:space-between;padding:0 10px;height:16px;background:var(--navy)}
+.december #lights{display:flex}
+#lights b{width:9px;height:14px;border-radius:40% 40% 55% 55%;background:#ff4d4d;animation:twinkle 1.4s infinite alternate}
+#lights b:nth-child(4n+2){background:#ffd24a;animation-delay:.35s}#lights b:nth-child(4n+3){background:#4ade80;animation-delay:.7s}#lights b:nth-child(4n){background:#60a5fa;animation-delay:1.05s}
+#still{border:1px solid #8c92a4;background:#fff;border-radius:4px;padding:6px 12px;font-size:14px}
+.calm *{animation-play-state:paused!important}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.bit{position:fixed;width:10px;height:14px;z-index:50;pointer-events:none}
+@keyframes roll{to{background-position:30px 0}}
+@keyframes pulse{to{opacity:.55}}
+@keyframes breathe{to{transform:scaleY(1.035)}}
+@keyframes hop{to{transform:translateY(-7px)}}
+@keyframes sway{from{transform:rotate(-7deg)}to{transform:rotate(7deg)}}
+@keyframes busyarm{from{transform:rotate(-75deg)}to{transform:rotate(-35deg)}}
+@keyframes tilt{from{transform:rotate(-4deg)}to{transform:rotate(4deg)}}
+@keyframes blink{0%,94%,100%{transform:none}97%{transform:scaleY(.1)}}
+@keyframes steam{from{transform:translateY(3px);opacity:.9}to{transform:translateY(-12px);opacity:0}}
+@keyframes sheet{to{transform:translateY(-5px)}}
+@keyframes puff{from{transform:scale(.4);opacity:.9}to{transform:translate(-14px,-12px) scale(1.5);opacity:0}}
+@keyframes ring{from{transform:rotate(-14deg)}to{transform:rotate(14deg)}}
+@keyframes flash{50%{opacity:.2}}
+@keyframes twinkle{to{opacity:.3}}
+@keyframes nudge{0%,80%,100%{transform:none}88%{transform:scale(1.3)}}
+@keyframes drive{0%{transform:translateX(-100px)}48%{transform:translateX(100cqw)}50%{transform:translateX(100cqw) scaleX(-1)}98%{transform:translateX(-100px) scaleX(-1)}100%{transform:translateX(-100px)}}#iso{position:sticky;top:10px;background:#bfd6ea;border:6px solid var(--wall);border-radius:10px;overflow:hidden}
+#iso svg{display:block;width:100%;max-height:calc(100vh - 150px);font-family:"Segoe UI",system-ui,sans-serif;user-select:none}
+.icrate,.isign,.man{cursor:pointer}
+.icrate:hover{filter:brightness(1.12)}
+.icrate:focus,.isign:focus{outline:none}
+.icrate:focus-visible,.isign:focus-visible{outline:4px solid #ffd24a;outline-offset:3px}
+.carry{display:none}.holding .carry{display:inline}
+.holding .armL{animation:none;transform:rotate(-55deg)}.holding .armR{animation:none;transform:rotate(55deg)}
+.turn .flip{transform:scaleX(-1)}
+.walk .p{animation:hop .16s ease-in-out infinite alternate}
+.slats{animation:none}.busy .slats{animation:slide .7s linear infinite}
+.lorry{animation:none}.nap{animation:rock 3.2s ease-in-out infinite alternate}
+.bulb{animation:twinkle 1.4s infinite alternate}
+#ibub{pointer-events:none;overflow:visible}
+#ibub div{height:150px;display:flex;align-items:flex-end;justify-content:center;opacity:0;transform:translateY(10px);transition:.2s}
+#ibub div.on{opacity:1;transform:none}
+#ibub span{background:#fff;border:3px solid var(--ink);border-radius:14px;padding:8px 14px;font-size:19px;line-height:1.25;font-weight:600;text-align:center}
+@keyframes slide{to{transform:translate(35.5px,20.5px)}}
+.panel{background:var(--card);border:1px solid #cfd3dc;border-radius:6px;padding:18px;margin-bottom:16px}
+.panel h2{font-size:19px;line-height:1.25;color:var(--navy)}
+.panel h3{font-size:14px;margin-top:16px}
+.meta{color:var(--mute);font-size:14px;margin-top:2px}
+.cap{white-space:pre-wrap;background:#f4f5f8;border-radius:4px;padding:10px 12px;margin-top:5px;font-size:15px;overflow-wrap:anywhere}
+.ask{background:#fff4d1;border:1px solid #e3b92c;border-radius:4px;padding:10px 12px;margin-top:12px}
+.panel img{display:block;width:100%;margin-top:12px;border:1px solid #cfd3dc}
+textarea{width:100%;min-height:76px;border:1px solid #8c92a4;border-radius:4px;padding:9px;margin-top:8px;resize:vertical;background:#fff}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
+.btn{border:2px solid var(--blue);background:#fff;color:var(--blue);font-weight:700;border-radius:4px;padding:9px 14px}
+.btn.main{background:var(--blue);color:#fff}
+.btn:hover{border-color:var(--navy);text-decoration:underline}
+ul{list-style:none;padding:0}
+li{padding:8px 0;border-top:1px solid #e3e6ec;font-size:14.5px}
+li time{color:var(--mute);font-size:13px}
+.say{min-height:22px;margin-top:8px;font-size:14px;font-weight:600}
+#offline{display:none;background:var(--red);color:#fff;padding:10px 24px;font-weight:600}
+@media(min-width:861px){#floor{display:none}}
+@media(max-width:860px){#iso{display:none}#floor{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr);padding:14px}#todo{margin-left:0}}
+@media(max-width:520px){#floor{grid-template-columns:minmax(0,1fr);padding:10px;gap:10px}#r-rin .scene{height:auto;aspect-ratio:580/190}}
+[hidden]{display:none!important}
+#gate:not([hidden])~#lights{display:none}
+header a{color:var(--blue);font-weight:600}
+header img{height:44px;width:auto}
+input{font:inherit;border:1px solid #8c92a4;border-radius:4px;padding:9px;min-width:0;flex:1}
+#gate{max-width:400px;margin:8vh auto;padding:24px}
+#gate h1{font:900 24px/1.2 "Arial Black","Segoe UI Black",sans-serif;color:var(--blue);margin:14px 0 4px}
+#gate label,#connect label{display:block;font-weight:600;margin-top:14px}
+#gate img{width:170px;border:0;margin:0}
+#gate a{color:var(--blue)}
+#empty,#connect{max-width:720px;margin:18px}
+#connect summary{font-weight:600;cursor:pointer}
+#connect p{margin-top:8px}
+.ss-dlg{margin:auto;border:0;border-radius:8px;padding:22px;max-width:360px}
+.ss-dlg::backdrop{background:rgba(20,22,40,.55)}
+.ss-clock{font-size:36px;font-weight:700}
+.btnrow{display:flex;gap:10px;margin-top:12px}
+.btn.kraft{border-color:#8c92a4;color:var(--ink)}
+.ss-chip{padding:0 18px 22px;color:var(--mute);font-size:14px}
+.linkish{border:0;background:none;color:var(--blue);text-decoration:underline;padding:4px}
+</style>
+</body>
+</html>

@@ -6,12 +6,14 @@
 // 2. Private routes (staff, accounts, orders, the API) get `X-Robots-Tag: noindex` on top of their
 //    PIN, session or order-code protection.
 // 4. The print shop switch (lib/printGate.ts): print pages and links taken out while it is off.
+// 5. Wrong staff PINs are counted per visitor (lib/pinGuard.ts); after too many, the API answers 429.
 // 3. A URL that would 404 is checked against the legacy redirect list in src/lib/routes.ts and the
 //    redirects staff add at /counter/seo, and sent on with a 301 when one matches.
 import { defineMiddleware } from 'astro:middleware';
 import { isPrivatePath, canonicalPath } from './lib/seo';
 import { LEGACY_REDIRECTS } from './lib/routes';
 import { gatePrint } from './lib/printGate';
+import { visitor, type Visitor } from './lib/pinGuard';
 
 const LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])$/;
 
@@ -24,7 +26,9 @@ export const onRequest = defineMiddleware(async (ctx, next) => {
     return Response.redirect(url.toString(), 301);
   }
 
-  let res = await next();
+  const who: Visitor = { ip: ctx.request.headers.get('cf-connecting-ip') ?? 'local' };
+  let res = await visitor.run(who, () => next());
+  if (who.locked && url.pathname.startsWith('/api/')) res = new Response(JSON.stringify({ error: 'Too many wrong PINs. Wait 15 minutes and try again.' }), { status: 429, headers: { 'Content-Type': 'application/json' } });
   try {
     const { env } = await import('./lib/env');
     res = await gatePrint(env, ctx.request, res);

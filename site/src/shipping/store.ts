@@ -173,12 +173,14 @@ const mem = {
   printMarkups: [] as PrintMarkupRow[],
   aiLog: [] as AiVisibilityRow[],
   indexnow: new Map<string, IndexNowRow>(),
+  marketing: new Map<string, MarketingRow>(),
+  pinFails: new Map<string, { n: number; expires_at: number }>(),
   seq: 1,
 };
 
 // ---- Export (T10) --------------------------------------------------------------------------------
 /** Every table in the schema, in schema order. The allow-list for the export; nothing else can be named. */
-export const EXPORT_TABLES = ['customers', 'shipments', 'tracking_events', 'dropoffs', 'qr_scans', 'retail_rules', 'staff', 'print_queue', 'shipment_contacts', 'notifications', 'quotes', 'addons', 'order_addons', 'audit_log', 'invoices', 'invoice_lines', 'day_closes', 'accounts', 'account_statements', 'shipment_billing', 'notes', 'print_failures', 'api_keys', 'x402_payments', 'return_requests', 'claims', 'pickups', 'shipment_photos', 'customer_addresses', 'customer_tracked', 'marketing_consents', 'customer_logins', 'return_links', 'benchmark_log', 'products', 'stock_moves', 'fulfillment_orders', 'fulfillment_fees', 'site_settings', 'saved_designs', 'mailbox_reservations', 'mailboxes', 'mailbox_renewals', 'mailbox_documents', 'mailbox_items', 'mailbox_settings', 'mailbox_charges', 'mailbox_forwards', 'mailbox_photos', 'mailbox_doc_dates', 'mailbox_names', 'mailbox_keys', 'virtual_mailboxes', 'virtual_mailbox_providers', 'mailbox_pickups', 'seo_redirects', 'special_hours', 'ai_visibility_log', 'indexnow_log', 'print_markups', 'faxes', 'messages', 'mailbox_reservation_payments', 'mailbox_deposit_tx', 'phone_codes'] as const;
+export const EXPORT_TABLES = ['customers', 'shipments', 'tracking_events', 'dropoffs', 'qr_scans', 'retail_rules', 'staff', 'print_queue', 'shipment_contacts', 'notifications', 'quotes', 'addons', 'order_addons', 'audit_log', 'invoices', 'invoice_lines', 'day_closes', 'accounts', 'account_statements', 'shipment_billing', 'notes', 'print_failures', 'api_keys', 'x402_payments', 'return_requests', 'claims', 'pickups', 'shipment_photos', 'customer_addresses', 'customer_tracked', 'marketing_consents', 'customer_logins', 'return_links', 'benchmark_log', 'products', 'stock_moves', 'fulfillment_orders', 'fulfillment_fees', 'site_settings', 'saved_designs', 'mailbox_reservations', 'mailboxes', 'mailbox_renewals', 'mailbox_documents', 'mailbox_items', 'mailbox_settings', 'mailbox_charges', 'mailbox_forwards', 'mailbox_photos', 'mailbox_doc_dates', 'mailbox_names', 'mailbox_keys', 'virtual_mailboxes', 'virtual_mailbox_providers', 'mailbox_pickups', 'seo_redirects', 'special_hours', 'ai_visibility_log', 'indexnow_log', 'print_markups', 'faxes', 'messages', 'mailbox_reservation_payments', 'mailbox_deposit_tx', 'phone_codes', 'marketing_floor', 'pin_fails'] as const;
 export type ExportTable = typeof EXPORT_TABLES[number];
 const memTable = (name: ExportTable): unknown[] => {
   switch (name) {
@@ -244,6 +246,8 @@ const memTable = (name: ExportTable): unknown[] => {
     case 'mailbox_reservation_payments': return mem.mbPrepays;
     case 'mailbox_deposit_tx': return mem.depositTx;
     case 'phone_codes': return [...mem.phoneCodes].map(([phone, r]) => ({ phone, ...r }));
+    case 'marketing_floor': return [...mem.marketing.values()];
+    case 'pin_fails': return [...mem.pinFails].map(([key, r]) => ({ key, ...r }));
     case 'ai_visibility_log': return mem.aiLog;
     case 'indexnow_log': return [...mem.indexnow.values()];
     default: return [];
@@ -2623,4 +2627,63 @@ export async function updatePhoneCode(env: Env, phone: string, data: string): Pr
 export async function deletePhoneCode(env: Env, phone: string): Promise<void> {
   if (env.DB) { await phoneCodesDb(env, (db) => db.prepare('DELETE FROM phone_codes WHERE phone = ?1').bind(phone).run()); return; }
   mem.phoneCodes.delete(phone);
+}
+
+// ---- The marketing warehouse (/counter/marketing, Dec 19 2026) ---------------------------------------------------------
+// Row 'main' is the whole floor (sections, posts, orders, log) as one JSON text with a version number. A save names the
+// version it started from and is refused when someone saved in between, so the page and the store computer can't
+// overwrite each other. Row 'key' holds the hash of the store computer's connection key. Made on first use.
+export interface MarketingRow { id: string; data: string; version: number; key_hash: string; updated_at: string; updated_by: string }
+const MARKETING_DDL = "CREATE TABLE IF NOT EXISTS marketing_floor (id TEXT PRIMARY KEY, data TEXT NOT NULL DEFAULT '', version INTEGER NOT NULL DEFAULT 0, key_hash TEXT NOT NULL DEFAULT '', updated_at TEXT NOT NULL, updated_by TEXT NOT NULL)";
+async function withTable<T>(env: Env, ddl: string, run: (db: D1Database) => Promise<T>): Promise<T> {
+  try { return await run(env.DB!); }
+  catch (e: any) {
+    if (!/no such table/i.test(String(e?.message))) throw e;
+    await env.DB!.prepare(ddl).run();
+    return run(env.DB!);
+  }
+}
+export async function getMarketing(env: Env, id: 'main' | 'key'): Promise<MarketingRow | null> {
+  if (env.DB) return (await withTable(env, MARKETING_DDL, (db) => db.prepare('SELECT * FROM marketing_floor WHERE id = ?1').bind(id).first<MarketingRow>())) ?? null;
+  return mem.marketing.get(id) ?? null;
+}
+/** Save the floor on top of version `base` (0 = there is none yet). Null when someone else saved first. */
+export async function saveMarketing(env: Env, data: string, base: number, by: string): Promise<MarketingRow | null> {
+  const row: MarketingRow = { id: 'main', data, version: base + 1, key_hash: '', updated_at: now(), updated_by: by };
+  if (env.DB) {
+    const r = await withTable(env, MARKETING_DDL, (db) => (base === 0
+      ? db.prepare("INSERT INTO marketing_floor (id, data, version, updated_at, updated_by) VALUES ('main', ?1, ?2, ?3, ?4) ON CONFLICT(id) DO NOTHING").bind(data, row.version, row.updated_at, by)
+      : db.prepare("UPDATE marketing_floor SET data = ?1, version = ?2, updated_at = ?3, updated_by = ?4 WHERE id = 'main' AND version = ?5").bind(data, row.version, row.updated_at, by, base)).run());
+    return r.meta.changes ? row : null;
+  }
+  if ((mem.marketing.get('main')?.version ?? 0) !== base) return null;
+  mem.marketing.set('main', row);
+  return row;
+}
+/** Set the store computer's key (its hash), or forget it with ''. */
+export async function setMarketingKey(env: Env, keyHash: string, by: string): Promise<void> {
+  const row: MarketingRow = { id: 'key', data: '', version: 0, key_hash: keyHash, updated_at: now(), updated_by: by };
+  if (env.DB) await withTable(env, MARKETING_DDL, (db) => db.prepare("INSERT INTO marketing_floor (id, key_hash, updated_at, updated_by) VALUES ('key', ?1, ?2, ?3) ON CONFLICT(id) DO UPDATE SET key_hash = excluded.key_hash, updated_at = excluded.updated_at, updated_by = excluded.updated_by").bind(keyHash, row.updated_at, by).run());
+  else mem.marketing.set('key', row);
+}
+
+// ---- Wrong staff PINs (lib/pinGuard.ts, Dec 19 2026): how many lately, per hashed internet address. Made on first use. ----
+const PIN_FAILS_DDL = 'CREATE TABLE IF NOT EXISTS pin_fails (key TEXT PRIMARY KEY, n INTEGER NOT NULL, expires_at INTEGER NOT NULL)';
+export async function pinFailCounts(env: Env, keys: [string, string]): Promise<Record<string, number>> {
+  if (env.DB) {
+    const r = await withTable(env, PIN_FAILS_DDL, (db) => db.prepare('SELECT key, n FROM pin_fails WHERE key IN (?1, ?2) AND expires_at > ?3').bind(keys[0], keys[1], unixNow()).all<{ key: string; n: number }>());
+    return Object.fromEntries(r.results.map((x) => [x.key, x.n]));
+  }
+  return Object.fromEntries(keys.map((k) => { const r = mem.pinFails.get(k); return [k, r && r.expires_at > unixNow() ? r.n : 0]; }));
+}
+/** Count one wrong PIN. The window starts at the first one and is not made longer by the next. */
+export async function addPinFail(env: Env, key: string, ttl: number): Promise<void> {
+  const t = unixNow();
+  if (env.DB) {
+    await withTable(env, PIN_FAILS_DDL, (db) => db.prepare('INSERT INTO pin_fails (key, n, expires_at) VALUES (?1, 1, ?2) ON CONFLICT(key) DO UPDATE SET n = CASE WHEN expires_at <= ?3 THEN 1 ELSE n + 1 END, expires_at = CASE WHEN expires_at <= ?3 THEN excluded.expires_at ELSE expires_at END').bind(key, t + ttl, t).run());
+    await env.DB.prepare('DELETE FROM pin_fails WHERE expires_at < ?1').bind(t).run();
+    return;
+  }
+  const r = mem.pinFails.get(key);
+  mem.pinFails.set(key, r && r.expires_at > t ? { ...r, n: r.n + 1 } : { n: 1, expires_at: t + ttl });
 }

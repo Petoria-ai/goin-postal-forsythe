@@ -4,6 +4,7 @@
 // as "Owner (shared PIN)". Once everyone has a personal PIN, remove the shared secrets and every
 // action in the audit log carries a real name.
 import { listStaff, type StaffRow } from '../shipping/store';
+import { pinLocked, wrongPin } from './pinGuard';
 
 export type Role = 'counter' | 'manager' | 'owner';
 export interface StaffUser { id: number | null; name: string; role: Role; shared: boolean }
@@ -20,7 +21,7 @@ export const validPin = (pin: string) => /^\d{4,8}$/.test(pin);
 
 export async function authenticate(env: Env, pinRaw: unknown): Promise<StaffUser | null> {
   const pin = String(pinRaw ?? '').trim();
-  if (!pin) return null;
+  if (!pin || await pinLocked(env)) return null;
   if (validPin(pin)) {
     const hash = await hashPin(pin);
     const row: StaffRow | undefined = (await listStaff(env)).find((s) => s.active && s.pin_hash === hash);
@@ -29,6 +30,7 @@ export async function authenticate(env: Env, pinRaw: unknown): Promise<StaffUser
   if (env.OWNER_PIN && pin === env.OWNER_PIN) return { id: null, name: 'Owner (shared PIN)', role: 'owner', shared: true };
   // With no separate owner PIN, the shared counter PIN keeps its old power to save prices.
   if (env.COUNTER_PIN && pin === env.COUNTER_PIN) return { id: null, name: 'Counter (shared PIN)', role: env.OWNER_PIN ? 'manager' : 'owner', shared: true };
+  await wrongPin(env);
   return null;
 }
 
