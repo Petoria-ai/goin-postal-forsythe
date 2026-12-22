@@ -15,10 +15,10 @@ export async function callJson<T = any>(carrier: CarrierId, url: string, init: R
 }
 
 /** OAuth2 client-credentials token, cached in KV under the carrier's name until shortly before it expires. */
-export async function oauthToken(env: Env, carrier: CarrierId, tokenUrl: string, clientId: string, clientSecret: string, style: 'json' | 'basic-form' | 'form'): Promise<string> {
+export async function oauthToken(env: Env, carrier: CarrierId, tokenUrl: string, clientId: string, clientSecret: string, style: 'json' | 'basic-form' | 'form', scope?: string): Promise<string> {
   // A key pasted with a space or line break before or after it is refused by the carrier (Dec 22 2026, USPS).
   clientId = String(clientId ?? '').trim(); clientSecret = String(clientSecret ?? '').trim();
-  const key = `oauth:${carrier}`;
+  const key = scope ? `oauth:${carrier}:${scope}` : `oauth:${carrier}`;
   const cached = env.ORDERS ? await env.ORDERS.get(key) : null;
   if (cached) return cached;
   let init: RequestInit;
@@ -27,7 +27,7 @@ export async function oauthToken(env: Env, carrier: CarrierId, tokenUrl: string,
   } else if (style === 'basic-form') {
     init = { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', Authorization: 'Basic ' + btoa(`${clientId}:${clientSecret}`) }, body: 'grant_type=client_credentials' };
   } else {
-    init = { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ grant_type: 'client_credentials', client_id: clientId, client_secret: clientSecret }).toString() };
+    init = { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ grant_type: 'client_credentials', client_id: clientId, client_secret: clientSecret, ...(scope ? { scope } : {}) }).toString() };
   }
   const json = await callJson<{ access_token: string; expires_in?: number }>(carrier, tokenUrl, init);
   const ttl = Math.max(60, Math.min(Number(json.expires_in ?? 3600) - 120, 60 * 60 * 24));

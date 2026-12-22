@@ -118,7 +118,7 @@ export async function checkCarriers(env: Env, raw: string, trackers: Record<Carr
   const out: CarrierCheck[] = [];
   for (const carrier of list) {
     if (!canTrack(env, carrier)) { out.push({ carrier, keys: false, events: 0, latest: null, error: null }); continue; }
-    if (store) await store.delete(`oauth:${carrier.toLowerCase()}`).catch(() => {});
+    if (store) for (const k of [`oauth:${carrier.toLowerCase()}`, `oauth:${carrier.toLowerCase()}:tracking`]) await store.delete(k).catch(() => {});
     try {
       const evs = (await trackers[carrier](env, n)).map((e) => ({ ...e, at: cleanTime(e.at) })).sort((a, b) => b.at.localeCompare(a.at));
       out.push({ carrier, keys: true, events: evs.length, latest: evs[0] ? `${evs[0].description}${evs[0].location ? `, ${evs[0].location}` : ''}` : null, error: null });
@@ -131,21 +131,29 @@ export async function checkCarriers(env: Env, raw: string, trackers: Record<Carr
   return out;
 }
 
-/** Why USPS refused (Dec 22 2026): log in straight to USPS with a form, then ask for the number, and report each
- *  answer as it came back, plus whether USPS_SANDBOX is set (which sends everything to USPS's test system). */
+/** Why USPS refused (Dec 22 2026): log in straight to USPS with a form, say which permissions (scopes) USPS granted,
+ *  then log in asking for "tracking" by name and ask for the number. Also flags USPS_SANDBOX (USPS's test system). */
 export async function uspsProbe(env: Env, n = ''): Promise<string> {
   const id = String(env.USPS_CLIENT_ID ?? '').trim(), secret = String(env.USPS_CLIENT_SECRET ?? '').trim();
   const notes: string[] = [];
   if (env.USPS_SANDBOX) notes.push(`USPS_SANDBOX is set to "${env.USPS_SANDBOX}" in Cloudflare: delete it.`);
+  const login = async (scope?: string) => {
+    const r = await fetch('https://apis.usps.com/oauth2/v3/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ grant_type: 'client_credentials', client_id: id, client_secret: secret, ...(scope ? { scope } : {}) }).toString() });
+    const text = await r.text();
+    let j: any = {}; try { j = JSON.parse(text); } catch { /* not JSON */ }
+    return { ok: r.ok, status: r.status, token: j.access_token as string | undefined, scope: String(j.scope ?? ''), text };
+  };
   try {
-    const r = await fetch('https://apis.usps.com/oauth2/v3/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ grant_type: 'client_credentials', client_id: id, client_secret: secret }).toString() });
-    const body = await r.text();
-    if (!r.ok) { notes.push(`direct login: HTTP ${r.status} ${body.slice(0, 160)}`); return `[Check: ${notes.join(' ')}]`; }
-    const tok = (() => { try { return JSON.parse(body).access_token as string; } catch { return ''; } })();
-    notes.push(`direct login: OK${tok ? '' : ' but no token in the answer'}.`);
-    if (tok && n) {
-      const t = await fetch(`https://apis.usps.com/tracking/v3/tracking/${encodeURIComponent(n)}?expand=DETAIL`, { headers: { Authorization: `Bearer ${tok}` } });
-      notes.push(`direct tracking: HTTP ${t.status} ${(await t.text()).slice(0, 200)}`);
+    const plain = await login();
+    notes.push(plain.ok ? `plain login OK, USPS granted: "${plain.scope || 'nothing listed'}".` : `plain login: HTTP ${plain.status} ${plain.text.slice(0, 120)}`);
+    const tr = await login('tracking');
+    if (!tr.ok) notes.push(`login asking for tracking: HTTP ${tr.status} ${tr.text.slice(0, 160)}`);
+    else {
+      notes.push(`login asking for tracking OK, granted: "${tr.scope || 'nothing listed'}".`);
+      if (n && tr.token) {
+        const t = await fetch(`https://apis.usps.com/tracking/v3/tracking/${encodeURIComponent(n)}?expand=DETAIL`, { headers: { Authorization: `Bearer ${tr.token}` } });
+        notes.push(`tracking with it: HTTP ${t.status} ${(await t.text()).slice(0, 160)}`);
+      }
     }
   } catch (e: any) { notes.push(`direct check failed: ${e?.message ?? e}`); }
   return `[Check: ${notes.join(' ')}]`;

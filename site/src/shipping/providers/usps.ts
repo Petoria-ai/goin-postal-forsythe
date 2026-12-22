@@ -21,8 +21,10 @@ const SERVICES: Record<string, string> = {
   PRIORITY_MAIL_EXPRESS_INTERNATIONAL: 'USPS Priority Mail Express International',
 };
 
-async function token(env: Env) {
-  return oauthToken(env, 'usps', `${base(env)}/oauth2/v3/token`, env.USPS_CLIENT_ID!, env.USPS_CLIENT_SECRET!, 'form'); // form, not JSON: USPS refused JSON logins (Dec 22 2026)
+// Form, not JSON: USPS refused JSON logins (Dec 22 2026). Tracking asks for the "tracking" scope by name, because a
+// plain login came back without it ("invalid_oauth_scope" on the tracking call).
+async function token(env: Env, scope?: string) {
+  return oauthToken(env, 'usps', `${base(env)}/oauth2/v3/token`, env.USPS_CLIENT_ID!, env.USPS_CLIENT_SECRET!, 'form', scope);
 }
 
 function pkg(parcel: Parcel) {
@@ -108,7 +110,7 @@ export const usps: Provider = {
 
   async track(env, trackingNumber) {
     // Name the step that failed (Dec 22 2026), so Counter → Settings → Test carrier tracking can say which.
-    const t = await token(env).catch((e: any) => { throw new Error(`login refused at ${base(env)}: ${e?.message ?? e}`); });
+    const t = await token(env, 'tracking').catch((e: any) => { throw new Error(`login refused at ${base(env)}: ${e?.message ?? e}`); });
     const json = await callJson<any>('usps', `${base(env)}/tracking/v3/tracking/${trackingNumber}?expand=DETAIL`, { headers: { Authorization: `Bearer ${t}` } })
       .catch((e: any) => { throw new Error(`login worked, tracking refused (HTTP ${e?.status ?? '?'}): ${e?.message ?? e}`); });
     const events: any[] = json.trackingEvents ?? [];
