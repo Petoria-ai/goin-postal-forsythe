@@ -16,6 +16,8 @@ export async function callJson<T = any>(carrier: CarrierId, url: string, init: R
 
 /** OAuth2 client-credentials token, cached in KV under the carrier's name until shortly before it expires. */
 export async function oauthToken(env: Env, carrier: CarrierId, tokenUrl: string, clientId: string, clientSecret: string, style: 'json' | 'basic-form' | 'form'): Promise<string> {
+  // A key pasted with a space or line break before or after it is refused by the carrier (Dec 22 2026, USPS).
+  clientId = String(clientId ?? '').trim(); clientSecret = String(clientSecret ?? '').trim();
   const key = `oauth:${carrier}`;
   const cached = env.ORDERS ? await env.ORDERS.get(key) : null;
   if (cached) return cached;
