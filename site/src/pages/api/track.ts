@@ -8,6 +8,7 @@ import { notifyEvents } from '../../shipping/notify';
 import { readSession } from '../../lib/session';
 import { recordTracked } from '../../shipping/store';
 import { carriersFor } from '../../lib/carrierTrack';
+import { trackAnywhere } from '../../lib/anyTrack';
 
 const REFRESH_AFTER_MS = 15 * 60_000;
 
@@ -22,8 +23,12 @@ export const GET: APIRoute = async ({ url, request }) => {
   // Recently tracked (Peter, Nov 14 2026): a signed-in customer's lookups are kept for their /track page.
   const customerId = await readSession(env, request.headers.get('cookie')).catch(() => null);
   if (!s) {
-    const other = carriersFor(q)[0];
-    if (customerId && other) await recordTracked(env, { customer_id: customerId, query: q, carrier: other.carrier }).catch(() => {});
+    // Not shipped through the website (Dec 22 2026): ask the carrier ourselves, so the customer stays on our site.
+    const found = await trackAnywhere(env, q, request.headers.get('cf-connecting-ip') ?? '');
+    if (found === 'limited') return json({ error: 'Too many lookups. Wait a few minutes and try again.' }, 429);
+    const other = found ? { carrier: found.carrier } : carriersFor(q)[0];
+    if (customerId && other) await recordTracked(env, { customer_id: customerId, query: q, carrier: other.carrier, label: found ? found.carrier : undefined }).catch(() => {});
+    if (found) return json({ id: null, carrier: found.carrier, service: '', tracking_number: found.tracking_number, status: found.status, to: found.events.find((e) => e.status === 'delivered')?.location ?? '', events: found.events });
     return json({ error: 'Not found' }, 404);
   }
 

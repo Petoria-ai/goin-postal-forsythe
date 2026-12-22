@@ -39,7 +39,7 @@ interface Env {
   USPS_CLIENT_ID?: string; USPS_CLIENT_SECRET?: string; USPS_CRID?: string; USPS_MID?: string; USPS_MANIFEST_MID?: string; USPS_ACCOUNT_NUMBER?: string; USPS_SANDBOX?: string;
   UPS_CLIENT_ID?: string; UPS_CLIENT_SECRET?: string; UPS_ACCOUNT_NUMBER?: string; UPS_SANDBOX?: string;
   FEDEX_CLIENT_ID?: string; FEDEX_CLIENT_SECRET?: string; FEDEX_ACCOUNT_NUMBER?: string; FEDEX_SANDBOX?: string;
-  DHL_API_KEY?: string; DHL_API_SECRET?: string; DHL_ACCOUNT_NUMBER?: string; DHL_SANDBOX?: string;
+  DHL_TRACKING_KEY?: string; DHL_API_KEY?: string; DHL_API_SECRET?: string; DHL_ACCOUNT_NUMBER?: string; DHL_SANDBOX?: string;
   // Street-address typeahead (v1.74.0): Google Places (New) key; blank means the US Census Bureau geocoder (free, US only). Issue 18.
   GOOGLE_PLACES_KEY?: string;
   // SEO (v1.94.0). INDEXNOW_KEY: 8-128 letters, digits or dashes; served at /indexnow.txt. SEO_TASK_KEY: shared

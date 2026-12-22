@@ -19,7 +19,7 @@ const tracked = me ? await listTracked(env, me.id, 10) : [];
   <!-- The search, laid out like the home page's tracking box: centered, wide, Track beside it (Peter, Nov 14 2026). -->
   <section class="track-hero track-page" aria-labelledby="track-h1">
     <h1 id="track-h1" data-i18n="track.title">Track a package</h1>
-    <p class="lead" data-i18n="track.lead">Type the pickup code from your order page, or the carrier tracking number from your label.</p>
+    <p class="lead" data-i18n="track.lead2">Type any USPS, UPS, FedEx or DHL tracking number, or the pickup code from your order page. You'll see every update right here.</p>
     <form id="track" class="track-form" autocomplete="off">
       <label class="sr-only" for="track-q" data-i18n="track.field">Pickup code or tracking number</label>
       <input id="track-q" name="q" value={q} placeholder="Pickup code or tracking number" data-i18n-ph="track.field" required minlength="4" maxlength="40" inputmode="text" autocapitalize="characters" />
@@ -36,10 +36,10 @@ const tracked = me ? await listTracked(env, me.id, 10) : [];
 
   <div id="result" class="grid hidden">
     <div class="card">
-      <h3 id="r-status"></h3>
-      <p><span id="r-service"></span> <span data-i18n="track.to">to</span> <strong id="r-to"></strong></p>
+      <h3><span id="r-status" class="trk-badge"></span></h3>
+      <p id="r-carrier"><strong id="r-service"></strong><span id="r-toline"> <span data-i18n="track.to">to</span> <strong id="r-to"></strong></span></p>
       <p><span data-i18n="done.tracking">Tracking</span>: <span class="code" id="r-tracking"></span></p>
-      <p class="muted"><span data-i18n="done.code">Pickup code</span> <span id="r-id"></span></p>
+      <p class="muted" id="r-idline"><span data-i18n="done.code">Pickup code</span> <span id="r-id"></span></p>
     </div>
     <div class="card">
       <h3 data-i18n="track.history">History</h3>
@@ -67,6 +67,12 @@ const tracked = me ? await listTracked(env, me.id, 10) : [];
     )}
   </section>
 
+  <style>
+    .trk-badge { display: inline-block; padding: 4px 12px; border-radius: 6px; background: #0f1d3a; color: #fff; }
+    .trk-badge[data-s="delivered"] { background: #15803d; }
+    .trk-badge[data-s="out_for_delivery"] { background: #b45309; }
+    .trk-badge[data-s="exception"], .trk-badge[data-s="returned"] { background: #b42318; }
+  </style>
   <script>
     import { t } from '../../i18n';
     import { carriersFor } from '../../lib/carrierTrack';
@@ -104,8 +110,10 @@ const tracked = me ? await listTracked(env, me.id, 10) : [];
         msg.textContent = res.status === 404 ? t('track.notfound') : j.error; return;
       }
       $('r-status').textContent = t(STATUS[j.status] ?? 'track.s.unknown');
+      $('r-status').dataset.s = j.status;
       $('r-service').textContent = `${j.carrier} ${j.service}`.trim();
-      $('r-to').textContent = j.to;
+      $('r-to').textContent = j.to; $('r-toline').hidden = !j.to;
+      $('r-idline').hidden = !j.id;
       $('r-tracking').textContent = j.tracking_number ?? '—';
       $('r-id').textContent = j.id;
       const ol = $('r-events');
@@ -121,7 +129,7 @@ const tracked = me ? await listTracked(env, me.id, 10) : [];
       const list = document.getElementById('recentList');
       if (list && ![...list.querySelectorAll('a')].some((a) => a.textContent === q.toUpperCase())) {
         const li = document.createElement('li'); const a = document.createElement('a'); const sp = document.createElement('span');
-        a.href = `/track?q=${encodeURIComponent(q)}`; a.className = 'code'; a.textContent = q.toUpperCase(); sp.className = 'muted'; sp.textContent = ` ${j.service} · ${j.to}`;
+        a.href = `/track?q=${encodeURIComponent(q)}`; a.className = 'code'; a.textContent = q.toUpperCase(); sp.className = 'muted'; sp.textContent = ' ' + [`${j.carrier} ${j.service}`.trim(), j.to].filter(Boolean).join(' · ');
         li.append(a, sp); list.prepend(li); document.getElementById('recentNone')?.remove();
       }
       history.replaceState(null, '', `/track?q=${encodeURIComponent(q)}`);

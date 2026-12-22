@@ -64,6 +64,8 @@ FEDEX_CLIENT_SECRET=
 FEDEX_ACCOUNT_NUMBER=
 FEDEX_SANDBOX=1
 
+# Tracking any DHL number on /track (developer.dhl.com, "Shipment Tracking - Unified", free key). Optional.
+DHL_TRACKING_KEY=
 DHL_API_KEY=
 DHL_API_SECRET=
 DHL_ACCOUNT_NUMBER=
