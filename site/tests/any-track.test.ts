@@ -62,3 +62,13 @@ describe('track anywhere', () => {
     expect((await checkCarriers({} as any, '387116374870'))[0]).toMatchObject({ carrier: 'FedEx', keys: false });
   });
 });
+
+import { uspsResult } from '../src/shipping/providers/usps';
+describe('USPS answers', () => {
+  it('finds the number in a Tracking 3.2 list, and leaves a v3 answer as it is', () => {
+    const one = { trackingNumber: '9400', trackingEvents: [{ eventType: 'Delivered' }] };
+    expect(uspsResult(one, '9400')).toBe(one);
+    expect(uspsResult([{ trackingNumber: '1' }, one], '9400')).toBe(one);
+    expect(uspsResult({ trackingResults: [one] }, '9400')).toBe(one);
+  });
+});

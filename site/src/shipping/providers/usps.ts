@@ -111,12 +111,27 @@ export const usps: Provider = {
   async track(env, trackingNumber) {
     // Name the step that failed (Dec 22 2026), so Counter → Settings → Test carrier tracking can say which.
     const t = await token(env, 'tracking').catch((e: any) => { throw new Error(`login refused at ${base(env)}: ${e?.message ?? e}`); });
-    const json = await callJson<any>('usps', `${base(env)}/tracking/v3/tracking/${trackingNumber}?expand=DETAIL`, { headers: { Authorization: `Bearer ${t}` } })
-      .catch((e: any) => { throw new Error(`login worked, tracking refused (HTTP ${e?.status ?? '?'}): ${e?.message ?? e}`); });
-    const events: any[] = json.trackingEvents ?? [];
+    const auth = { Authorization: `Bearer ${t}` };
+    // New USPS apps are refused on Tracking v3 even with the tracking scope (Dec 22 2026), so fall back to Tracking 3.2.
+    let json: any;
+    try { json = await callJson<any>('usps', `${base(env)}/tracking/v3/tracking/${encodeURIComponent(trackingNumber)}?expand=DETAIL`, { headers: auth }); }
+    catch (e: any) {
+      if (![401, 403, 404, 410].includes(e?.status)) throw new Error(`login worked, tracking refused (HTTP ${e?.status ?? '?'}): ${e?.message ?? e}`);
+      json = await callJson<any>('usps', `${base(env)}/tracking/v3r2/tracking`, { method: 'POST', headers: { ...auth, 'Content-Type': 'application/json' }, body: JSON.stringify([{ trackingNumber }]) })
+        .catch((e2: any) => { throw new Error(`login worked, tracking refused (v3 HTTP ${e?.status}, v3.2 HTTP ${e2?.status ?? '?'}): ${e2?.message ?? e2}`); });
+    }
+    json = uspsResult(json, trackingNumber);
+    const events: any[] = json?.trackingEvents ?? [];
     return events.map((e) => ({
       at: e.eventTimestamp, description: e.eventType ?? e.eventDescription ?? '', location: [e.eventCity, e.eventState].filter(Boolean).join(', '),
       status: /deliver/i.test(e.eventType ?? '') ? (/out for/i.test(e.eventType) ? 'out_for_delivery' : 'delivered') : /return/i.test(e.eventType ?? '') ? 'returned' : /accept|origin|transit|arriv|depart/i.test(e.eventType ?? '') ? 'in_transit' : /label|pre-?ship/i.test(e.eventType ?? '') ? 'label_created' : 'unknown',
     }));
   },
 };
+
+/** Tracking v3 answers with one result; Tracking 3.2 with a list (maybe wrapped). Find this number's result. */
+export function uspsResult(json: any, n: string): any {
+  const list: any[] = Array.isArray(json) ? json : json?.trackingResults ?? json?.results ?? json?.trackingNumbers ?? json?.data ?? null;
+  if (!list) return json;
+  return list.find((r) => String(r?.trackingNumber ?? '').replace(/\s/g, '') === n) ?? list[0] ?? null;
+}

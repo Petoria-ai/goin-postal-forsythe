@@ -145,14 +145,16 @@ export async function uspsProbe(env: Env, n = ''): Promise<string> {
   };
   try {
     const plain = await login();
-    notes.push(plain.ok ? `plain login OK, USPS granted: "${plain.scope || 'nothing listed'}".` : `plain login: HTTP ${plain.status} ${plain.text.slice(0, 120)}`);
+    if (!plain.ok) notes.push(`plain login: HTTP ${plain.status} ${plain.text.slice(0, 120)}`);
     const tr = await login('tracking');
     if (!tr.ok) notes.push(`login asking for tracking: HTTP ${tr.status} ${tr.text.slice(0, 160)}`);
     else {
       notes.push(`login asking for tracking OK, granted: "${tr.scope || 'nothing listed'}".`);
       if (n && tr.token) {
         const t = await fetch(`https://apis.usps.com/tracking/v3/tracking/${encodeURIComponent(n)}?expand=DETAIL`, { headers: { Authorization: `Bearer ${tr.token}` } });
-        notes.push(`tracking with it: HTTP ${t.status} ${(await t.text()).slice(0, 160)}`);
+        notes.push(`v3 with it: HTTP ${t.status}.`);
+        const t2 = await fetch('https://apis.usps.com/tracking/v3r2/tracking', { method: 'POST', headers: { Authorization: `Bearer ${tr.token}`, 'Content-Type': 'application/json' }, body: JSON.stringify([{ trackingNumber: n }]) });
+        notes.push(`v3.2 with it: HTTP ${t2.status} ${(await t2.text()).slice(0, 260)}`);
       }
     }
   } catch (e: any) { notes.push(`direct check failed: ${e?.message ?? e}`); }
