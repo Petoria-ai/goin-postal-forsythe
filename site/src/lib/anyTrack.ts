@@ -124,25 +124,29 @@ export async function checkCarriers(env: Env, raw: string, trackers: Record<Carr
       out.push({ carrier, keys: true, events: evs.length, latest: evs[0] ? `${evs[0].description}${evs[0].location ? `, ${evs[0].location}` : ''}` : null, error: null });
     } catch (e: any) {
       let error = String(e?.message ?? e).slice(0, 300);
-      if (carrier === 'USPS' && /token|client|auth|invalid/i.test(error)) error += ` ${await uspsProbe(env)}`;
+      if (carrier === 'USPS') error += ` ${await uspsProbe(env, n)}`;
       out.push({ carrier, keys: true, events: 0, latest: null, error });
     }
   }
   return out;
 }
 
-/** Why USPS refused the login (Dec 22 2026: "The client application identifier is invalid" with the right keys):
- *  try the same keys on USPS's test system, and the login sent as a form instead of JSON, and say which works. */
-export async function uspsProbe(env: Env): Promise<string> {
+/** Why USPS refused (Dec 22 2026): log in straight to USPS with a form, then ask for the number, and report each
+ *  answer as it came back, plus whether USPS_SANDBOX is set (which sends everything to USPS's test system). */
+export async function uspsProbe(env: Env, n = ''): Promise<string> {
   const id = String(env.USPS_CLIENT_ID ?? '').trim(), secret = String(env.USPS_CLIENT_SECRET ?? '').trim();
-  const json = JSON.stringify({ grant_type: 'client_credentials', client_id: id, client_secret: secret });
-  const form = new URLSearchParams({ grant_type: 'client_credentials', client_id: id, client_secret: secret }).toString();
-  const ok = async (url: string, body: string, type: string) => {
-    try { const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': type }, body }); return r.ok; } catch { return false; }
-  };
-  if (await ok('https://apis.usps.com/oauth2/v3/token', form, 'application/x-www-form-urlencoded'))
-    return '[Check: these keys work when sent as a form. Tell Claude: "USPS form login works".]';
-  if (await ok('https://apis-tem.usps.com/oauth2/v3/token', json, 'application/json') || await ok('https://apis-tem.usps.com/oauth2/v3/token', form, 'application/x-www-form-urlencoded'))
-    return "[Check: these keys only work on USPS's TEST system. Ask USPS to move the app to production, or tell Claude.]";
-  return `[Check: USPS refused these keys everywhere. Key starts "${id.slice(0, 4)}…", ${id.length} characters long.]`;
+  const notes: string[] = [];
+  if (env.USPS_SANDBOX) notes.push(`USPS_SANDBOX is set to "${env.USPS_SANDBOX}" in Cloudflare: delete it.`);
+  try {
+    const r = await fetch('https://apis.usps.com/oauth2/v3/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ grant_type: 'client_credentials', client_id: id, client_secret: secret }).toString() });
+    const body = await r.text();
+    if (!r.ok) { notes.push(`direct login: HTTP ${r.status} ${body.slice(0, 160)}`); return `[Check: ${notes.join(' ')}]`; }
+    const tok = (() => { try { return JSON.parse(body).access_token as string; } catch { return ''; } })();
+    notes.push(`direct login: OK${tok ? '' : ' but no token in the answer'}.`);
+    if (tok && n) {
+      const t = await fetch(`https://apis.usps.com/tracking/v3/tracking/${encodeURIComponent(n)}?expand=DETAIL`, { headers: { Authorization: `Bearer ${tok}` } });
+      notes.push(`direct tracking: HTTP ${t.status} ${(await t.text()).slice(0, 200)}`);
+    }
+  } catch (e: any) { notes.push(`direct check failed: ${e?.message ?? e}`); }
+  return `[Check: ${notes.join(' ')}]`;
 }

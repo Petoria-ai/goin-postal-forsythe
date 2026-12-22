@@ -107,8 +107,10 @@ export const usps: Provider = {
   },
 
   async track(env, trackingNumber) {
-    const t = await token(env);
-    const json = await callJson<any>('usps', `${base(env)}/tracking/v3/tracking/${trackingNumber}?expand=DETAIL`, { headers: { Authorization: `Bearer ${t}` } });
+    // Name the step that failed (Dec 22 2026), so Counter → Settings → Test carrier tracking can say which.
+    const t = await token(env).catch((e: any) => { throw new Error(`login refused at ${base(env)}: ${e?.message ?? e}`); });
+    const json = await callJson<any>('usps', `${base(env)}/tracking/v3/tracking/${trackingNumber}?expand=DETAIL`, { headers: { Authorization: `Bearer ${t}` } })
+      .catch((e: any) => { throw new Error(`login worked, tracking refused (HTTP ${e?.status ?? '?'}): ${e?.message ?? e}`); });
     const events: any[] = json.trackingEvents ?? [];
     return events.map((e) => ({
       at: e.eventTimestamp, description: e.eventType ?? e.eventDescription ?? '', location: [e.eventCity, e.eventState].filter(Boolean).join(', '),
