@@ -22,7 +22,7 @@ const SERVICES: Record<string, string> = {
 };
 
 async function token(env: Env) {
-  return oauthToken(env, 'usps', `${base(env)}/oauth2/v3/token`, env.USPS_CLIENT_ID!, env.USPS_CLIENT_SECRET!, 'json');
+  return oauthToken(env, 'usps', `${base(env)}/oauth2/v3/token`, env.USPS_CLIENT_ID!, env.USPS_CLIENT_SECRET!, 'form'); // form, not JSON: USPS refused JSON logins (Dec 22 2026)
 }
 
 function pkg(parcel: Parcel) {
