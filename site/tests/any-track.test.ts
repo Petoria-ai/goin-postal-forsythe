@@ -1,8 +1,8 @@
 // Track any package on our own site (Dec 22 2026): numbers the store didn't ship are asked of the carrier directly.
 import { describe, it, expect } from 'vitest';
-import { trackAnywhere, cleanTime, canTrack, LOOKUPS_PER_HOUR, type Tracker } from '../src/lib/anyTrack';
+import { trackAnywhere, checkCarriers, cleanTime, canTrack, LOOKUPS_PER_HOUR, type Tracker } from '../src/lib/anyTrack';
 
-const kv = () => { const m = new Map<string, string>(); return { get: async (k: string) => m.get(k) ?? null, put: async (k: string, v: string) => { m.set(k, v); }, _m: m }; };
+const kv = () => { const m = new Map<string, string>(); return { get: async (k: string) => m.get(k) ?? null, put: async (k: string, v: string) => { m.set(k, v); }, delete: async (k: string) => { m.delete(k); }, _m: m }; };
 const fedexEvents = [
   { at: '2026-12-20T10:16:00', status: 'label_created' as const, description: 'Shipment information sent to FedEx', location: 'Monroe, LA' },
   { at: '2026-12-22T06:35:00', status: 'in_transit' as const, description: 'Departed FedEx hub', location: 'Monroe, LA' },
@@ -50,5 +50,15 @@ describe('track anywhere', () => {
   it("UPS times become readable", () => {
     expect(cleanTime('20261222T063500')).toBe('2026-12-22T06:35:00');
     expect(cleanTime('2026-12-22T06:35:00')).toBe('2026-12-22T06:35:00');
+  });
+
+  it("staff check: shows the carrier's real error, clears the saved answer and the saved login", async () => {
+    const env: any = { UPS_CLIENT_ID: 'a', UPS_CLIENT_SECRET: 'b', ORDERS: kv() };
+    env.ORDERS._m.set('trk:1Z999AA10123456784', 'none'); env.ORDERS._m.set('oauth:ups', 'old-token');
+    const r = await checkCarriers(env, '1Z999AA10123456784', { USPS: none, UPS: async () => { throw new Error('ups: Invalid Authentication Information.'); }, FedEx: none, DHL: none });
+    expect(r).toEqual([{ carrier: 'UPS', keys: true, events: 0, latest: null, error: 'ups: Invalid Authentication Information.' }]);
+    expect(env.ORDERS._m.has('trk:1Z999AA10123456784')).toBe(false);
+    expect(env.ORDERS._m.has('oauth:ups')).toBe(false);
+    expect((await checkCarriers({} as any, '387116374870'))[0]).toMatchObject({ carrier: 'FedEx', keys: false });
   });
 });

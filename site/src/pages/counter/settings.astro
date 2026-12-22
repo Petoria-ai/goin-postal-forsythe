@@ -94,6 +94,13 @@ import StaffNav from '../../components/StaffNav.astro';
         </p>
       </div>
     </div>
+    <!-- Carrier tracking (Dec 22 2026): try one number with the keys in Cloudflare and see each carrier's real answer. -->
+    <div class="card setting" id="trkCard">
+      <h3 data-i18n="st.set.trk">Test carrier tracking</h3>
+      <p data-i18n="st.set.trk.p">Type a real tracking number. The website asks the carrier with the keys in Cloudflare and shows what came back, including the carrier's error if a key or API is wrong. It also clears the saved answer, so customers get a fresh lookup.</p>
+      <p class="btnrow"><input id="trkQ" maxlength="40" autocomplete="off" placeholder="1Z..." /> <button class="btn" id="trkGo" type="button" data-i18n="st.set.trk.go">Test</button></p>
+      <ul id="trkOut"></ul>
+    </div>
   </div>
 
   <script>
@@ -102,6 +109,20 @@ import StaffNav from '../../components/StaffNav.astro';
     const pin = () => ($('pin') as HTMLInputElement).value;
     const msg = $('msg');
     const fmt = (iso: string) => new Date(iso).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+    $('trkGo').addEventListener('click', async () => {
+      const out = $('trkOut'); out.textContent = t('st.set.trk.wait');
+      try {
+        const res = await fetch('/api/track', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pin: pin(), q: ($('trkQ') as HTMLInputElement).value }) });
+        const j = await res.json(); if (!res.ok) throw new Error(j.error);
+        out.innerHTML = '';
+        for (const r of j.results) {
+          const li = document.createElement('li');
+          const line = !r.keys ? t('st.set.trk.nokeys') : r.error ? `❌ ${r.error}` : r.events ? `✅ ${tf('st.set.trk.ok', { n: r.events })} ${r.latest ?? ''}` : t('st.set.trk.none');
+          li.innerHTML = '<strong></strong> '; li.querySelector('strong')!.textContent = r.carrier + ':'; li.append(line);
+          out.appendChild(li);
+        }
+      } catch (e: any) { out.textContent = e.message; }
+    });
     async function api(extra: Record<string, unknown>) {
       const res = await fetch('/api/settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pin: pin(), ...extra }) });
       const j = await res.json();

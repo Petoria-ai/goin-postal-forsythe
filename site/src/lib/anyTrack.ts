@@ -101,3 +101,30 @@ export async function trackAnywhere(env: Env, raw: string, ip = '', trackers: Re
   if (store) await store.put(cacheKey, 'none', { expirationTtl: MISS_S });
   return null;
 }
+
+export type CarrierCheck = { carrier: Carrier; keys: boolean; events: number; latest: string | null; error: string | null };
+
+/**
+ * Staff check (Dec 22 2026: "ups isnt working"): ask every carrier this number could belong to, skipping the cache,
+ * and say exactly what each answered, so a wrong key or a missing API product shows its real error. Also forgets the
+ * saved answer and the saved carrier login, so the next customer lookup starts fresh with the keys as they are now.
+ */
+export async function checkCarriers(env: Env, raw: string, trackers: Record<Carrier, Tracker> = TRACKERS): Promise<CarrierCheck[]> {
+  const n = raw.replace(/[\s-]/g, '').toUpperCase();
+  const guess = carriersFor(n).map((l) => l.carrier);
+  const list: Carrier[] = guess.length ? guess : ['USPS', 'UPS', 'FedEx', 'DHL'];
+  const store = kv(env);
+  if (store) await store.delete(`trk:${n}`).catch(() => {});
+  const out: CarrierCheck[] = [];
+  for (const carrier of list) {
+    if (!canTrack(env, carrier)) { out.push({ carrier, keys: false, events: 0, latest: null, error: null }); continue; }
+    if (store) await store.delete(`oauth:${carrier.toLowerCase()}`).catch(() => {});
+    try {
+      const evs = (await trackers[carrier](env, n)).map((e) => ({ ...e, at: cleanTime(e.at) })).sort((a, b) => b.at.localeCompare(a.at));
+      out.push({ carrier, keys: true, events: evs.length, latest: evs[0] ? `${evs[0].description}${evs[0].location ? `, ${evs[0].location}` : ''}` : null, error: null });
+    } catch (e: any) {
+      out.push({ carrier, keys: true, events: 0, latest: null, error: String(e?.message ?? e).slice(0, 300) });
+    }
+  }
+  return out;
+}

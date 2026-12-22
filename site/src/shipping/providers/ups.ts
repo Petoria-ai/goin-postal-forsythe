@@ -87,7 +87,7 @@ export const ups: Provider = {
 
   async track(env, trackingNumber) {
     const t = await token(env);
-    const json = await callJson<any>('ups', `${base(env)}/api/track/v1/details/${trackingNumber}`, { headers: { Authorization: `Bearer ${t}`, transId: crypto.randomUUID(), transactionSrc: 'goinpostal' } });
+    const json = await callJson<any>('ups', `${base(env)}/api/track/v1/details/${encodeURIComponent(trackingNumber)}?locale=en_US&returnSignature=false`, { headers: { Authorization: `Bearer ${t}`, transId: crypto.randomUUID(), transactionSrc: 'goinpostal' } });
     const acts: any[] = json.trackResponse?.shipment?.[0]?.package?.[0]?.activity ?? [];
     return acts.map((a) => ({
       at: `${a.date}T${a.time}`, description: a.status?.description ?? '', location: [a.location?.address?.city, a.location?.address?.stateProvince].filter(Boolean).join(', '),

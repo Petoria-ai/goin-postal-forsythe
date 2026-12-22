@@ -8,7 +8,8 @@ import { notifyEvents } from '../../shipping/notify';
 import { readSession } from '../../lib/session';
 import { recordTracked } from '../../shipping/store';
 import { carriersFor } from '../../lib/carrierTrack';
-import { trackAnywhere } from '../../lib/anyTrack';
+import { trackAnywhere, checkCarriers } from '../../lib/anyTrack';
+import { authenticate } from '../../lib/auth';
 
 const REFRESH_AFTER_MS = 15 * 60_000;
 
@@ -60,4 +61,14 @@ export const GET: APIRoute = async ({ url, request }) => {
     console.error('track', e);
     return json({ error: 'Tracking is unavailable right now. Try again in a minute.' }, 500);
   }
+};
+
+// Staff: "Test carrier tracking" on /counter/settings. Says what each carrier answered for one number, errors included.
+export const POST: APIRoute = async ({ request }) => {
+  const b: any = await request.json().catch(() => ({}));
+  const user = await authenticate(env, b.pin);
+  if (!user) return json({ error: 'Wrong PIN' }, 403);
+  const q = String(b.q ?? '').trim();
+  if (q.length < 4 || q.length > 40) return json({ error: 'Type a tracking number' }, 400);
+  return json({ results: await checkCarriers(env, q) });
 };
